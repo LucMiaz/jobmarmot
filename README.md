@@ -1,5 +1,11 @@
 # JobMarmot
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/source/images/logo_dark.svg">
+  <img src="docs/source/images/logo.svg" width="480"
+       alt="JobMarmot: a marmot in a tie files a job application in a cabinet">
+</picture>
+
 Track your job applications from Firefox, and fill the Swiss form 716.007 f
 (*Preuves des recherches personnelles effectuées en vue de trouver un emploi*)
 for the ORP/RAV at the end of the month.

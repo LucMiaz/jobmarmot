@@ -41,12 +41,20 @@ def default_workbook() -> Path:
     return Path.home() / "Documents" / "JobMarmot" / "Recherches_emploi.xlsx"
 
 
+#: Icon of the windows, 128 px; ``packaging/icon.png`` is the same picture, larger.
+ICON_FILE = Path(__file__).resolve().parent / "data" / "icon.png"
+
+
 class App(tk.Tk):
     """Main window."""
 
     def __init__(self):
         super().__init__()
         self.title(f"{APP_NAME} {__version__}")
+        # The image is kept in an attribute: Tk shows nothing once Python has
+        # freed it. True applies it to the windows opened later too.
+        self._icon = tk.PhotoImage(master=self, file=str(ICON_FILE))
+        self.iconphoto(True, self._icon)
         self.geometry("1080x680")
         self.minsize(900, 560)
         self.cfg = config.load_config()

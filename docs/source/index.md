@@ -1,5 +1,10 @@
 # JobMarmot
 
+```{image} images/logo.svg
+:alt: A marmot in a tie files a job application in a cabinet
+:width: 420px
+```
+
 Track your job applications from Firefox, and fill the Swiss form 716.007 f
 (*Preuves des recherches personnelles effectuées en vue de trouver un emploi*)
 at the end of the month.

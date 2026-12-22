@@ -30,5 +30,7 @@ def test_translations_have_the_same_keys():
     assert texts["fr"].keys() == texts["en"].keys()
 
 
-def test_the_form_is_shipped():
+def test_the_form_and_the_icon_are_shipped():
+    """Both are read from the installed package, not from the repository."""
     assert form.find_template().stat().st_size > 100_000
+    assert (Path(form.__file__).parent / "data" / "icon.png").exists()
