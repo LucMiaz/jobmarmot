@@ -70,8 +70,8 @@ To release, set the version in `jobmarmot/__init__.py`,
 `extension/manifest.json` and `CHANGELOG.md`, then push a tag:
 
 ```console
-git tag v0.1
-git push origin v0.1
+git tag v1.0
+git push origin v1.0
 ```
 
 GitHub Actions builds the application for Windows (x64, ARM64), Linux and macOS

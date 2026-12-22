@@ -3,7 +3,7 @@
 All notable changes to JobMarmot are listed here, newest first. Versions
 follow [semantic versioning](https://semver.org/).
 
-## 0.1 (2026-12-22)
+## 1.0 (2026-12-22)
 
 First version as a repository. Earlier versions were scripts kept next to the
 Excel file.
