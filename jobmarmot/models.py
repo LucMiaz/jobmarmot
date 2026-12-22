@@ -1,0 +1,409 @@
+"""
+Data model shared by every part of the application.
+
+Two shapes describe a job application:
+
+- a **record**, a plain ``dict`` with the keys of :data:`RECORD_FIELDS`. This
+  is what the Firefox extension sends and what the storage back ends keep.
+  Dates are ISO strings (``"2026-12-04"``), empty values are ``""``.
+- an :class:`Application`, one row of the Excel workbook, with the values the
+  ORP form 716.007 f needs (French vocabulary, ``datetime.date`` dates).
+
+:func:`record_to_application` converts the first into the second. The identity
+of a job post is its *uid* (:func:`canonical_uid`): ``li:<number>`` on
+LinkedIn, ``url:<address without tracking parameters>`` elsewhere. The
+extension computes the same uid in ``extension/lib/model.js``, and
+``tests/uid_cases.json`` checks both implementations.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import hashlib
+import re
+import sys
+from dataclasses import dataclass, field
+from pathlib import Path
+from urllib.parse import parse_qsl, urlencode, urlsplit
+
+from .letters import is_junk_location
+
+# ── Records (extension and storage) ───────────────────────────────────
+
+#: Keys of a record, in the order of the CSV and database columns.
+RECORD_FIELDS: tuple[str, ...] = (
+    "uid", "status", "title", "company", "location", "contact", "contact_info",
+    "rate", "mode", "assigned", "ref", "url", "site", "description", "notes",
+    "reason", "date_saved", "date_applied", "date_interview", "date_rejected",
+    "date_hired", "created_at", "updated_at",
+)
+
+#: Record keys holding an ISO date.
+DATE_FIELDS: tuple[str, ...] = (
+    "date_saved", "date_applied", "date_interview", "date_rejected", "date_hired")
+
+#: Record status -> (French label shown in Excel, "Résultat" box of the form).
+#: A withdrawn application has no box of its own; it counts as negative and
+#: :func:`record_to_application` writes "Candidature retirée" as the reason.
+STATUSES: dict[str, tuple[str, str]] = {
+    "saved": ("enregistrée", "en suspens"),
+    "applied": ("postulée", "en suspens"),
+    "interview": ("entretien", "entretien"),
+    "hired": ("engagement", "engagement"),
+    "rejected": ("refusée", "négatif"),
+    "withdrawn": ("retirée", "négatif"),
+}
+
+#: Longest value kept per field, in characters. The description is capped by
+#: Excel (32 767 characters per cell); the others are far above real values
+#: and only stop a broken page from filling the database.
+MAX_LENGTH: dict[str, int] = {"description": 32000, "notes": 8000, "url": 4000}
+DEFAULT_MAX_LENGTH: int = 1000
+
+#: Query parameters that describe the visit, not the job post. They are
+#: removed from the uid so that the same post opened from a search, an e-mail
+#: alert or a shared link is recognised.
+TRACKING_PARAMS = re.compile(
+    r"^(utm_.*|trk.*|track|tracking.*|refid|ref_?src|src|source|gclid|fbclid|msclkid|"
+    r"mc_[ce]id|jobpipeline|sessionid|campaign.*)$", re.I)
+
+#: Longest uid. MariaDB indexes at most 191 utf8mb4 characters in the row
+#: formats of older servers, so longer addresses are shortened with a hash.
+MAX_UID = 180
+
+# ── Workbook layout ───────────────────────────────────────────────────
+SHEET_APPS = "Candidatures"
+SHEET_PARAMS = "Paramètres"
+
+# (header, key, width). The key is what the code uses; the header is what the
+# user sees. Columns are looked up by header at run time, so the user may
+# reorder them or add their own columns without breaking the tool.
+COLUMNS = [
+    ("Date", "date", 11),
+    ("Entreprise", "company", 24),
+    ("Adresse / lieu", "address", 22),
+    ("Personne de contact", "contact", 18),
+    ("Téléphone / e-mail", "phone", 18),
+    ("Poste", "title", 32),
+    ("Activité", "activity", 13),
+    ("Taux (%)", "rate", 8),
+    ("Assignation ORP", "assigned", 10),
+    ("Mode", "mode", 12),
+    ("Résultat", "result", 12),
+    ("Motif", "reason", 22),
+    ("Lien", "url", 30),
+    ("Description du poste", "description", 50),
+    ("Statut", "at_status", 12),
+    ("Source", "source", 11),
+    ("ID", "uid", 16),
+    ("Ajouté le", "added", 11),
+    ("Référence annonce", "ref", 16),
+    ("Lettre de motivation", "letter", 30),
+    ("Entretien le", "interview_date", 11),
+    ("Réponse négative le", "rejected_date", 11),
+    ("Engagement le", "hired_date", 11),
+    ("Notes", "notes", 30),
+]
+KEY_TO_HEADER = {k: h for h, k, _ in COLUMNS}
+HEADER_TO_KEY = {h: k for h, k, _ in COLUMNS}
+#: Headers of workbooks made by earlier versions, still recognised.
+HEADER_TO_KEY["Statut ApplyTrack"] = "at_status"
+
+#: Attributes of :class:`Application` that hold a date.
+APP_DATES: tuple[str, ...] = ("date", "added", "interview_date", "rejected_date", "hired_date")
+
+ACTIVITIES = ["plein temps", "temps partiel"]
+MODES = ["électronique", "lettre", "visite", "téléphone"]
+RESULTS = ["en suspens", "entretien", "engagement", "négatif"]
+YESNO = ["oui", "non"]
+
+# Statuses of other trackers' CSV exports -> the form's "Résultat" boxes.
+STATUS_TO_RESULT = {
+    **{label: box for label, box in STATUSES.values()},
+    "applied": "en suspens",
+    "saved": "en suspens",
+    "pending": "en suspens",
+    "interviewing": "entretien",
+    "interview": "entretien",
+    "offered": "engagement",
+    "offer": "engagement",
+    "accepted": "engagement",
+    "hired": "engagement",
+    "rejected": "négatif",
+    "declined": "négatif",
+    "ghosted": "en suspens",
+}
+
+EXAMPLE_SOURCE = "EXEMPLE"
+ROWS_PER_FORM = 14  # 8 rows on page 1, 6 on page 2
+
+
+@dataclass
+class Application:
+    """One job application, i.e. one row of the workbook."""
+
+    date: dt.date | None = None
+    company: str = ""
+    address: str = ""
+    contact: str = ""
+    phone: str = ""
+    title: str = ""
+    activity: str = ""
+    rate: str = ""
+    assigned: str = "non"
+    mode: str = "électronique"
+    result: str = "en suspens"
+    reason: str = ""
+    url: str = ""
+    description: str = ""
+    at_status: str = ""
+    source: str = ""
+    uid: str = ""
+    added: dt.date | None = None
+    ref: str = ""
+    letter: str = ""
+    interview_date: dt.date | None = None
+    rejected_date: dt.date | None = None
+    hired_date: dt.date | None = None
+    notes: str = ""
+    row: int | None = field(default=None, compare=False)
+
+    def key(self) -> str:
+        """Identity used to avoid importing the same application twice."""
+        if self.uid:
+            return self.uid
+        if self.url:
+            return canonical_uid(self.url)
+        return "|".join(
+            [self.company.strip().lower(), self.title.strip().lower(),
+             self.date.isoformat() if self.date else ""])
+
+
+# ── Small helpers ─────────────────────────────────────────────────────
+
+def app_dir() -> Path:
+    """Folder of the running executable, or of the package when not frozen."""
+    if getattr(sys, "frozen", False):
+        return Path(sys.executable).resolve().parent
+    return Path(__file__).resolve().parent
+
+
+def linkedin_job_id(url: str) -> str:
+    """Extract the numeric LinkedIn job id from any LinkedIn job URL.
+
+    Examples
+    --------
+    >>> linkedin_job_id("https://ch.linkedin.com/jobs/view/graphic-designer-at-x-1234567890?trk=a")
+    '1234567890'
+    >>> linkedin_job_id("https://example.org/jobs/1234567890")
+    ''
+    """
+    if not url or not re.search(r"(^|\.)linkedin\.com$", urlsplit(url).hostname or ""):
+        return ""
+    m = re.search(r"(?:currentJobId=|/jobs/view/(?:[^/?#]*?-)?|jobPosting/)(\d{6,})", url)
+    return m.group(1) if m else ""
+
+
+def canonical_uid(url: str) -> str:
+    """The identity of a job post, from its address.
+
+    Parameters
+    ----------
+    url : str
+        Address of the post, with or without tracking parameters.
+
+    Returns
+    -------
+    str
+        ``li:<id>`` for a LinkedIn job, else ``url:<host><path>?<query>`` in
+        lower-case host, without scheme, ``www.``, fragment, trailing slash
+        and the parameters of :data:`TRACKING_PARAMS`. Addresses longer than
+        :data:`MAX_UID` end with a SHA-256 prefix. Empty for an empty *url*.
+
+    Examples
+    --------
+    >>> canonical_uid("https://www.Example.org/job/?id=7&utm_source=mail#top")
+    'url:example.org/job?id=7'
+    """
+    if not url:
+        return ""
+    job = linkedin_job_id(url)
+    if job:
+        return f"li:{job}"
+    parts = urlsplit(url.strip())
+    host = (parts.hostname or "").removeprefix("www.")
+    query = sorted((k, v) for k, v in parse_qsl(parts.query, keep_blank_values=True)
+                   if not TRACKING_PARAMS.match(k))
+    uid = f"url:{host}{parts.path.rstrip('/')}" + (f"?{urlencode(query)}" if query else "")
+    # Single-page sites keep the job id after "#/"; a plain "#top" does not count.
+    if parts.fragment.startswith(("/", "!")):
+        uid += "#" + parts.fragment
+    if len(uid) > MAX_UID:
+        uid = uid[:MAX_UID - 17] + "~" + hashlib.sha256(uid.encode("utf-8")).hexdigest()[:16]
+    return uid
+
+
+def parse_date(value) -> dt.date | None:
+    """Accept dates, ISO strings, Swiss dd.mm.yyyy, US m/d/yyyy or epoch ms/s."""
+    if value is None or value == "":
+        return None
+    if isinstance(value, dt.datetime):
+        return value.date()
+    if isinstance(value, dt.date):
+        return value
+    if isinstance(value, (int, float)):
+        # Epoch in ms (JS Date.now()) or s; anything else is not a date.
+        if value > 1e11:
+            return dt.datetime.fromtimestamp(value / 1000).date()
+        if value > 1e8:
+            return dt.datetime.fromtimestamp(value).date()
+        return None
+    s = str(value).strip()
+    if re.fullmatch(r"\d{10,13}", s):
+        return parse_date(int(s))
+    try:
+        return dt.datetime.fromisoformat(s.replace("Z", "+00:00")).date()
+    except ValueError:
+        pass
+    first = s.split(" ")[0].rstrip(",")
+    for fmt in ("%d.%m.%Y", "%d/%m/%Y", "%m/%d/%Y", "%Y-%m-%d", "%d.%m.%y",
+                "%b %d, %Y", "%d %b %Y", "%B %d, %Y"):
+        for cand in (s, first):
+            try:
+                return dt.datetime.strptime(cand, fmt).date()
+            except ValueError:
+                continue
+    m = re.match(r"\w{3} (\w{3} \d{1,2} \d{4})", s)  # JS Date.toString()
+    if m:
+        try:
+            return dt.datetime.strptime(m.group(1), "%b %d %Y").date()
+        except ValueError:
+            pass
+    m = re.search(r"(\d{4})-(\d{2})-(\d{2})", s)
+    if m:
+        return dt.date(*map(int, m.groups()))
+    return None
+
+
+def normalise_result(status: str) -> str:
+    """Map a tracker's status, or free text, to one of :data:`RESULTS`."""
+    s = (status or "").strip().lower()
+    if s in RESULTS:
+        return s
+    return STATUS_TO_RESULT.get(s, "en suspens")
+
+
+def guess_activity(text: str) -> tuple[str, str]:
+    """Guess full/part time and the rate from a title or description.
+
+    Swiss offers usually state the workload as '80 %', '80-100%' or
+    '50 – 80 %'. A range ending below 100 % is part time.
+    """
+    text = text or ""
+    # Look in the title (first line) first, then near workload keywords.
+    title = text.split("\n", 1)[0]
+    near = " ".join(re.findall(r"(?:taux|pensum|workload|taux d'activité|beschäftigungsgrad)[^\n]{0,40}",
+                               text, re.I))
+    for chunk in (title, near):
+        m = re.search(r"(\d{2,3})\s*%?\s*(?:-|–|à|bis|to)\s*(\d{2,3})\s*%", chunk)
+        if m:
+            lo, hi = int(m.group(1)), int(m.group(2))
+            if 10 <= lo <= hi <= 100:
+                return ("plein temps" if hi == 100 else "temps partiel"), f"{lo}-{hi}"
+        m = re.search(r"(\d{2,3})\s*%", chunk)
+        if m and 10 <= int(m.group(1)) <= 100:
+            n = int(m.group(1))
+            return ("plein temps" if n == 100 else "temps partiel"), str(n)
+    if re.search(r"part[- ]time|temps partiel|teilzeit", text, re.I):
+        return "temps partiel", ""
+    if re.search(r"full[- ]time|plein temps|vollzeit", text, re.I):
+        return "plein temps", "100"
+    return "", ""
+
+
+# ── Records ───────────────────────────────────────────────────────────
+
+def clean_record(raw: dict) -> dict[str, str]:
+    """Validate a record received from the extension or read from a file.
+
+    Unknown keys are dropped, texts are stripped and capped, dates become ISO
+    strings, an unknown status becomes ``"applied"`` when there is an
+    application date and ``"saved"`` otherwise. Only the keys present in
+    *raw* are returned, so a partial record updates only what it holds.
+
+    Parameters
+    ----------
+    raw : dict
+        Keys from :data:`RECORD_FIELDS`; values of any JSON type.
+
+    Returns
+    -------
+    dict of str to str
+        The clean record. ``uid`` is always set.
+
+    Raises
+    ------
+    ValueError
+        If the record has neither ``uid`` nor ``url``, or a date is invalid.
+
+    Examples
+    --------
+    >>> clean_record({"url": "https://example.org/a", "date_applied": "4.12.2026"})["date_applied"]
+    '2026-12-04'
+    """
+    rec: dict[str, str] = {}
+    for key in RECORD_FIELDS:
+        if key not in raw:
+            continue
+        value = raw[key]
+        text = "" if value is None else str(value).replace("\x00", "").strip()
+        if key in DATE_FIELDS and text:
+            day = parse_date(value if isinstance(value, dt.date) else text)
+            if day is None:
+                raise ValueError(f"{key}: « {text[:40]} » n'est pas une date")
+            text = day.isoformat()
+        rec[key] = text[:MAX_LENGTH.get(key, DEFAULT_MAX_LENGTH)]
+    if not rec.get("uid"):
+        rec["uid"] = canonical_uid(rec.get("url", ""))
+    if not rec["uid"]:
+        raise ValueError("L'annonce n'a ni identifiant (uid) ni adresse (url).")
+    if "status" in rec and rec["status"] not in STATUSES:
+        rec["status"] = "applied" if rec.get("date_applied") else "saved"
+    return rec
+
+
+def record_to_application(rec: dict, source: str = "Extension Firefox") -> Application:
+    """Convert a stored record into a workbook row.
+
+    Parameters
+    ----------
+    rec : dict
+        A full record, as returned by a store.
+    source : str, default "Extension Firefox"
+        Value of the "Source" column.
+
+    Returns
+    -------
+    Application
+        ``date`` is None when the post was saved but not applied to yet.
+    """
+    get = lambda key: str(rec.get(key) or "")  # noqa: E731 - local shorthand
+    activity, rate = guess_activity(get("title") + "\n" + get("description"))
+    if get("rate"):
+        activity_from_rate, rate_only = guess_activity(get("rate").rstrip(" %") + " %")
+        activity, rate = activity_from_rate or activity, rate_only or get("rate")
+    label, result = STATUSES.get(get("status"), STATUSES["applied"])
+    reason = get("reason") or ("Candidature retirée" if get("status") == "withdrawn" else "")
+    location = get("location")
+    return Application(
+        date=parse_date(get("date_applied")), company=get("company"),
+        address="" if is_junk_location(location) else location,
+        contact=get("contact"), phone=get("contact_info"), title=get("title"),
+        activity=activity, rate=rate,
+        assigned="oui" if get("assigned").lower() in ("oui", "yes", "true", "1") else "non",
+        mode=get("mode") if get("mode") in MODES else "électronique",
+        result=result, reason=reason, url=get("url"), description=get("description"),
+        at_status=label, source=source, uid=get("uid"), added=parse_date(get("date_saved")),
+        ref=get("ref"), interview_date=parse_date(get("date_interview")),
+        rejected_date=parse_date(get("date_rejected")),
+        hired_date=parse_date(get("date_hired")), notes=get("notes"))

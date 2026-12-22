@@ -1,0 +1,105 @@
+/**
+ * Connection to the JobMarmot application (native messaging).
+ *
+ * Firefox starts the application's bridge program when the port opens and
+ * ends it when the port closes. The port is shared by the requests of one
+ * session and closed after IDLE_MS, so that no process stays behind.
+ */
+
+/** Name of the host; must match HOST_NAME in jobmarmot/firefox.py. */
+const HOST = "io.github.lucmiaz.jobmarmot";
+
+/** Version of the messages; must match PROTOCOL in jobmarmot/native_host.py. */
+const PROTOCOL = 1;
+
+/** Longest wait for an answer. A database server gets 8 s to connect. */
+const TIMEOUT_MS = 20000;
+
+/** Delay before closing an unused port. */
+const IDLE_MS = 20000;
+
+let port = null;
+let nextId = 1;
+let idleTimer = null;
+const waiting = new Map();
+
+function failAll(message) {
+  for (const { reject, timer } of waiting.values()) {
+    clearTimeout(timer);
+    reject(new Error(message));
+  }
+  waiting.clear();
+}
+
+function open() {
+  if (port) return;
+  const p = browser.runtime.connectNative(HOST);
+  p.onMessage.addListener((answer) => {
+    const entry = waiting.get(answer.id);
+    if (!entry) return; // answered after its timeout
+    waiting.delete(answer.id);
+    clearTimeout(entry.timer);
+    if (answer.ok) entry.resolve(answer);
+    else entry.reject(Object.assign(new Error(answer.error), { fromHost: true }));
+  });
+  p.onDisconnect.addListener(() => {
+    if (port === p) port = null;
+    failAll(p.error?.message || "disconnected");
+  });
+  port = p;
+}
+
+/**
+ * Send one command and wait for its answer.
+ *
+ * @param {string} cmd Command of jobmarmot/native_host.py.
+ * @param {object} [args] Its arguments.
+ * @returns {Promise<object>} The answer.
+ * @throws {Error} With `fromHost` set when the application answered with an
+ *   error, unset when it could not be reached.
+ */
+export function call(cmd, args = {}) {
+  return new Promise((resolve, reject) => {
+    const id = nextId++;
+    const timer = setTimeout(() => {
+      waiting.delete(id);
+      reject(new Error("timeout"));
+    }, TIMEOUT_MS);
+    waiting.set(id, { resolve, reject, timer });
+    try {
+      open();
+      port.postMessage({ id, cmd, ...args });
+    } catch (e) {
+      waiting.delete(id);
+      clearTimeout(timer);
+      reject(e);
+    }
+    clearTimeout(idleTimer);
+    idleTimer = setTimeout(close, IDLE_MS);
+  });
+}
+
+function close() {
+  if (waiting.size) {
+    idleTimer = setTimeout(close, IDLE_MS);
+    return;
+  }
+  port?.disconnect();
+  port = null;
+}
+
+/**
+ * State of the link with the application.
+ * @returns {Promise<{linked: boolean, backend: string, error: string}>}
+ */
+export async function hello() {
+  try {
+    const a = await call("hello");
+    if (a.protocol !== PROTOCOL) {
+      return { linked: false, backend: "", error: browser.i18n.getMessage("errProtocol") };
+    }
+    return { linked: true, backend: a.backend, error: a.store_error };
+  } catch (e) {
+    return { linked: false, backend: "", error: e.message };
+  }
+}

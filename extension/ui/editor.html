@@ -1,0 +1,78 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width">
+  <title>JobMarmot</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="editor.js"></script>
+</head>
+<body class="editor">
+  <header>
+    <button type="button" id="show-form" class="tab" data-i18n="tabForm"></button>
+    <button type="button" id="show-list" class="tab" data-i18n="tabList"></button>
+    <span class="grow"></span>
+    <button type="button" id="open-tab" class="icon" data-i18n-title="openInTab">⧉</button>
+    <button type="button" id="open-options" class="icon" data-i18n-title="options">⚙</button>
+  </header>
+
+  <p id="link" class="notice" hidden></p>
+
+  <main>
+    <section id="form-view" hidden>
+      <div id="messages" aria-live="polite"></div>
+      <form id="form" autocomplete="off" novalidate>
+        <div data-field="title"></div>
+        <div data-field="company"></div>
+        <div data-field="location"></div>
+
+        <fieldset>
+          <legend data-i18n="progress"></legend>
+          <div data-field="status"></div>
+          <div class="dates">
+            <div data-field="date_applied"></div>
+            <div data-field="date_interview"></div>
+            <div data-field="date_rejected"></div>
+            <div data-field="date_hired"></div>
+          </div>
+          <div data-field="reason"></div>
+        </fieldset>
+
+        <details id="more">
+          <summary data-i18n="details"></summary>
+          <div data-field="contact"></div>
+          <div data-field="contact_info"></div>
+          <div class="pair">
+            <div data-field="rate"></div>
+            <div data-field="ref"></div>
+          </div>
+          <div class="pair">
+            <div data-field="mode"></div>
+            <div data-field="assigned"></div>
+          </div>
+          <div data-field="url"></div>
+          <div data-field="description"></div>
+        </details>
+        <div data-field="notes"></div>
+      </form>
+    </section>
+
+    <section id="list-view" hidden>
+      <div id="drafts"></div>
+      <div class="row">
+        <input id="search" type="search" class="grow" data-i18n-placeholder="search" data-i18n-label="search">
+        <button type="button" id="new" data-i18n="addManually"></button>
+      </div>
+      <p id="list-state" class="hint"></p>
+      <ul id="records"></ul>
+    </section>
+  </main>
+
+  <footer id="actions" hidden>
+    <span id="draft-state" class="hint grow" role="status"></span>
+    <button type="button" id="delete" class="danger" data-i18n="delete" hidden></button>
+    <button type="button" id="discard" data-i18n="discard" hidden></button>
+    <button type="submit" id="save" form="form" class="primary" data-i18n="save"></button>
+  </footer>
+</body>
+</html>

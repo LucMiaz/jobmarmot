@@ -1,0 +1,186 @@
+"""
+Settings shared by the application and the Firefox bridge.
+
+Settings live in one JSON file, ``config.json``, in the user's configuration
+folder (:func:`config_dir`). The storage settings are under the key
+``"store"``. Database passwords are never written to that file. They go to
+the operating system's password store through ``keyring`` (Windows Credential
+Manager, macOS Keychain, Secret Service on Linux). The environment variable
+:data:`PASSWORD_ENV` takes precedence, for machines without such a store.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import sys
+from pathlib import Path
+
+#: Environment variable holding the database password, if set.
+PASSWORD_ENV = "JOBMARMOT_DB_PASSWORD"
+
+#: Name under which passwords are filed in the system's password store.
+KEYRING_SERVICE = "JobMarmot"
+
+#: Folder of the settings before the application was called JobMarmot.
+LEGACY_DIR = "ORP-Preuves"
+
+#: Storage back ends, with the label shown in the settings window.
+BACKENDS: dict[str, str] = {
+    "sqlite": "SQLite (fichier local)",
+    "mariadb": "MariaDB / MySQL",
+    "postgresql": "PostgreSQL",
+    "csv": "Fichier CSV",
+}
+
+#: Standard port of each database server.
+DEFAULT_PORTS: dict[str, int] = {"mariadb": 3306, "postgresql": 5432}
+
+
+def config_dir() -> Path:
+    """The per-user configuration folder; not created here.
+
+    Returns
+    -------
+    pathlib.Path
+        ``%APPDATA%\\JobMarmot`` on Windows,
+        ``~/Library/Application Support/JobMarmot`` on macOS and
+        ``~/.config/JobMarmot`` (or ``$XDG_CONFIG_HOME``) elsewhere.
+        ``JOBMARMOT_HOME`` overrides all of them.
+    """
+    if os.environ.get("JOBMARMOT_HOME"):
+        return Path(os.environ["JOBMARMOT_HOME"])
+    if sys.platform.startswith("win"):
+        base = Path(os.environ.get("APPDATA", Path.home() / "AppData" / "Roaming"))
+    elif sys.platform == "darwin":
+        base = Path.home() / "Library" / "Application Support"
+    else:
+        base = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config"))
+    return base / "JobMarmot"
+
+
+def _legacy_dir() -> Path | None:
+    """The settings folder of the former name, if this installation has one.
+
+    None when ``JOBMARMOT_HOME`` chooses the folder: a chosen folder starts
+    empty on purpose.
+    """
+    if os.environ.get("JOBMARMOT_HOME"):
+        return None
+    folder = config_dir().parent / LEGACY_DIR
+    return folder if folder.is_dir() else None
+
+
+def load_config() -> dict:
+    """Read ``config.json``; an empty dict when it is missing or unreadable.
+
+    Until the settings are saved once under the current name, those of the
+    former name (:data:`LEGACY_DIR`) are read. That folder is never changed.
+    """
+    path = config_dir() / "config.json"
+    legacy = _legacy_dir()
+    if not path.exists() and legacy is not None:
+        path = legacy / "config.json"
+    try:
+        cfg = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return cfg if isinstance(cfg, dict) else {}
+
+
+def save_config(cfg: dict) -> None:
+    """Write ``config.json`` in one step.
+
+    Parameters
+    ----------
+    cfg : dict
+        All settings. The file is replaced, so pass the full dict.
+    """
+    folder = config_dir()
+    folder.mkdir(parents=True, exist_ok=True)
+    # The bridge may read the file at any time: it must never see half of it.
+    tmp = folder / "config.json.tmp"
+    tmp.write_text(json.dumps(cfg, indent=2, ensure_ascii=False), encoding="utf-8")
+    os.replace(tmp, folder / "config.json")
+
+
+def store_settings(cfg: dict | None = None) -> dict:
+    """The storage settings, completed with defaults.
+
+    Parameters
+    ----------
+    cfg : dict, optional
+        Settings from :func:`load_config`; read from disk when None.
+
+    Returns
+    -------
+    dict
+        Keys ``backend``, ``sqlite_path``, ``csv_path``, ``host``, ``port``,
+        ``database``, ``user`` and ``tls``.
+    """
+    saved = (load_config() if cfg is None else cfg).get("store") or {}
+    backend = saved.get("backend") if saved.get("backend") in BACKENDS else "sqlite"
+    sqlite_path = config_dir() / "postulations.sqlite3"
+    legacy = _legacy_dir()
+    if not sqlite_path.exists() and legacy and (legacy / sqlite_path.name).exists():
+        # Posts already saved under the former name must stay visible.
+        sqlite_path = legacy / sqlite_path.name
+    return {
+        "sqlite_path": str(sqlite_path),
+        "csv_path": str(Path.home() / "Downloads" / "jobmarmot" / "postulations.csv"),
+        "host": "localhost",
+        "port": DEFAULT_PORTS.get(backend, 0),
+        "database": "jobmarmot",
+        "user": "",
+        "tls": False,
+        **{k: v for k, v in saved.items() if v not in (None, "")},
+        "backend": backend,
+    }
+
+
+def _account(settings: dict) -> str:
+    """The password store entry of one database account."""
+    return "{backend}://{user}@{host}:{port}/{database}".format(**settings)
+
+
+def get_password(settings: dict) -> str:
+    """The database password, or "" when none is stored.
+
+    Parameters
+    ----------
+    settings : dict
+        Result of :func:`store_settings`.
+    """
+    if PASSWORD_ENV in os.environ:
+        return os.environ[PASSWORD_ENV]
+    try:
+        import keyring  # optional: only the server back ends need it
+        return keyring.get_password(KEYRING_SERVICE, _account(settings)) or ""
+    except Exception:  # noqa: BLE001 - no password store on this machine
+        # The server then refuses the login, with a clearer message than ours.
+        return ""
+
+
+def set_password(settings: dict, password: str) -> None:
+    """File the database password in the system's password store.
+
+    Parameters
+    ----------
+    settings : dict
+        Result of :func:`store_settings`.
+    password : str
+        The password.
+
+    Raises
+    ------
+    RuntimeError
+        If the system has no usable password store.
+    """
+    try:
+        import keyring  # optional: only the server back ends need it
+        keyring.set_password(KEYRING_SERVICE, _account(settings), password)
+    except Exception as exc:  # noqa: BLE001 - keyring back ends raise their own types
+        raise RuntimeError(
+            "Le mot de passe n'a pas pu être enregistré dans le gestionnaire de mots de passe "
+            f"du système. Définissez plutôt la variable d'environnement {PASSWORD_ENV}. "
+            f"({exc})") from exc

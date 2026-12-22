@@ -1,0 +1,99 @@
+# The Firefox extension
+
+## Saving a job post
+
+Open the post and click the button of the extension, or press Alt+Shift+J. The
+form opens, filled from the page.
+
+![The form on a job post](images/popup.png)
+
+A yellow bar with **Please check** marks the values the extension is not sure of.
+For each of them:
+
+- click **It's correct** if the value is right,
+- or click one of the suggestions below the field,
+- or type the right value.
+
+If you save with values still to check, the extension lists them and asks you to
+confirm. The title and the employer are required.
+
+![Suggestions for missing values](images/review.png)
+
+:::{tip}
+Select a text in the page before clicking the button. It is offered as a suggestion
+for every field in doubt.
+:::
+
+The extension remembers which suggestion you chose on a site, and prefers the same
+place of the page next time.
+
+## Progress
+
+| When | What to do |
+| --- | --- |
+| You apply | Click *Today* next to *Applied on*, or choose another date |
+| You are invited | Set *Interview on*; future dates are fine |
+| You are rejected | Click *Today* next to *Rejected on*, and add the reason |
+| You are hired | Set *Hired on* |
+
+The status follows the dates. You can also choose it yourself, for example
+*Withdrawn*. Click the button on the same post again, or find it under **My
+applications**, to add these dates later. *Add by hand* there records an application
+without a web page.
+
+A post saved without a date of application stays out of the ORP form.
+
+## Edits are never lost
+
+Firefox closes the window of an extension when you click anywhere else. Every
+keystroke is therefore kept at once, and comes back when you open the extension on the
+same post. A number on the button counts these drafts, and **My applications** lists
+them. A draft ends when you click **Save** or **Discard changes**.
+
+![A draft found again](images/draft.png)
+
+To keep the form open while you read the page, click ⧉: it opens in a tab.
+
+## Which sites work
+
+| Site | What is read |
+| --- | --- |
+| Sites with schema.org *JobPosting* data, as published for search engines | All fields, reliably |
+| LinkedIn, Indeed, jobs.ch, jobup.ch | Title, employer, place and description from known parts of the page |
+| Any other site | Headings, "Label: value" lines, contact section, Swiss postcodes, federal references (`JRQ$…`) |
+
+Sites change their pages without notice. When a known part has moved, the general
+rules take over and more values are marked for checking.
+
+Some employers show the post of a recruiting service inside their own page. Firefox
+does not let the extension read it there. The extension then offers to open the post in
+its own tab.
+
+## The same job twice
+
+A post is recognised by its address, without the tracking parameters of searches and
+newsletters. If a new post has the reference of an existing one, or nearly the same
+title and employer, the extension offers to open the existing entry instead.
+
+## Without the application
+
+In the settings (⚙), choose **In a CSV file, without the application**. The extension
+then writes `jobmarmot/postulations.csv` in the download folder after each save,
+replacing the previous version. The application can import this file with *Importer un
+CSV…*, or use it as its storage.
+
+If the application is expected but does not answer, posts wait in Firefox and are sent
+the next time the extension is opened.
+
+## Permissions
+
+| Permission | Reason |
+| --- | --- |
+| `activeTab`, `scripting` | Read the current page, only when you click the button |
+| `storage`, `unlimitedStorage` | Keep drafts and waiting posts |
+| `nativeMessaging` | Pass the posts to the application |
+| `downloads` | Write the CSV file |
+
+The extension declares that it handles *website content* and *browsing activity*,
+because the text and address of the posts you save leave Firefox for the application.
+It contacts no server.

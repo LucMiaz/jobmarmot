@@ -1,0 +1,30 @@
+# JobMarmot
+
+Track your job applications from Firefox, and fill the Swiss form 716.007 f
+(*Preuves des recherches personnelles effectuées en vue de trouver un emploi*)
+at the end of the month.
+
+The project has two parts. The **Firefox extension** reads job posts and records
+the progress of your applications. The **application** stores them in a database
+or a CSV file, copies them to an Excel file, and fills the form.
+
+```{toctree}
+:maxdepth: 2
+:caption: Using it
+
+installation
+extension
+storage
+application
+guide_fr
+```
+
+```{toctree}
+:maxdepth: 2
+:caption: Inside
+
+architecture
+development
+api
+changelog
+```

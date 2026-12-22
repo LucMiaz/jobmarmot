@@ -1,0 +1,114 @@
+"""
+Command line of JobMarmot. Without argument, the window opens.
+
+    jobmarmot                 open the window
+    jobmarmot register        let the Firefox extension reach the application
+    jobmarmot unregister      undo it
+    jobmarmot status          show the link with Firefox and the storage
+    jobmarmot sync            bring the extension's records into the workbook
+    jobmarmot pdf 2026-12     generate the ORP form of a month
+"""
+
+from __future__ import annotations
+
+import argparse
+import sys
+from pathlib import Path
+
+from . import __version__, config, firefox
+from .storage import StoreError, open_store
+
+
+def _workbook(args: argparse.Namespace) -> Path:
+    """The workbook of ``--xlsx``, else the one chosen in the window."""
+    path = args.xlsx or config.load_config().get("xlsx")
+    if not path:
+        raise SystemExit("Indiquez le fichier Excel avec --xlsx.")
+    return Path(path)
+
+
+def _status() -> int:
+    """Print the link with Firefox and the state of the store."""
+    print("Firefox :", "relié" if firefox.is_registered() else "non relié (jobmarmot register)")
+    try:
+        with open_store() as store:
+            print("Stockage:", store.label, "·", len(store.list()), "annonce(s)")
+    except StoreError as exc:
+        print("Stockage: inaccessible.", exc)
+        return 1
+    return 0
+
+
+def _sync(args: argparse.Namespace) -> int:
+    """Run one synchronisation and print its report."""
+    from . import sync  # imports openpyxl
+    letters_dir = config.load_config().get("letters_dir")
+    with open_store() as store:
+        report = sync.sync_store(_workbook(args), store, Path(letters_dir) if letters_dir else None)
+    print(*report.messages, report.summary(), sep="\n")
+    return 0
+
+
+def _pdf(args: argparse.Namespace) -> int:
+    """Generate the forms of one month and print their paths."""
+    from . import form, workbook  # import openpyxl and pypdf
+    path = _workbook(args)
+    apps, params = workbook.load_workbook_data(path)
+    out = Path(args.out or config.load_config().get("outdir") or path.parent / "PDF")
+    files = form.generate_month_pdf(apps, params, args.month, out,
+                                    form.find_template([path.parent]), not args.no_annex)
+    print(*files, sep="\n")
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Run the command line.
+
+    Parameters
+    ----------
+    argv : list of str, optional
+        Arguments; those of the process when None.
+
+    Returns
+    -------
+    int
+        Exit status, 0 when all went well.
+    """
+    parser = argparse.ArgumentParser(prog="jobmarmot", description="Suivi des postulations "
+                                     "et formulaire ORP 716.007 f.")
+    parser.add_argument("--version", action="version", version=__version__)
+    sub = parser.add_subparsers(dest="cmd")
+    sub.add_parser("register", help="relier l'extension Firefox à l'application")
+    sub.add_parser("unregister", help="supprimer ce lien")
+    sub.add_parser("status", help="état du lien et du stockage")
+    p = sub.add_parser("sync", help="reporter les annonces de l'extension dans l'Excel")
+    p.add_argument("--xlsx", help="fichier Excel (par défaut celui de la fenêtre)")
+    p = sub.add_parser("pdf", help="générer le formulaire d'un mois")
+    p.add_argument("month", help="mois, p. ex. 2026-12")
+    p.add_argument("--xlsx", help="fichier Excel (par défaut celui de la fenêtre)")
+    p.add_argument("--out", help="dossier des PDF")
+    p.add_argument("--no-annex", action="store_true", help="sans les descriptions des postes")
+    args = parser.parse_args(argv)
+
+    if args.cmd is None:
+        from .gui import main as open_window  # needs tkinter, absent on some servers
+        return open_window()
+    try:
+        if args.cmd == "register":
+            print("Firefox est relié:", firefox.register())
+        elif args.cmd == "unregister":
+            firefox.unregister()
+        elif args.cmd == "status":
+            return _status()
+        elif args.cmd == "sync":
+            return _sync(args)
+        else:
+            return _pdf(args)
+    except (OSError, StoreError, ValueError) as exc:
+        print(f"Erreur: {exc}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,485 @@
+/**
+ * The form of one application, and the list of all of them.
+ *
+ * The page runs in two places: as the popup of the toolbar button, and in a
+ * tab of its own (?tab=1), which stays open when the user clicks elsewhere.
+ *
+ * Firefox destroys the popup without warning, so nothing may wait for a
+ * "save" or for the popup to close: every change goes to the background
+ * script at once and comes back when the form is opened again.
+ */
+
+import { canonicalUid, FIELDS, STATUSES, statusFromDates, today } from "../lib/model.js";
+import { mergeFrames, suggest, SURE } from "../lib/suggest.js";
+import { t, translate } from "../lib/i18n.js";
+
+const $ = (id) => document.getElementById(id);
+const send = (type, args = {}) => browser.runtime.sendMessage({ type, ...args });
+const params = new URLSearchParams(location.search);
+const inTab = params.has("tab");
+
+/** Fields the page reader fills. The others come only from the user. */
+const READABLE = ["title", "company", "location", "contact", "contact_info", "rate", "ref",
+  "description", "date_applied"];
+
+/** Date set to today when the user picks a status. An interview is usually ahead. */
+const DATE_OF_STATUS = { applied: "date_applied", rejected: "date_rejected", hired: "date_hired" };
+
+/** Kind of control per field; a text input when absent. */
+const CONTROLS = {
+  status: { tag: "select", options: STATUSES.map((s) => [s, `status_${s}`]) },
+  // The values are those of the ORP form, whatever the language shown.
+  mode: { tag: "select", options: [["électronique", "mode_online"], ["lettre", "mode_letter"],
+    ["visite", "mode_visit"], ["téléphone", "mode_phone"]] },
+  assigned: { tag: "select", options: [["non", "no"], ["oui", "yes"]] },
+  date_applied: { type: "date" },
+  date_interview: { type: "date" },
+  date_rejected: { type: "date" },
+  date_hired: { type: "date" },
+  url: { type: "url" },
+  description: { tag: "textarea" },
+  notes: { tag: "textarea" },
+};
+
+/**
+ * What is being edited:
+ *   uid, values     the record;
+ *   toCheck         fields whose value the user has not confirmed;
+ *   options         suggestions per field;
+ *   edited          whether there is something to save;
+ *   session         number of this edit, see "closed" in background.js.
+ */
+let state = null;
+
+// ── Form ───────────────────────────────────────────────────────────────
+
+const control = (field) => document.querySelector(`[name="${field}"]`);
+
+/** Create the label and control of every data-field element. */
+function buildForm() {
+  for (const box of document.querySelectorAll("[data-field]")) {
+    const field = box.dataset.field;
+    const kind = CONTROLS[field] ?? {};
+    const label = document.createElement("label");
+    label.htmlFor = `f-${field}`;
+    label.textContent = t(`field_${field}`);
+    const input = document.createElement(kind.tag ?? "input");
+    input.id = `f-${field}`;
+    input.name = field;
+    if (kind.type) input.type = kind.type;
+    for (const [value, key] of kind.options ?? []) input.add(new Option(t(key), value));
+    if (kind.type === "date") {
+      const row = document.createElement("div");
+      row.className = "label-line";
+      const now = button(t("today"), () => edit(field, today()), "link");
+      // Four buttons say "today"; a screen reader needs to know which is which.
+      now.setAttribute("aria-label", `${label.textContent}: ${t("today")}`);
+      row.append(label, now);
+      box.append(row, input);
+    } else {
+      box.append(label, input);
+    }
+    // "input" also fires for pasted text, date pickers and lists.
+    input.addEventListener("input", () => edit(field, input.value, { fromControl: true }));
+  }
+}
+
+function button(text, onClick, className = "") {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.textContent = text;
+  b.className = className;
+  b.addEventListener("click", onClick);
+  return b;
+}
+
+/** Change one field, on behalf of the user, and keep the draft. */
+function edit(field, value, { fromControl = false } = {}) {
+  state.values[field] = value;
+  state.toCheck.delete(field);
+  if (!fromControl) control(field).value = value;
+  if (field === "status") {
+    const date = DATE_OF_STATUS[value];
+    if (date && !state.values[date]) {
+      state.values[date] = today();
+      control(date).value = today();
+    }
+  } else if (field.startsWith("date_") && state.values.status !== "withdrawn") {
+    state.values.status = statusFromDates(state.values);
+    control("status").value = state.values.status;
+  }
+  keepDraft();
+  renderChecks();
+}
+
+/** Send the current edits to the background script, now. */
+function keepDraft() {
+  state.edited = true;
+  send("draft:set", {
+    uid: state.uid,
+    draft: { values: state.values, toCheck: [...state.toCheck], options: state.options,
+      stored: state.stored, session: state.session },
+  }).catch((e) => showMessage("bad", t("draftFailed", e.message)));
+  renderActions();
+}
+
+function renderActions() {
+  $("draft-state").textContent = state.edited ? t("draftKept") : "";
+  $("discard").hidden = !state.edited;
+  $("delete").hidden = !state.stored;
+}
+
+/** Show which fields are to be checked, with their suggestions. */
+function renderChecks() {
+  for (const box of document.querySelectorAll("[data-field]")) {
+    const field = box.dataset.field;
+    box.querySelectorAll(".check-line, .chips").forEach((e) => e.remove());
+    const check = state.toCheck.has(field);
+    box.classList.toggle("check", check);
+    const input = control(field);
+    if (check) {
+      const line = document.createElement("div");
+      line.className = "check-line";
+      line.id = `c-${field}`;
+      const text = document.createElement("span");
+      text.textContent = t(state.values[field] ? "toCheck" : "toFill");
+      line.append(text);
+      if (state.values[field]) line.append(button(t("correct"), () => edit(field, state.values[field])));
+      box.append(line);
+      input.setAttribute("aria-describedby", line.id);
+    } else {
+      input.removeAttribute("aria-describedby");
+    }
+    const others = (state.options[field] ?? []).filter((o) => o.value !== state.values[field]);
+    if (others.length && (check || !state.values[field])) {
+      const chips = document.createElement("div");
+      chips.className = "chips";
+      for (const o of others) {
+        const b = button(o.value.slice(0, 80), () => edit(field, o.value));
+        b.title = o.value.slice(0, 600);
+        chips.append(b);
+      }
+      box.append(chips);
+    }
+  }
+  // A field to check must not stay hidden in the closed section.
+  if ([...state.toCheck].some((f) => $("more").contains(control(f)))) $("more").open = true;
+}
+
+function showForm() {
+  for (const field of FIELDS) {
+    const input = control(field);
+    if (input) input.value = state.values[field] ?? "";
+  }
+  show("form");
+  renderChecks();
+  renderActions();
+}
+
+/** Show one of the two views. */
+function show(view) {
+  $("form-view").hidden = view !== "form";
+  $("list-view").hidden = view !== "list";
+  $("actions").hidden = view !== "form";
+  $("show-form").hidden = !state;
+  $("show-form").setAttribute("aria-pressed", String(view === "form"));
+  $("show-list").setAttribute("aria-pressed", String(view === "list"));
+}
+
+/** Add a message above the form. Buttons are [text, action] pairs. */
+function showMessage(kind, text, buttons = [], id = "") {
+  if (id) document.getElementById(id)?.remove();
+  const p = document.createElement("div");
+  p.className = `notice ${kind}`;
+  p.id = id;
+  p.textContent = text;
+  if (buttons.length) {
+    p.append(document.createElement("br"),
+      ...buttons.map(([label, action]) => button(label, () => { p.remove(); action(); })));
+  }
+  $("messages").append(p);
+  p.scrollIntoView({ block: "nearest" });
+}
+
+// ── Opening a record ───────────────────────────────────────────────────
+
+const emptyValues = () => ({
+  ...Object.fromEntries(FIELDS.map((f) => [f, ""])),
+  status: "saved", mode: "électronique", assigned: "non",
+});
+
+/** Start editing: a draft if there is one, else the saved record, else the page. */
+async function openRecord(uid, page = null) {
+  const draft = await send("draft:get", { uid });
+  const session = Date.now();
+  $("messages").replaceChildren();
+  if (draft) {
+    state = { uid, values: draft.values, toCheck: new Set(draft.toCheck), options: draft.options,
+      stored: draft.stored, edited: true, session, page };
+    showForm();
+    showMessage("", t("draftRestored", new Date(draft.updated).toLocaleString()));
+    return;
+  }
+  const { record, error } = await send("load", { uid });
+  state = { uid, values: { ...emptyValues(), ...record, uid }, toCheck: new Set(), options: {},
+    stored: !!record, edited: false, session, page };
+  if (page) await fillFromPage(page);
+  showForm();
+  if (record) showMessage("good", t("alreadySaved", t(`status_${record.status}`)));
+  // Without the application, an earlier version of the record may exist.
+  if (error) showMessage("warn", t("cannotCheckSaved"));
+  // Sure of the description means that the post is in the page itself.
+  const frame = page?.embedded[0];
+  if (!record && frame && !page.fields.description?.some((c) => c.conf >= SURE)) {
+    showMessage("warn", t("inFrame", new URL(frame).hostname), [
+      [t("openFrame"), async () => { await browser.tabs.create({ url: frame }); window.close(); }],
+      [t("stayHere"), () => {}]]);
+  }
+  if (!record && page) {
+    const twin = await send("similar", { record: { ...state.values } });
+    if (twin) {
+      showMessage("warn", t("similar", `${twin.title} — ${twin.company}`, t(`status_${twin.status}`)),
+        [[t("openIt"), () => openRecord(twin.uid)], [t("anotherJob"), () => {}]]);
+    }
+  }
+}
+
+/** Fill the empty fields from the page, and note what to check. */
+async function fillFromPage(page) {
+  const learned = await send("learn:get", { host: page.host });
+  for (const field of READABLE) {
+    const s = suggest(page.fields[field], learned[field]);
+    // The text the user selected in the page is offered for doubtful fields.
+    const selected = page.selection.replace(/\s+/g, " ");
+    if (selected && (!s.sure || !s.value) && field !== "date_applied") {
+      const value = field === "description" ? page.selection : selected;
+      if (field === "description" || value.length <= 200) {
+        s.options.unshift({ value, conf: 1, sources: ["selection"] });
+      }
+    }
+    state.options[field] = s.options;
+    if (state.values[field]) continue; // saved before: never replaced
+    state.values[field] = s.value;
+    const required = field === "title" || field === "company";
+    if ((s.value && !s.sure) || (required && !s.value)) state.toCheck.add(field);
+  }
+  state.values.url ||= page.url;
+  state.values.site ||= page.host;
+  if (!state.stored) state.values.status = statusFromDates(state.values);
+}
+
+/** Read the current page; null when Firefox does not allow it. */
+async function readPage(tab) {
+  if (!/^https?:/.test(tab?.url ?? "")) return null;
+  const file = { files: ["/content/extract.js"] };
+  let results;
+  try {
+    results = await browser.scripting.executeScript({ target: { tabId: tab.id, allFrames: true }, ...file });
+  } catch {
+    try {
+      results = await browser.scripting.executeScript({ target: { tabId: tab.id }, ...file });
+    } catch {
+      return null; // a page reserved by Firefox, such as addons.mozilla.org
+    }
+  }
+  const pages = results.sort((a, b) => a.frameId - b.frameId).map((r) => r.result).filter(Boolean);
+  return pages.length ? mergeFrames(pages) : null;
+}
+
+/** Remember which source the user kept, to rank it higher next time. */
+async function learn() {
+  if (!state.page) return;
+  const choices = {};
+  for (const field of READABLE) {
+    const kept = (state.options[field] ?? []).find((o) => o.value === state.values[field]);
+    if (kept && kept.sources[0] !== "selection") choices[field] = kept.sources[0];
+  }
+  await send("learn:set", { host: state.page.host, choices });
+}
+
+// ── Saving ─────────────────────────────────────────────────────────────
+
+async function save(event) {
+  event?.preventDefault();
+  for (const field of ["title", "company"]) {
+    if (!state.values[field].trim()) {
+      state.toCheck.add(field);
+      renderChecks();
+      showMessage("bad", t("missing", t(`field_${field}`)), [], "msg-save");
+      control(field).focus();
+      return;
+    }
+  }
+  // A half-typed date reads as "" and would be lost without a word.
+  const badDate = [...document.querySelectorAll('input[type="date"]')].find((i) => i.validity.badInput);
+  if (badDate) {
+    showMessage("bad", t("badDate", t(`field_${badDate.name}`)), [], "msg-save");
+    badDate.focus();
+    return;
+  }
+  if (state.toCheck.size) {
+    const names = [...state.toCheck].map((f) => t(`field_${f}`)).join(", ");
+    showMessage("warn", t("reviewFirst", names), [
+      [t("allCorrect"), () => { state.toCheck.clear(); renderChecks(); save(); }],
+      [t("letMeCheck"), () => control([...state.toCheck][0]).focus()],
+    ], "msg-save");
+    return;
+  }
+  $("save").disabled = true;
+  try {
+    const record = Object.fromEntries(FIELDS.map((f) => [f, (state.values[f] ?? "").trim()]));
+    // Set by whoever stores the record.
+    for (const f of ["created_at", "updated_at", "date_saved"]) if (!record[f]) delete record[f];
+    const { where, error } = await send("save", { record, session: state.session });
+    await learn();
+    state.edited = false;
+    state.stored = true;
+    state.session = Date.now();
+    $("messages").replaceChildren();
+    if (where === "queued") showMessage("warn", t("savedQueued", error || ""));
+    else if (error) showMessage("warn", t("savedNoCsv", error));
+    else showMessage("good", t(where === "csv" ? "savedCsv" : where === "app" ? "savedApp" : "savedLocal"));
+    renderActions();
+  } catch (e) {
+    showMessage("bad", t("saveFailed", e.message));
+  } finally {
+    $("save").disabled = false;
+  }
+}
+
+async function discard() {
+  await send("draft:drop", { uid: state.uid, session: state.session });
+  await openRecord(state.uid, state.page);
+  $("messages").replaceChildren();
+}
+
+function askDelete() {
+  showMessage("bad", t("deleteAsk"), [
+    [t("deleteYes"), async () => {
+      const { ok, error } = await send("remove", { uid: state.uid });
+      if (!ok) {
+        showMessage("bad", t("deleteFailed", error));
+        return;
+      }
+      state = null;
+      await openList();
+    }],
+    [t("cancel"), () => {}],
+  ], "msg-delete");
+}
+
+// ── List ───────────────────────────────────────────────────────────────
+
+let records = [];
+
+function item(record, info, onOpen) {
+  const li = document.createElement("li");
+  const b = button("", onOpen);
+  const title = document.createElement("div");
+  title.className = "item-title";
+  title.textContent = [record.title || t("untitled"), record.company].filter(Boolean).join(" — ");
+  const sub = document.createElement("div");
+  sub.className = "item-info";
+  sub.textContent = info;
+  b.append(title, sub);
+  li.append(b);
+  return li;
+}
+
+const formatDate = (iso) => (iso ? iso.split("-").reverse().join(".") : "");
+
+/** "Entretien 12.01.2027 · en attente d'envoi" */
+function describe(r) {
+  const date = { applied: r.date_applied, interview: r.date_interview, rejected: r.date_rejected,
+    hired: r.date_hired }[r.status];
+  return [`${t(`status_${r.status}`)} ${formatDate(date)}`.trim(), r.location,
+    r.waiting && waitingMatters ? t("waiting") : ""].filter(Boolean).join(" · ");
+}
+
+/** Records kept in Firefox are "waiting" only if an application is expected. */
+let waitingMatters = true;
+
+function renderList() {
+  const words = $("search").value.toLowerCase().split(/\s+/).filter(Boolean);
+  const hits = records.filter((r) => {
+    const text = [r.title, r.company, r.location, r.ref, t(`status_${r.status}`)].join(" ").toLowerCase();
+    return words.every((w) => text.includes(w));
+  });
+  $("records").replaceChildren(...hits.map((r) => item(r, describe(r), () => openRecord(r.uid))));
+  $("list-state").textContent = hits.length ? t("count", hits.length) : t("nothing");
+}
+
+async function openList() {
+  show("list");
+  const drafts = (await send("draft:list")).sort((a, b) => b.updated - a.updated);
+  $("drafts").replaceChildren();
+  if (drafts.length) {
+    const h = document.createElement("h2");
+    h.textContent = t("draftCount", drafts.length);
+    const ul = document.createElement("ul");
+    ul.append(...drafts.map((d) => item(d.values, new Date(d.updated).toLocaleString(), () => openRecord(d.uid))));
+    $("drafts").append(h, ul);
+  }
+  $("list-state").textContent = t("loading");
+  const answer = await send("list");
+  records = answer.records;
+  renderList();
+}
+
+// ── Start ──────────────────────────────────────────────────────────────
+
+/** Tell how the records reach the application, if something is wrong. */
+async function showLink() {
+  const { mode } = await send("settings:get");
+  waitingMatters = mode === "app";
+  if (mode !== "app") return;
+  const { linked, error } = await send("hello");
+  const { left } = await send("flush");
+  if (linked && !error && !left) return;
+  $("link").hidden = false;
+  $("link").classList.add("warn");
+  $("link").textContent = linked ? t("storeDown", error || "") : t("notLinked");
+  if (!linked) $("link").append(" ", button(t("options"), () => browser.runtime.openOptionsPage(), "link"));
+}
+
+async function start() {
+  translate();
+  buildForm();
+  document.body.classList.toggle("in-tab", inTab);
+  $("open-tab").hidden = inTab;
+  $("form").addEventListener("submit", save);
+  $("discard").addEventListener("click", discard);
+  $("delete").addEventListener("click", askDelete);
+  $("search").addEventListener("input", renderList);
+  $("show-list").addEventListener("click", openList);
+  $("show-form").addEventListener("click", () => show("form"));
+  $("open-options").addEventListener("click", () => browser.runtime.openOptionsPage());
+  $("new").addEventListener("click", () => openRecord(`manual:${crypto.randomUUID()}`));
+  $("open-tab").addEventListener("click", async () => {
+    // What was read but not touched is kept too, so the tab shows the same form.
+    if (state && !$("form-view").hidden) {
+      if (!state.edited) {
+        await send("draft:set", { uid: state.uid, draft: { values: state.values,
+          toCheck: [...state.toCheck], options: state.options, stored: state.stored,
+          session: state.session } });
+      }
+      await browser.tabs.create({ url: `/ui/editor.html?tab=1&uid=${encodeURIComponent(state.uid)}` });
+    } else {
+      await browser.tabs.create({ url: "/ui/editor.html?tab=1" });
+    }
+    window.close();
+  });
+  showLink();
+
+  if (inTab) {
+    if (params.get("uid")) await openRecord(params.get("uid"));
+    else await openList();
+    return;
+  }
+  const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
+  const page = await readPage(tab);
+  if (page) await openRecord(await canonicalUid(tab.url), page);
+  else await openList();
+}
+
+start().catch((e) => showMessage("bad", String(e)));

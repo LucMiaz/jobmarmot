@@ -1,0 +1,13 @@
+[
+  ["https://www.linkedin.com/jobs/view/1234567890/?trk=abc", "li:1234567890"],
+  ["https://www.linkedin.com/jobs/view/graphic-designer-at-x-1234567890", "li:1234567890"],
+  ["https://www.linkedin.com/jobs/search/?currentJobId=1234567890&keywords=data", "li:1234567890"],
+  ["https://jobs.admin.ch/postes-vacants/specialiste/00000000-1111-2222-3333-444444444444", "url:jobs.admin.ch/postes-vacants/specialiste/00000000-1111-2222-3333-444444444444"],
+  ["https://ohws.prospective.ch/public/v1/jobs/0a1b2c3d/?track=eyJ&jobPipeline=LinkedIn", "url:ohws.prospective.ch/public/v1/jobs/0a1b2c3d"],
+  ["https://www.example.org/job/?id=7&utm_source=mail#top", "url:example.org/job?id=7"],
+  ["https://example.org/job?b=2&a=1", "url:example.org/job?a=1&b=2"],
+  ["https://example.org/job?q=graphic%20designer&x=a%2Bb(c)~", "url:example.org/job?q=graphic+designer&x=a%2Bb%28c%29~"],
+  ["https://example.org/app#/jobs/42", "url:example.org/app#/jobs/42"],
+  ["https://example.org/linkedin.com/jobs/view/1234567890", "url:example.org/linkedin.com/jobs/view/1234567890"],
+  ["https://example.org/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", null]
+]

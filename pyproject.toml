@@ -1,0 +1,77 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "jobmarmot"
+dynamic = ["version"]
+description = "Track job applications from Firefox and fill the Swiss ORP form 716.007 f"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Luc T. Miaz" }]
+requires-python = ">=3.10"
+keywords = ["job applications", "ORP", "RAV", "chômage", "Switzerland", "Firefox extension"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: End Users/Desktop",
+    "Natural Language :: French",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Office/Business",
+]
+dependencies = [
+    "openpyxl>=3.1",
+    "pypdf>=4.0",
+    "reportlab>=4.0",
+]
+
+[project.optional-dependencies]
+mariadb = ["PyMySQL>=1.1", "keyring>=24"]
+postgresql = ["pg8000>=1.30", "keyring>=24"]
+all = ["jobmarmot[mariadb,postgresql]"]
+dev = ["jobmarmot[all]", "pytest>=7.0", "pylint>=3.0"]
+build = ["jobmarmot[all]", "pyinstaller>=6.6", "Pillow>=10"]
+docs = ["sphinx>=7.0", "sphinx-rtd-theme>=2.0", "myst-parser>=2.0"]
+
+[project.urls]
+Homepage = "https://github.com/lucmiaz/jobmarmot"
+Documentation = "https://jobmarmot.readthedocs.io"
+Repository = "https://github.com/lucmiaz/jobmarmot.git"
+Changelog = "https://github.com/lucmiaz/jobmarmot/blob/main/CHANGELOG.md"
+
+[project.scripts]
+jobmarmot = "jobmarmot.__main__:main"
+jobmarmot-host = "jobmarmot.native_host:main"
+
+[tool.setuptools.packages.find]
+include = ["jobmarmot*"]
+
+[tool.setuptools.package-data]
+jobmarmot = ["data/*.pdf"]
+
+[tool.setuptools.dynamic]
+version = { attr = "jobmarmot.__version__" }
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.pylint.main]
+load-plugins = ["pylint.extensions.docparams", "pylint.extensions.docstyle"]
+
+[tool.pylint.format]
+max-line-length = 100
+
+[tool.pylint.parameter_documentation]
+default-docstring-type = "numpy"
+
+[tool.pylint."messages control"]
+disable = [
+    "too-few-public-methods",
+    "too-many-arguments",
+    "too-many-positional-arguments",
+    "import-outside-toplevel",  # deliberate: slow or optional imports, each commented
+]

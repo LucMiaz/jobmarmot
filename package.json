@@ -1,0 +1,14 @@
+{
+  "private": true,
+  "type": "module",
+  "description": "Tooling for the extension; nothing here is shipped.",
+  "scripts": {
+    "test": "node --test \"tests/js/*.test.mjs\"",
+    "lint": "web-ext lint --source-dir extension",
+    "start": "web-ext run --source-dir extension",
+    "build": "web-ext build --source-dir extension --artifacts-dir dist --overwrite-dest --filename jobmarmot-{version}.zip"
+  },
+  "devDependencies": {
+    "web-ext": "^10.10.0"
+  }
+}

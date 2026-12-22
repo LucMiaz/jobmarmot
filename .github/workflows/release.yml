@@ -1,0 +1,125 @@
+# Push a tag such as v1.0.0 to build the application for every system, pack
+# the extension and publish a GitHub release holding all of them.
+name: Release
+
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: The tag matches the version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: pip install -e . pytest
+      - run: pytest tests/test_packaging.py
+      - run: test "$GITHUB_REF_NAME" = "v$(python -c 'import jobmarmot; print(jobmarmot.__version__)')"
+
+  app:
+    name: Application – ${{ matrix.name }}
+    needs: check
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, name: windows-x64 }
+          - { os: windows-11-arm, name: windows-arm64 }
+          # The oldest Ubuntu available: the program runs on this and newer.
+          - { os: ubuntu-22.04, name: linux-x64 }
+          - { os: macos-latest, name: macos-apple-silicon }
+          - { os: macos-15-intel, name: macos-intel }
+    env:
+      ARCHIVE: jobmarmot-${{ github.ref_name }}-${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: pip install ".[build]"
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y xvfb libtk8.6
+      - run: pyinstaller --noconfirm packaging/jobmarmot.spec
+
+      - name: Smoke test (Windows)
+        if: runner.os == 'Windows'
+        run: python packaging/smoke_test.py "dist/JobMarmot"
+      - name: Smoke test (Linux)
+        if: runner.os == 'Linux'
+        run: xvfb-run -a python packaging/smoke_test.py "dist/JobMarmot"
+      - name: Smoke test (macOS)
+        if: runner.os == 'macOS'
+        run: python packaging/smoke_test.py "dist/JobMarmot.app/Contents/MacOS"
+
+      # Archives made here keep the execution rights and the links, which
+      # upload-artifact would drop.
+      - name: Archive (Windows)
+        if: runner.os == 'Windows'
+        run: Compress-Archive -Path "dist/JobMarmot" -DestinationPath "$env:ARCHIVE.zip"
+      - name: Archive (Linux)
+        if: runner.os == 'Linux'
+        run: tar -czf "$ARCHIVE.tar.gz" -C dist "JobMarmot"
+      - name: Archive (macOS)
+        if: runner.os == 'macOS'
+        run: ditto -c -k --keepParent "dist/JobMarmot.app" "$ARCHIVE.zip"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.name }}
+          path: ${{ env.ARCHIVE }}.*
+          if-no-files-found: error
+
+  extension:
+    name: Firefox extension
+    needs: check
+    runs-on: ubuntu-latest
+    env:
+      AMO_JWT_ISSUER: ${{ secrets.AMO_JWT_ISSUER }}
+      AMO_JWT_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm install
+      - run: npm run lint
+      - run: npm test
+      # Firefox installs only extensions signed by Mozilla. Without the two
+      # secrets, the release holds an unsigned file, for tests only.
+      - name: Sign with addons.mozilla.org
+        if: env.AMO_JWT_ISSUER != ''
+        run: |
+          npx web-ext sign --source-dir extension --artifacts-dir signed --channel unlisted \
+            --api-key "$AMO_JWT_ISSUER" --api-secret "$AMO_JWT_SECRET"
+          mkdir -p out && mv signed/*.xpi "out/jobmarmot-$GITHUB_REF_NAME.xpi"
+      - name: Pack without signature
+        if: env.AMO_JWT_ISSUER == ''
+        run: npx web-ext build --source-dir extension --artifacts-dir out --filename "jobmarmot-$GITHUB_REF_NAME-unsigned.zip"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: firefox
+          path: out/*
+          if-no-files-found: error
+
+  release:
+    name: GitHub release
+    needs: [app, extension]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: files
+          merge-multiple: true
+      - run: cd files && sha256sum * > SHA256SUMS.txt
+      - uses: softprops/action-gh-release@v3
+        with:
+          generate_release_notes: true
+          files: files/*

@@ -1,0 +1,412 @@
+{
+  "extName": {
+    "message": "JobMarmot — job application tracker"
+  },
+  "extDescription": {
+    "message": "Saves job posts and application progress to your own database or a CSV file."
+  },
+  "actionTitle": {
+    "message": "Save this job post"
+  },
+  "tabForm": {
+    "message": "Job post"
+  },
+  "tabList": {
+    "message": "My applications"
+  },
+  "openInTab": {
+    "message": "Open in a tab"
+  },
+  "options": {
+    "message": "Settings"
+  },
+  "progress": {
+    "message": "Progress"
+  },
+  "details": {
+    "message": "Contact, workload, reference, description"
+  },
+  "search": {
+    "message": "Search"
+  },
+  "addManually": {
+    "message": "Add by hand"
+  },
+  "delete": {
+    "message": "Delete"
+  },
+  "discard": {
+    "message": "Discard changes"
+  },
+  "save": {
+    "message": "Save"
+  },
+  "field_title": {
+    "message": "Job title"
+  },
+  "field_company": {
+    "message": "Employer"
+  },
+  "field_location": {
+    "message": "Place / address"
+  },
+  "field_status": {
+    "message": "Status"
+  },
+  "field_date_applied": {
+    "message": "Applied on"
+  },
+  "field_date_interview": {
+    "message": "Interview on"
+  },
+  "field_date_rejected": {
+    "message": "Rejected on"
+  },
+  "field_date_hired": {
+    "message": "Hired on"
+  },
+  "field_reason": {
+    "message": "Reason (rejection)"
+  },
+  "field_contact": {
+    "message": "Contact person"
+  },
+  "field_contact_info": {
+    "message": "Phone / e-mail"
+  },
+  "field_rate": {
+    "message": "Workload"
+  },
+  "field_ref": {
+    "message": "Job reference"
+  },
+  "field_mode": {
+    "message": "How you applied"
+  },
+  "field_assigned": {
+    "message": "Assigned by the ORP"
+  },
+  "field_url": {
+    "message": "Address of the post"
+  },
+  "field_description": {
+    "message": "Job description"
+  },
+  "field_notes": {
+    "message": "Notes"
+  },
+  "status_saved": {
+    "message": "Saved, not applied yet"
+  },
+  "status_applied": {
+    "message": "Applied"
+  },
+  "status_interview": {
+    "message": "Interview"
+  },
+  "status_hired": {
+    "message": "Hired"
+  },
+  "status_rejected": {
+    "message": "Rejected"
+  },
+  "status_withdrawn": {
+    "message": "Withdrawn"
+  },
+  "mode_online": {
+    "message": "Online"
+  },
+  "mode_letter": {
+    "message": "Letter"
+  },
+  "mode_visit": {
+    "message": "In person"
+  },
+  "mode_phone": {
+    "message": "Phone"
+  },
+  "yes": {
+    "message": "Yes"
+  },
+  "no": {
+    "message": "No"
+  },
+  "today": {
+    "message": "Today"
+  },
+  "toCheck": {
+    "message": "Please check"
+  },
+  "toFill": {
+    "message": "Please fill in"
+  },
+  "correct": {
+    "message": "It's correct"
+  },
+  "draftKept": {
+    "message": "Draft kept"
+  },
+  "draftFailed": {
+    "message": "Your changes could not be kept: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "draftRestored": {
+    "message": "Your changes of $DATE$ are back. They are not saved yet.",
+    "placeholders": {
+      "date": {
+        "content": "$1"
+      }
+    }
+  },
+  "draftCount": {
+    "message": "$N$ unsaved edit(s)",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "alreadySaved": {
+    "message": "Already saved (status: $STATUS$). You can update its progress.",
+    "placeholders": {
+      "status": {
+        "content": "$1"
+      }
+    }
+  },
+  "cannotCheckSaved": {
+    "message": "Could not check whether this post is already saved. The application will update the existing entry, if any."
+  },
+  "similar": {
+    "message": "Looks like an existing entry: $JOB$ ($STATUS$).",
+    "placeholders": {
+      "job": {
+        "content": "$1"
+      },
+      "status": {
+        "content": "$2"
+      }
+    }
+  },
+  "openIt": {
+    "message": "Open that entry"
+  },
+  "anotherJob": {
+    "message": "It's another job"
+  },
+  "missing": {
+    "message": "Missing: $FIELD$.",
+    "placeholders": {
+      "field": {
+        "content": "$1"
+      }
+    }
+  },
+  "badDate": {
+    "message": "Incomplete date: $FIELD$.",
+    "placeholders": {
+      "field": {
+        "content": "$1"
+      }
+    }
+  },
+  "reviewFirst": {
+    "message": "Please check before saving: $FIELDS$.",
+    "placeholders": {
+      "fields": {
+        "content": "$1"
+      }
+    }
+  },
+  "allCorrect": {
+    "message": "All correct, save"
+  },
+  "letMeCheck": {
+    "message": "Let me check"
+  },
+  "savedApp": {
+    "message": "Saved in the application."
+  },
+  "savedCsv": {
+    "message": "Saved, CSV file updated."
+  },
+  "savedLocal": {
+    "message": "Saved in Firefox."
+  },
+  "savedNoCsv": {
+    "message": "Saved in Firefox, but the CSV file could not be written: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "savedQueued": {
+    "message": "Kept in Firefox. It will be sent as soon as the application answers. ($ERROR$)",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "saveFailed": {
+    "message": "Failed: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "deleteAsk": {
+    "message": "Delete this entry? A row already copied to Excel stays."
+  },
+  "deleteYes": {
+    "message": "Delete"
+  },
+  "cancel": {
+    "message": "Cancel"
+  },
+  "deleteFailed": {
+    "message": "Could not delete: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "untitled": {
+    "message": "(untitled)"
+  },
+  "waiting": {
+    "message": "waiting to be sent"
+  },
+  "loading": {
+    "message": "Loading…"
+  },
+  "count": {
+    "message": "$N$ entries",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "nothing": {
+    "message": "No entries."
+  },
+  "notLinked": {
+    "message": "The application is not linked. Your posts are kept in Firefox meanwhile."
+  },
+  "notLinkedLong": {
+    "message": "The application does not answer ($ERROR$). Your posts are kept in Firefox meanwhile.",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "storeDown": {
+    "message": "The application answers, but not its database. $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "errProtocol": {
+    "message": "The application and the extension have different versions. Please update them."
+  },
+  "optIntro": {
+    "message": "Click the extension's button while a job post is open. The extension reads the page only at that moment."
+  },
+  "optWhere": {
+    "message": "Where to save"
+  },
+  "optApp": {
+    "message": "In the JobMarmot application"
+  },
+  "optAppHint": {
+    "message": "SQLite, MariaDB, PostgreSQL or CSV, as set in the application."
+  },
+  "optCsv": {
+    "message": "In a CSV file, without the application"
+  },
+  "optCsvHint": {
+    "message": "File jobmarmot/postulations.csv in the download folder."
+  },
+  "optLink": {
+    "message": "Link with the application"
+  },
+  "step1": {
+    "message": "Install and open the JobMarmot application."
+  },
+  "step2": {
+    "message": "Click “Extension et base de données…”, then “Relier Firefox”."
+  },
+  "step3": {
+    "message": "Come back here and click “Test”."
+  },
+  "testLink": {
+    "message": "Test"
+  },
+  "linkedTo": {
+    "message": "Linked. $BACKEND$",
+    "placeholders": {
+      "backend": {
+        "content": "$1"
+      }
+    }
+  },
+  "someWaiting": {
+    "message": "Linked, but $N$ entries could not be sent. $BACKEND$",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      },
+      "backend": {
+        "content": "$2"
+      }
+    }
+  },
+  "optAutoCsv": {
+    "message": "Update the file after each save"
+  },
+  "exportNow": {
+    "message": "Write the file now"
+  },
+  "exported": {
+    "message": "$N$ entries written to $PATH$.",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      },
+      "path": {
+        "content": "$2"
+      }
+    }
+  },
+  "optShortcut": {
+    "message": "Keyboard shortcut"
+  },
+  "optShortcutHint": {
+    "message": "Alt+Shift+J opens the extension on the current post."
+  },
+  "inFrame": {
+    "message": "The job post seems to come from another site ($HOST$) shown inside this page. Firefox does not allow reading it here.",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
+  },
+  "openFrame": {
+    "message": "Open the post in a tab"
+  },
+  "stayHere": {
+    "message": "Stay here"
+  }
+}

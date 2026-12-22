@@ -1,0 +1,49 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>JobMarmot</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="options.js"></script>
+</head>
+<body class="options">
+  <h1 data-i18n="extName"></h1>
+  <p data-i18n="optIntro"></p>
+  <section>
+    <h2 data-i18n="optWhere"></h2>
+    <div class="choice">
+      <input type="radio" name="mode" value="app" id="mode-app">
+      <div><label for="mode-app" data-i18n="optApp"></label>
+        <span class="hint" data-i18n="optAppHint"></span></div>
+    </div>
+    <div class="choice">
+      <input type="radio" name="mode" value="csv" id="mode-csv">
+      <div><label for="mode-csv" data-i18n="optCsv"></label>
+        <span class="hint" data-i18n="optCsvHint"></span></div>
+    </div>
+  </section>
+  <section id="app-part" hidden>
+    <h2 data-i18n="optLink"></h2>
+    <p id="state" class="notice" role="status"></p>
+    <ol id="steps" hidden>
+      <li data-i18n="step1"></li>
+      <li data-i18n="step2"></li>
+      <li data-i18n="step3"></li>
+    </ol>
+    <button type="button" id="test" data-i18n="testLink"></button>
+  </section>
+  <section id="csv-part" hidden>
+    <h2>CSV</h2>
+    <div class="choice">
+      <input type="checkbox" id="auto-csv">
+      <label for="auto-csv" data-i18n="optAutoCsv"></label>
+    </div>
+    <button type="button" id="export" data-i18n="exportNow"></button>
+    <p id="csv-state" class="hint" role="status"></p>
+  </section>
+  <section>
+    <h2 data-i18n="optShortcut"></h2>
+    <p data-i18n="optShortcutHint"></p>
+  </section>
+</body>
+</html>

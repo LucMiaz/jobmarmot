@@ -1,0 +1,412 @@
+{
+  "extName": {
+    "message": "JobMarmot — suivi des postulations"
+  },
+  "extDescription": {
+    "message": "Enregistre les annonces d'emploi et le suivi des postulations dans votre base de données ou un fichier CSV."
+  },
+  "actionTitle": {
+    "message": "Enregistrer cette annonce"
+  },
+  "tabForm": {
+    "message": "Annonce"
+  },
+  "tabList": {
+    "message": "Mes postulations"
+  },
+  "openInTab": {
+    "message": "Ouvrir dans un onglet"
+  },
+  "options": {
+    "message": "Réglages"
+  },
+  "progress": {
+    "message": "Suivi"
+  },
+  "details": {
+    "message": "Contact, taux, référence, description"
+  },
+  "search": {
+    "message": "Rechercher"
+  },
+  "addManually": {
+    "message": "Ajouter à la main"
+  },
+  "delete": {
+    "message": "Supprimer"
+  },
+  "discard": {
+    "message": "Abandonner"
+  },
+  "save": {
+    "message": "Enregistrer"
+  },
+  "field_title": {
+    "message": "Poste"
+  },
+  "field_company": {
+    "message": "Entreprise"
+  },
+  "field_location": {
+    "message": "Lieu / adresse"
+  },
+  "field_status": {
+    "message": "Statut"
+  },
+  "field_date_applied": {
+    "message": "Postulé le"
+  },
+  "field_date_interview": {
+    "message": "Entretien le"
+  },
+  "field_date_rejected": {
+    "message": "Refus le"
+  },
+  "field_date_hired": {
+    "message": "Engagement le"
+  },
+  "field_reason": {
+    "message": "Motif (réponse négative)"
+  },
+  "field_contact": {
+    "message": "Personne de contact"
+  },
+  "field_contact_info": {
+    "message": "Téléphone / e-mail"
+  },
+  "field_rate": {
+    "message": "Taux d'activité"
+  },
+  "field_ref": {
+    "message": "Référence de l'annonce"
+  },
+  "field_mode": {
+    "message": "Mode de postulation"
+  },
+  "field_assigned": {
+    "message": "Assignée par l'ORP"
+  },
+  "field_url": {
+    "message": "Adresse de l'annonce"
+  },
+  "field_description": {
+    "message": "Description du poste"
+  },
+  "field_notes": {
+    "message": "Notes"
+  },
+  "status_saved": {
+    "message": "Enregistrée, pas encore postulé"
+  },
+  "status_applied": {
+    "message": "Postulée"
+  },
+  "status_interview": {
+    "message": "Entretien"
+  },
+  "status_hired": {
+    "message": "Engagement"
+  },
+  "status_rejected": {
+    "message": "Réponse négative"
+  },
+  "status_withdrawn": {
+    "message": "Candidature retirée"
+  },
+  "mode_online": {
+    "message": "Électronique"
+  },
+  "mode_letter": {
+    "message": "Lettre"
+  },
+  "mode_visit": {
+    "message": "Visite personnelle"
+  },
+  "mode_phone": {
+    "message": "Téléphone"
+  },
+  "yes": {
+    "message": "Oui"
+  },
+  "no": {
+    "message": "Non"
+  },
+  "today": {
+    "message": "Aujourd'hui"
+  },
+  "toCheck": {
+    "message": "À vérifier"
+  },
+  "toFill": {
+    "message": "À compléter"
+  },
+  "correct": {
+    "message": "C'est juste"
+  },
+  "draftKept": {
+    "message": "Brouillon gardé"
+  },
+  "draftFailed": {
+    "message": "Vos modifications n'ont pas pu être gardées: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "draftRestored": {
+    "message": "Modifications du $DATE$ retrouvées. Elles ne sont pas encore enregistrées.",
+    "placeholders": {
+      "date": {
+        "content": "$1"
+      }
+    }
+  },
+  "draftCount": {
+    "message": "$N$ modification(s) non enregistrée(s)",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "alreadySaved": {
+    "message": "Annonce déjà enregistrée (statut: $STATUS$). Vous pouvez compléter le suivi.",
+    "placeholders": {
+      "status": {
+        "content": "$1"
+      }
+    }
+  },
+  "cannotCheckSaved": {
+    "message": "Impossible de vérifier si l'annonce est déjà enregistrée. L'application complétera l'entrée existante s'il y en a une."
+  },
+  "similar": {
+    "message": "Ressemble à une entrée existante: $JOB$ ($STATUS$).",
+    "placeholders": {
+      "job": {
+        "content": "$1"
+      },
+      "status": {
+        "content": "$2"
+      }
+    }
+  },
+  "openIt": {
+    "message": "Ouvrir cette entrée"
+  },
+  "anotherJob": {
+    "message": "C'est un autre poste"
+  },
+  "missing": {
+    "message": "Il manque: $FIELD$.",
+    "placeholders": {
+      "field": {
+        "content": "$1"
+      }
+    }
+  },
+  "badDate": {
+    "message": "Date incomplète: $FIELD$.",
+    "placeholders": {
+      "field": {
+        "content": "$1"
+      }
+    }
+  },
+  "reviewFirst": {
+    "message": "À vérifier avant d'enregistrer: $FIELDS$.",
+    "placeholders": {
+      "fields": {
+        "content": "$1"
+      }
+    }
+  },
+  "allCorrect": {
+    "message": "Tout est juste, enregistrer"
+  },
+  "letMeCheck": {
+    "message": "Je vérifie"
+  },
+  "savedApp": {
+    "message": "Enregistré dans l'application."
+  },
+  "savedCsv": {
+    "message": "Enregistré, fichier CSV mis à jour."
+  },
+  "savedLocal": {
+    "message": "Enregistré dans Firefox."
+  },
+  "savedNoCsv": {
+    "message": "Enregistré dans Firefox, mais le fichier CSV n'a pas pu être écrit: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "savedQueued": {
+    "message": "Gardé dans Firefox. Sera transmis dès que l'application répondra. ($ERROR$)",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "saveFailed": {
+    "message": "Échec: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "deleteAsk": {
+    "message": "Supprimer cette entrée ? La ligne déjà reportée dans l'Excel reste."
+  },
+  "deleteYes": {
+    "message": "Supprimer"
+  },
+  "cancel": {
+    "message": "Annuler"
+  },
+  "deleteFailed": {
+    "message": "Suppression impossible: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "untitled": {
+    "message": "(sans titre)"
+  },
+  "waiting": {
+    "message": "en attente d'envoi"
+  },
+  "loading": {
+    "message": "Chargement…"
+  },
+  "count": {
+    "message": "$N$ entrée(s)",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "nothing": {
+    "message": "Aucune entrée."
+  },
+  "notLinked": {
+    "message": "L'application n'est pas reliée. Vos annonces sont gardées dans Firefox en attendant."
+  },
+  "notLinkedLong": {
+    "message": "L'application ne répond pas ($ERROR$). Vos annonces sont gardées dans Firefox en attendant.",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "storeDown": {
+    "message": "L'application répond, mais pas sa base de données. $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "errProtocol": {
+    "message": "L'application et l'extension n'ont pas la même version. Mettez-les à jour."
+  },
+  "optIntro": {
+    "message": "Cliquez sur le bouton de l'extension quand une annonce est ouverte. L'extension lit la page seulement à ce moment-là."
+  },
+  "optWhere": {
+    "message": "Où enregistrer"
+  },
+  "optApp": {
+    "message": "Dans l'application JobMarmot"
+  },
+  "optAppHint": {
+    "message": "SQLite, MariaDB, PostgreSQL ou CSV, selon les réglages de l'application."
+  },
+  "optCsv": {
+    "message": "Dans un fichier CSV, sans l'application"
+  },
+  "optCsvHint": {
+    "message": "Fichier jobmarmot/postulations.csv dans le dossier de téléchargement."
+  },
+  "optLink": {
+    "message": "Lien avec l'application"
+  },
+  "step1": {
+    "message": "Installez et ouvrez l'application JobMarmot."
+  },
+  "step2": {
+    "message": "Cliquez sur « Extension et base de données… », puis sur « Relier Firefox »."
+  },
+  "step3": {
+    "message": "Revenez ici et cliquez sur « Tester »."
+  },
+  "testLink": {
+    "message": "Tester"
+  },
+  "linkedTo": {
+    "message": "Relié. $BACKEND$",
+    "placeholders": {
+      "backend": {
+        "content": "$1"
+      }
+    }
+  },
+  "someWaiting": {
+    "message": "Relié, mais $N$ entrée(s) n'ont pas pu être transmises. $BACKEND$",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      },
+      "backend": {
+        "content": "$2"
+      }
+    }
+  },
+  "optAutoCsv": {
+    "message": "Mettre à jour le fichier après chaque enregistrement"
+  },
+  "exportNow": {
+    "message": "Écrire le fichier maintenant"
+  },
+  "exported": {
+    "message": "$N$ entrée(s) écrites dans $PATH$.",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      },
+      "path": {
+        "content": "$2"
+      }
+    }
+  },
+  "optShortcut": {
+    "message": "Raccourci clavier"
+  },
+  "optShortcutHint": {
+    "message": "Alt+Maj+J ouvre l'extension sur l'annonce affichée."
+  },
+  "inFrame": {
+    "message": "L'annonce semble venir d'un autre site ($HOST$), affiché dans cette page. Firefox ne permet pas de la lire ici.",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
+  },
+  "openFrame": {
+    "message": "Ouvrir l'annonce dans un onglet"
+  },
+  "stayHere": {
+    "message": "Rester ici"
+  }
+}

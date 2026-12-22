@@ -1,0 +1,62 @@
+# Development
+
+## Tests
+
+```console
+pip install -e ".[dev]"
+pytest
+npm install
+npm test
+npm run lint
+```
+
+The database tests run when these variables are set. **They empty the table** of the
+database given.
+
+```console
+export TEST_POSTGRESQL=user:password@localhost:5432/test
+export TEST_MARIADB=user:password@localhost:3306/test
+```
+
+The browser tests need Linux, Firefox, `xdotool`, `openbox` and Selenium:
+
+```console
+xvfb-run -s "-screen 0 1300x900x24" pytest tests/test_extension.py
+```
+
+`npm start` opens a Firefox with the extension, reloaded at each change.
+
+## Releasing
+
+1. Set the same version in `jobmarmot/__init__.py` and `extension/manifest.json`, and
+   describe it at the top of `CHANGELOG.md`. A test checks that they agree.
+2. Commit, then push a tag `vX.Y.Z`.
+
+The workflow `release.yml` checks the tag, builds and tests the application on every
+system, packs the extension, and publishes a GitHub release.
+
+### Signing the extension
+
+Firefox only installs extensions signed by Mozilla. Signing is free and does not list
+the extension in the public catalogue.
+
+1. Create an account on [addons.mozilla.org](https://addons.mozilla.org) and generate an
+   [API key](https://addons.mozilla.org/developers/addon/api/key/).
+2. In the GitHub repository, under *Settings → Secrets and variables → Actions*, add
+   `AMO_JWT_ISSUER` (the key) and `AMO_JWT_SECRET` (the secret).
+
+Releases then hold a signed `.xpi`. Mozilla refuses to sign the same version twice, so
+a correction needs a new version. To sign from your computer:
+
+```console
+npx web-ext sign --source-dir extension --channel unlisted --api-key … --api-secret …
+```
+
+## Documentation
+
+```console
+pip install -e ".[docs]"
+sphinx-build -W -b html docs/source docs/_build/html
+```
+
+Read the Docs builds it from `.readthedocs.yaml` once the repository is imported there.

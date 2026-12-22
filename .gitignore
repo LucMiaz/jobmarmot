@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.history/
+
+# Builds
+build/
+dist/
+docs/_build/
+web-ext-artifacts/
+node_modules/
+
+# Personal data: never commit applications, letters or databases
+*.xlsx
+*.sqlite3
+*.csv
+*.docx
+/PDF/
+ORP_preuves_*.pdf
