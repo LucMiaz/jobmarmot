@@ -30,7 +30,7 @@ xvfb-run -s "-screen 0 1300x900x24" pytest tests/test_extension.py
 
 1. Set the same version in `jobmarmot/__init__.py` and `extension/manifest.json`, and
    describe it at the top of `CHANGELOG.md`. A test checks that they agree.
-2. Commit, then push a tag `vX.Y.Z`.
+2. Commit, then push a tag such as `v0.1` or `v0.1.2`, equal to that version.
 
 The workflow `release.yml` checks the tag, builds and tests the application on every
 system, packs the extension, and publishes a GitHub release.
