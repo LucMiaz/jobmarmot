@@ -11,6 +11,8 @@ See https://developer.mozilla.org/docs/Mozilla/Add-ons/WebExtensions/Native_mani
 from __future__ import annotations
 
 import json
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -25,6 +27,11 @@ EXTENSION_ID = "jobmarmot@lucmiaz.github.io"
 
 #: Registry key of the host, below ``HKEY_CURRENT_USER``.
 REGISTRY_KEY = rf"Software\Mozilla\NativeMessagingHosts\{HOST_NAME}"
+
+
+#: The extension signed by Mozilla, shipped in releases. Absent from the
+#: sources and from releases made without the signing keys.
+EXTENSION_FILE = Path(__file__).resolve().parent / "data" / "jobmarmot.xpi"
 
 
 def manifest_path() -> Path:
@@ -136,3 +143,46 @@ def is_registered() -> bool:
             return False
         return Path(registered) == manifest_path()
     return ok
+
+
+def _browser_command() -> list[str]:
+    """The command that opens a file with Firefox.
+
+    Raises
+    ------
+    FileNotFoundError
+        If Firefox is not found.
+    """
+    if sys.platform == "darwin":
+        return ["open", "-a", "Firefox"]
+    if sys.platform.startswith("win"):
+        import winreg  # Windows only
+        for hive in (winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE):
+            try:
+                program = winreg.QueryValue(
+                    hive, r"Software\Microsoft\Windows\CurrentVersion\App Paths\firefox.exe")
+            except OSError:
+                continue  # not installed for this user, or for all users
+            if Path(program.strip('"')).exists():
+                return [program.strip('"')]
+    program = shutil.which("firefox")
+    if program:
+        return [program]
+    raise FileNotFoundError("Firefox est introuvable.")
+
+
+def open_extension() -> None:
+    """Open the shipped extension with Firefox, which asks whether to add it.
+
+    Raises
+    ------
+    FileNotFoundError
+        If this copy of the application has no signed extension, or if
+        Firefox is not found.
+    OSError
+        If Firefox cannot be started.
+    """
+    if not EXTENSION_FILE.exists():
+        raise FileNotFoundError("Cette version ne contient pas l'extension signée.")
+    # Not waited for: Firefox may stay open for hours.
+    subprocess.Popen([*_browser_command(), str(EXTENSION_FILE)])  # noqa: S603

@@ -3,6 +3,34 @@
 All notable changes to JobMarmot are listed here, newest first. Versions
 follow [semantic versioning](https://semver.org/).
 
+## 1.1 (2026-12-22)
+
+### Added
+- Installer for Windows, x64 and ARM64: Start menu entry, removal from the Windows
+  settings, and the link with Firefox made at once. No administrator is needed.
+- Releases made with Mozilla's signing keys hold the extension inside the application.
+  Install it from the last page of the installer, with the button **Installer
+  l'extension**, or with `jobmarmot extension`.
+- Updates: the application looks once a day whether a newer version was released on
+  GitHub. With the Windows installer, it downloads the new version, checks it and
+  installs it; elsewhere it opens the download page. `jobmarmot update` does the check
+  from the command line.
+- Canton of residence, which chooses the language of the form 716.007. The French form
+  is shipped; the German and Italian ones are added once from the official site.
+- Signature, drawn in the application or taken from a picture, and put on the PDF when
+  **Signer** is ticked.
+- Other PDF forms, for example of another country: the application proposes what goes
+  into each field, and the form is used once the proposals are confirmed.
+- Plain list in French, German, Italian or English, in the style of the form, for places
+  without a form of their own.
+- Job-Room: **Préparer Job-Room** hands a month to the extension, which fills the form of
+  job-room.ch one application at a time. You check and save each of them.
+- Logo and icon. The windows of the application show it too.
+
+### Changed
+- The Windows `.zip` files, to use without installing, end in `-portable.zip`.
+- `jobmarmot pdf` makes the document chosen in the window, or the one of `--document`.
+
 ## 1.0 (2026-12-22)
 
 First version as a repository. Earlier versions were scripts kept next to the

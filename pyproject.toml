@@ -25,6 +25,7 @@ classifiers = [
 ]
 dependencies = [
     "openpyxl>=3.1",
+    "Pillow>=10",
     "pypdf>=4.0",
     "reportlab>=4.0",
 ]
@@ -34,7 +35,7 @@ mariadb = ["PyMySQL>=1.1", "keyring>=24"]
 postgresql = ["pg8000>=1.30", "keyring>=24"]
 all = ["jobmarmot[mariadb,postgresql]"]
 dev = ["jobmarmot[all]", "pytest>=7.0", "pylint>=3.0"]
-build = ["jobmarmot[all]", "pyinstaller>=6.6", "Pillow>=10"]
+build = ["jobmarmot[all]", "pyinstaller>=6.6"]
 docs = ["sphinx>=7.0", "sphinx-rtd-theme>=2.0", "myst-parser>=2.0"]
 
 [project.urls]

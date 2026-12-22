@@ -26,7 +26,7 @@ jobs:
 
   app:
     name: Application – ${{ matrix.name }}
-    needs: check
+    needs: [check, extension]
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -45,6 +45,18 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
+      # The signed extension goes into the application, which can then install it.
+      # An unsigned one is left out: Firefox would refuse it.
+      - uses: actions/download-artifact@v8
+        with:
+          name: firefox
+          path: packaging/firefox
+      - name: Rename the signed extension
+        shell: bash
+        run: |
+          for f in packaging/firefox/*.xpi; do
+            if [ -e "$f" ]; then mv "$f" packaging/firefox/jobmarmot.xpi; fi
+          done
       - run: pip install ".[build]"
       - if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y xvfb libtk8.6
@@ -64,7 +76,7 @@ jobs:
       # upload-artifact would drop.
       - name: Archive (Windows)
         if: runner.os == 'Windows'
-        run: Compress-Archive -Path "dist/JobMarmot" -DestinationPath "$env:ARCHIVE.zip"
+        run: Compress-Archive -Path "dist/JobMarmot" -DestinationPath "$env:ARCHIVE-portable.zip"
       - name: Archive (Linux)
         if: runner.os == 'Linux'
         run: tar -czf "$ARCHIVE.tar.gz" -C dist "JobMarmot"
@@ -74,7 +86,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.name }}
-          path: ${{ env.ARCHIVE }}.*
+          path: ${{ env.ARCHIVE }}*
           if-no-files-found: error
 
   extension:
@@ -109,9 +121,77 @@ jobs:
           path: out/*
           if-no-files-found: error
 
+  installer:
+    name: Installer – ${{ matrix.name }}
+    needs: app
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        include:
+          - { name: windows-x64, arch: x64 }
+          - { name: windows-arm64, arch: arm64 }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: ${{ matrix.name }}
+          path: app
+      - run: sudo apt-get update && sudo apt-get install -y nsis
+      - run: unzip -q app/*.zip -d app
+      - run: >-
+          makensis -WX -INPUTCHARSET UTF8 "-DVERSION=${GITHUB_REF_NAME#v}" -DARCH=${{ matrix.arch }}
+          "-DSOURCE=$PWD/app/JobMarmot"
+          "-DOUTFILE=$PWD/jobmarmot-$GITHUB_REF_NAME-${{ matrix.name }}-setup.exe"
+          packaging/installer.nsi
+      - uses: actions/upload-artifact@v7
+        with:
+          name: setup-${{ matrix.name }}
+          path: "*-setup.exe"
+          if-no-files-found: error
+
+  installer-test:
+    name: Installer test – ${{ matrix.name }}
+    needs: installer
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, name: windows-x64 }
+          - { os: windows-11-arm, name: windows-arm64 }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - uses: actions/download-artifact@v8
+        with:
+          name: setup-${{ matrix.name }}
+          path: setup
+      - name: Install, check, remove
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dir = "$env:LOCALAPPDATA\Programs\JobMarmot"
+          $key = 'HKCU:\Software\Mozilla\NativeMessagingHosts\io.github.lucmiaz.jobmarmot'
+
+          $p = Start-Process (Get-Item setup\*-setup.exe) -ArgumentList '/S' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "The installer ended with $($p.ExitCode)" }
+          python packaging/smoke_test.py $dir
+          if ($LASTEXITCODE -ne 0) { throw 'The installed application does not work' }
+          $manifest = (Get-Item $key).GetValue('')
+          $program = (Get-Content $manifest -Raw -Encoding utf8 | ConvertFrom-Json).path
+          if ($program -ne "$dir\jobmarmot-host.exe") { throw "Firefox is linked to '$program'" }
+
+          # _?= keeps the uninstaller from copying itself elsewhere and returning at once.
+          $p = Start-Process "$dir\Uninstall.exe" -ArgumentList '/S', "_?=$dir" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "The uninstaller ended with $($p.ExitCode)" }
+          if (Test-Path "$dir\JobMarmot.exe") { throw 'The application is still there' }
+          if (Test-Path $key) { throw 'Firefox is still linked' }
+
   release:
     name: GitHub release
-    needs: [app, extension]
+    needs: [app, extension, installer-test]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -124,4 +204,15 @@ jobs:
       - uses: softprops/action-gh-release@v3
         with:
           generate_release_notes: true
+          body: |
+            | System | File to download |
+            | --- | --- |
+            | Windows, most computers | `windows-x64-setup.exe` |
+            | Windows on ARM (Snapdragon) | `windows-arm64-setup.exe` |
+            | Mac with Apple silicon | `macos-apple-silicon.zip` |
+            | Mac with an Intel processor | `macos-intel.zip` |
+            | Linux | `linux-x64.tar.gz` |
+
+            The [installation guide](https://jobmarmot.readthedocs.io/en/latest/installation.html)
+            explains the warnings of Windows and macOS.
           files: files/*

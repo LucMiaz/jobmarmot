@@ -13,7 +13,7 @@
                                           │     │
                                           │  storage/  sqlite, mariadb, postgresql, csv
                                           │     │
-                                          │  sync.py ──► Excel ──► form.py ──► PDF
+                                          │  sync.py ──► Excel ──► documents.py ──► PDF
                                           │                ▲
                                           │  letters.py ───┘
 ```
@@ -52,6 +52,28 @@ checks that the word is there again.
 `sync.py` compares three values per cell: the one in the store, the one of the previous
 synchronisation, and the one in Excel. The previous values are in a hidden sheet,
 `_sync`, of the workbook. See {py:mod}`jobmarmot.sync` for the rule.
+
+## Documents
+
+`documents.py` offers every kind of document behind one function. `form.py` fills the
+official form, `report.py` draws the plain list, and `pdfforms.py` fills the forms added
+by the user. All positions are those of the page *as the reader sees it*, in points from
+the top left, because the pages of the form 716.007 are stored turned by 90°. An official
+form in another language is matched with the French one field by field, by position.
+
+## Job-Room
+
+`jobroom.py` writes the month to `jobroom.json`; the bridge gives it to the extension, and
+`lib/jobroom.js` fills the open form. The fields are found by the stable part of
+their names on the website. After a redesign of the site, a field that is not found is
+listed for the user, never guessed, and `lib/jobroom.js` is the only file to correct. The
+script never clicks the button that saves.
+
+## Updates
+
+`update.py` reads the latest release from GitHub. The installer is only started if its
+SHA-256 sum is the one of `SHA256SUMS.txt` in the same release. This finds a damaged
+download. It does not protect against someone who can publish releases in the repository.
 
 ## Adding a storage
 

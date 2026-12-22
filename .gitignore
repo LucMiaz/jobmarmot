@@ -21,3 +21,6 @@ node_modules/
 *.docx
 /PDF/
 ORP_preuves_*.pdf
+Postulations_*.pdf
+signature.png
+jobroom.json

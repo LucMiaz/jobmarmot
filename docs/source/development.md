@@ -32,8 +32,9 @@ xvfb-run -s "-screen 0 1300x900x24" pytest tests/test_extension.py
    describe it at the top of `CHANGELOG.md`. A test checks that they agree.
 2. Commit, then push a tag such as `v0.1` or `v0.1.2`, equal to that version.
 
-The workflow `release.yml` checks the tag, builds and tests the application on every
-system, packs the extension, and publishes a GitHub release.
+The workflow `release.yml` checks the tag, packs the extension, builds and tests the
+application on every system, makes the Windows installers and tries them, and publishes a
+GitHub release. The installer is described in `packaging/installer.nsi`.
 
 ### Signing the extension
 
@@ -45,7 +46,7 @@ the extension in the public catalogue.
 2. In the GitHub repository, under *Settings → Secrets and variables → Actions*, add
    `AMO_JWT_ISSUER` (the key) and `AMO_JWT_SECRET` (the secret).
 
-Releases then hold a signed `.xpi`. Mozilla refuses to sign the same version twice, so
+Releases then hold a signed `.xpi`, which is also placed inside the application. Mozilla refuses to sign the same version twice, so
 a correction needs a new version. To sign from your computer:
 
 ```console

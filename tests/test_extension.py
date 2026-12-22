@@ -12,6 +12,7 @@ skipped otherwise:
     xvfb-run -s "-screen 0 1300x900x24" pytest tests/test_extension.py
 """
 
+import datetime as dt
 import functools
 import http.server
 import json
@@ -29,7 +30,8 @@ selenium = pytest.importorskip("selenium")
 from selenium import webdriver  # noqa: E402
 from selenium.webdriver.common.by import By  # noqa: E402
 
-from jobmarmot import firefox  # noqa: E402
+from jobmarmot import firefox, jobroom  # noqa: E402
+from jobmarmot.models import Application  # noqa: E402
 from jobmarmot.storage import open_store  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -68,7 +70,8 @@ class Browser:
         opts.binary_location = FIREFOX
         for name, value in {
             # Pages of job sites are played by the local server.
-            "network.dns.localDomains": "www.linkedin.com,jobs.example.org,other.example.org",
+            "network.dns.localDomains": "www.linkedin.com,jobs.example.org,other.example.org,"
+                                        "www.job-room.ch",
             "network.stricttransportsecurity.preloadlist": False,
             "dom.security.https_first": False,
             "dom.security.https_first_schemeless": False,
@@ -323,3 +326,65 @@ def test_csv_mode_writes_a_file_the_application_reads(ff, record):
     rows = CSVStore(files[0]).list()
     assert {r["uid"] for r in rows} == {"li:1", "li:2"}
     assert rows[0]["description"] == record["description"]
+
+
+def test_the_prepared_month_fills_the_job_room(ff):
+    """The popup fills the site's form; saving it is left to the user."""
+    form = "portal.work-efforts.edit-form."
+    jobroom.prepare([
+        Application(date=dt.date(2026, 12, 3), company="Exemple SA", title="Graphic Designer",
+                    address="Rue du Marché 1, 1700 Fribourg", contact="Mme Dupont",
+                    phone="a@exemple.example", activity="temps partiel", rate="80",
+                    result="négatif", reason="Poste repourvu", url="https://example.org/job/1"),
+        Application(date=dt.date(2026, 12, 9), company="Muster AG", title="Buchhändler/in",
+                    address="8001 Zürich", mode="téléphone", phone="026 000 00 00",
+                    assigned="oui", activity="plein temps", result="entretien"),
+        Application(date=dt.date(2026, 11, 9), company="Avant", title="Autre mois"),
+    ], "2026-12")
+    expected = [
+        {f"alv-date-input-{form}date-0": "03.12.2026",
+         f"alv-checkbox-{form}apply-channel.electronic-0": True,
+         f"alv-input-field-{form}company.name-0": "Exemple SA",
+         f"alv-input-field-{form}company.street-0": "Rue du Marché",
+         f"alv-input-field-{form}company.house-number-0": "1",
+         f"alv-input-field-{form}contact-person-0": "Mme Dupont",
+         f"alv-input-field-{form}contact.email-0": "a@exemple.example",
+         f"alv-input-field-{form}online-form-url-0": "https://example.org/job/1",
+         f"alv-input-field-{form}job-title-0": "Graphic Designer",
+         "r0": "false", "r1": "PARTTIME", "r2": "REJECTED", "town": "1700 Fribourg",
+         f"alv-textarea-{form}rejection-reason-0": "Poste repourvu"},
+        {f"alv-date-input-{form}date-0": "09.12.2026",
+         f"alv-checkbox-{form}apply-channel.phone-0": True,
+         f"alv-input-field-{form}company.name-0": "Muster AG",
+         "alv-input-field-global.phone-0": "026 000 00 00",
+         f"alv-input-field-{form}job-title-0": "Buchhändler/in",
+         "r0": "true", "r1": "FULLTIME", "r2": "PENDING", "town": "8001 Zürich",
+         f"alv-checkbox-{form}interview-0": True},
+    ]
+    for n, (y, values) in enumerate(zip((300, 352), expected)):
+        ff.visit("work-efforts/create.html", host="www.job-room.ch")
+        ff.open_popup()
+        ff.shot(f"jobroom-{n}-list")
+        ff.click(1050, y)
+        time.sleep(2)
+        ff.shot(f"jobroom-{n}-filled")
+        ff.click_away()
+        ff.driver.switch_to.window(ff.main)
+        model = ff.driver.execute_script("return window.model")
+        typed = "alv-single-typeahead-postal-code-/-city-0"
+        assert {k: v for k, v in model.items() if k != typed} == values
+        assert not ff.driver.execute_script("return window.saved")
+    assert len(ff.storage()["jobroom"]) == 2
+
+
+def test_the_job_room_without_an_open_form(ff):
+    """On the list of months, the popup says what to do and marks nothing."""
+    jobroom.prepare([Application(date=dt.date(2026, 12, 3), company="Exemple SA", title="X")],
+                    "2026-12")
+    ff.visit("work-efforts/", host="www.job-room.ch")
+    ff.open_popup()
+    ff.click(1050, 300)
+    time.sleep(1)
+    ff.shot("jobroom-no-form")
+    ff.click_away()
+    assert "jobroom" not in ff.storage()

@@ -408,5 +408,108 @@
   },
   "stayHere": {
     "message": "Stay here"
+  },
+  "jrHelp": {
+    "message": "In the Job-Room, open the month and click “Enter”. Then choose an application: the form is filled in, you check it and save it."
+  },
+  "jrMonth": {
+    "message": "Month"
+  },
+  "jrPrepared": {
+    "message": "$MONTH$ — prepared by JobMarmot",
+    "placeholders": {
+      "month": {
+        "content": "$1"
+      }
+    }
+  },
+  "jrNothing": {
+    "message": "No applications. In the JobMarmot application, choose the month and click “Préparer Job-Room”."
+  },
+  "jrNoForm": {
+    "message": "The form is not open. Choose the month in the Job-Room, then click “Enter”."
+  },
+  "jrFilledOn": {
+    "message": "filled in on $DATE$",
+    "placeholders": {
+      "date": {
+        "content": "$1"
+      }
+    }
+  },
+  "jrFilled": {
+    "message": "$COMPANY$: form filled in. Check it, then save it in the Job-Room.",
+    "placeholders": {
+      "company": {
+        "content": "$1"
+      }
+    }
+  },
+  "jrLeft": {
+    "message": "$COMPANY$: partly filled in. To complete in the Job-Room (in orange): $FIELDS$.",
+    "placeholders": {
+      "company": {
+        "content": "$1"
+      },
+      "fields": {
+        "content": "$2"
+      }
+    }
+  },
+  "jrFailed": {
+    "message": "Could not fill the form: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "jr_date": {
+    "message": "date"
+  },
+  "jr_mode": {
+    "message": "way of applying"
+  },
+  "jr_company": {
+    "message": "employer"
+  },
+  "jr_street": {
+    "message": "street"
+  },
+  "jr_number": {
+    "message": "house number"
+  },
+  "jr_contact": {
+    "message": "contact"
+  },
+  "jr_email": {
+    "message": "e-mail"
+  },
+  "jr_phone": {
+    "message": "telephone"
+  },
+  "jr_title": {
+    "message": "job title"
+  },
+  "jr_url": {
+    "message": "link or e-mail"
+  },
+  "jr_assigned": {
+    "message": "assignment by the ORP"
+  },
+  "jr_workload": {
+    "message": "workload"
+  },
+  "jr_result": {
+    "message": "result"
+  },
+  "jr_interview": {
+    "message": "interview"
+  },
+  "jr_reason": {
+    "message": "reason for the rejection"
+  },
+  "jr_city": {
+    "message": "postcode and town"
   }
 }

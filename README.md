@@ -8,7 +8,8 @@
 
 Track your job applications from Firefox, and fill the Swiss form 716.007 f
 (*Preuves des recherches personnelles effectuées en vue de trouver un emploi*)
-for the ORP/RAV at the end of the month.
+for the ORP/RAV at the end of the month, a form of another country, or the entries of
+the [Job-Room](https://www.job-room.ch).
 
 [![CI](https://github.com/lucmiaz/jobmarmot/actions/workflows/ci.yml/badge.svg)](https://github.com/lucmiaz/jobmarmot/actions/workflows/ci.yml)
 [![Documentation](https://readthedocs.org/projects/jobmarmot/badge/?version=latest)](https://jobmarmot.readthedocs.io)
@@ -22,7 +23,8 @@ for the ORP/RAV at the end of the month.
 ```
 Firefox extension ──► bridge ──► SQLite │ MariaDB │ PostgreSQL │ CSV
                                                 │
-cover letters (Word) ───────────────►  application ──► Excel ──► ORP form (PDF)
+cover letters (Word) ───────────────►  application ──► Excel ──► ORP form, other form or list (PDF)
+                                                              └──► extension ──► Job-Room
 ```
 
 1. **Extension.** Click its button on a job post. It reads the title, employer,
@@ -31,16 +33,21 @@ cover letters (Word) ───────────────►  applicati
 2. **Storage.** The application receives the post and keeps it in the database
    you chose. Nothing is sent anywhere else.
 3. **Application.** It copies the applications to an Excel file you can edit,
-   completes them from your cover letters, and fills the form with an annex
-   holding the job descriptions.
+   completes them from your cover letters, and fills the form of your canton, signed
+   if you wish, with an annex holding the job descriptions. Outside Switzerland, it
+   fills your own PDF form or makes a plain list.
+4. **Job-Room.** If you report online, the extension fills the form of the website for
+   each application. You check it and save it.
 
 ## Installation
 
 1. Download the application for your system from the
-   [releases](https://github.com/lucmiaz/jobmarmot/releases) and unpack it.
-2. Install the `.xpi` file of the same release in Firefox (142 or newer).
-3. Open the application, click **Extension et base de données…**, then
-   **Relier Firefox**.
+   [releases](https://github.com/lucmiaz/jobmarmot/releases). On Windows, open the
+   `setup.exe` file.
+2. Open the application and click **Extension et base de données…**, then
+   **Installer l'extension** (Firefox 142 or newer).
+3. Click **Relier Firefox** in the same window. On Windows, the installer has
+   already done it.
 
 Details, including the warnings of Windows and macOS for unsigned programs, are
 in the [documentation](https://jobmarmot.readthedocs.io).
@@ -58,7 +65,9 @@ jobmarmot register     # link the Firefox extension
 ```console
 jobmarmot status       # link with Firefox, storage, number of posts
 jobmarmot sync         # copy the posts to the Excel file
-jobmarmot pdf 2026-12  # fill the form of December 2026
+jobmarmot pdf 2026-12  # make the document of December 2026
+jobmarmot jobroom 2026-12  # hand the month to the extension
+jobmarmot update       # is there a newer version?
 ```
 
 ## Development
@@ -87,7 +96,10 @@ GitHub Actions builds the application for Windows (x64, ARM64), Linux and macOS
 ## Privacy
 
 The extension reads a page only when you click its button, and passes the
-result to the application on your computer. It contacts no server. Database
+result to the application on your computer. It contacts no server. The
+application asks GitHub once a day for the number of the latest version, which can
+be turned off, and reads LinkedIn when you ask for the missing descriptions. Your
+signature, your forms and your applications stay on your computer. Database
 passwords are kept in the password store of the operating system.
 
 ## Use of generative AI

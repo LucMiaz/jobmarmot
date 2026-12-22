@@ -11,6 +11,7 @@
   <header>
     <button type="button" id="show-form" class="tab" data-i18n="tabForm"></button>
     <button type="button" id="show-list" class="tab" data-i18n="tabList"></button>
+    <button type="button" id="show-jobroom" class="tab" hidden>Job-Room</button>
     <span class="grow"></span>
     <button type="button" id="open-tab" class="icon" data-i18n-title="openInTab">⧉</button>
     <button type="button" id="open-options" class="icon" data-i18n-title="options">⚙</button>
@@ -64,7 +65,15 @@
         <button type="button" id="new" data-i18n="addManually"></button>
       </div>
       <p id="list-state" class="hint"></p>
-      <ul id="records"></ul>
+      <ul id="records" class="entries"></ul>
+    </section>
+
+    <section id="jobroom-view" hidden>
+      <p class="hint" data-i18n="jrHelp"></p>
+      <div id="jr-messages" aria-live="polite"></div>
+      <label for="jr-month" data-i18n="jrMonth"></label>
+      <select id="jr-month"></select>
+      <ul id="jr-entries" class="entries"></ul>
     </section>
   </main>
 

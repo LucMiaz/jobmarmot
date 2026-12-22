@@ -42,3 +42,27 @@ Python modules
 
 .. automodule:: jobmarmot.form
    :members:
+
+.. automodule:: jobmarmot.documents
+   :members:
+
+.. automodule:: jobmarmot.pdfforms
+   :members:
+
+.. automodule:: jobmarmot.report
+   :members:
+
+.. automodule:: jobmarmot.signature
+   :members:
+
+.. automodule:: jobmarmot.cantons
+   :members:
+
+.. automodule:: jobmarmot.texts
+   :members:
+
+.. automodule:: jobmarmot.jobroom
+   :members:
+
+.. automodule:: jobmarmot.update
+   :members:

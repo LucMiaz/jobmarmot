@@ -82,3 +82,23 @@ test("a CSV keeps line breaks and quotes, and starts no formula", () => {
   assert.ok(csv.includes("'=1+1"));
   assert.ok(csv.includes('"x ""y""\nz"'));
 });
+
+test("an application becomes an entry of the Job-Room", async () => {
+  const { toJobRoom, splitAddress, isJobRoom } = await import("../../extension/lib/jobroom.js");
+  const fromExcel = toJobRoom({ date_applied: "2026-12-04", title: "Graphic Designer", company: "Exemple SA",
+    location: "Rue du Marché 1, 1700 Fribourg", contact: "Mme Dupont", contact_info: "+41 26 000 00 00, a@exemple.example",
+    activity: "temps partiel", rate: "80", mode: "téléphone", assigned: "oui", result: "négatif", reason: "Complet", url: "" });
+  assert.deepEqual(fromExcel, { date: "04.12.2026", mode: "phone", company: "Exemple SA", street: "Rue du Marché",
+    number: "1", postal: "1700", city: "Fribourg", contact: "Mme Dupont", email: "a@exemple.example",
+    phone: "+41 26 000 00 00", title: "Graphic Designer", url: "", assigned: true, workload: "PARTTIME",
+    result: "REJECTED", interview: false, reason: "Complet" });
+  // A record of the extension has a status, and a range of workloads.
+  const own = toJobRoom({ date_applied: "2026-12-04", status: "interview", rate: "80 - 100 %", url: "https://example.org/1" });
+  assert.deepEqual([own.result, own.interview, own.workload, own.mode], ["PENDING", true, "FULLTIME", "electronic"]);
+  assert.equal(toJobRoom({ rate: "" }).workload, ""); // unknown: left to the user
+  assert.deepEqual(splitAddress("Chur, Graubünden, Switzerland"), { street: "", number: "", postal: "", city: "Chur" });
+  assert.deepEqual(splitAddress("Beispielweg 3a, CH-7000 Chur (GR)"), { street: "Beispielweg", number: "3a", postal: "7000", city: "Chur" });
+  assert.ok(isJobRoom("https://www.job-room.ch/work-efforts/create"));
+  assert.ok(!isJobRoom("https://www.job-room.ch/job-search"));
+  assert.ok(!isJobRoom("https://job-room.ch.example.org/work-efforts"));
+});

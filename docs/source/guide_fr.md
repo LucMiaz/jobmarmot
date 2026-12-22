@@ -2,11 +2,18 @@
 
 ## Installation (une fois)
 
-1. Décompressez l'application à un endroit définitif et ouvrez `JobMarmot`.
-2. Installez l'extension (`.xpi`) dans Firefox.
+1. Sous Windows, ouvrez le fichier `setup.exe`: JobMarmot s'ajoute au menu Démarrer.
+   Ailleurs, décompressez l'application à un endroit définitif et ouvrez `JobMarmot`.
+2. Installez l'extension avec le bouton **Installer l'extension** de la fenêtre
+   **Extension et base de données…**, ou en ouvrant le fichier `.xpi` avec Firefox.
 3. Dans l'application, cliquez sur **Extension et base de données…**, choisissez où
    enregistrer les postulations (SQLite convient sans réglage), puis cliquez sur
    **Tester et enregistrer** et sur **Relier Firefox**.
+4. Choisissez votre **canton**. Il détermine la langue du formulaire 716.007, qui est le
+   même dans toute la Suisse. Pour l'allemand et l'italien, JobMarmot vous demande une
+   fois le fichier officiel.
+5. Cliquez sur **Signature…** si vous voulez signer les PDF. L'image reste sur votre
+   ordinateur.
 
 ## Pour chaque annonce
 
@@ -30,6 +37,29 @@ l'entretien, du refus ou de l'engagement.
    `AAAAMMJJ_Employeur_reference.docx`.
 3. Contrôlez l'Excel. Ce que vous y modifiez n'est jamais remplacé par l'extension.
 4. Choisissez le mois et cliquez sur **Générer le PDF**.
-5. Vérifiez, signez et envoyez avant le 5 du mois suivant.
+5. Vérifiez le PDF et envoyez-le au plus tard le 5 du mois suivant.
+
+### Sur Job-Room
+
+Job-Room prend les postulations une par une et n'importe pas de fichier.
+
+1. Choisissez le mois et cliquez sur **Préparer Job-Room**.
+2. Dans Firefox, connectez-vous à job-room.ch, ouvrez le mois et le formulaire d'une
+   nouvelle postulation.
+3. Cliquez sur le bouton de l'extension, puis sur une postulation de l'onglet
+   **Job-Room**. Le formulaire se remplit.
+4. Vérifiez et enregistrez vous-même, puis passez à la suivante.
+
+### Hors de Suisse
+
+Choisissez **Hors de Suisse** comme canton pour obtenir une liste simple, en quatre
+langues. Si votre office a son propre formulaire PDF, ajoutez-le avec **Mes formulaires →
+Ajouter un formulaire PDF…**: JobMarmot propose ce qui va dans chaque champ, vous corrigez
+et confirmez.
+
+## Mises à jour
+
+JobMarmot cherche une fois par jour si une nouvelle version est publiée sur GitHub. Cliquez
+alors sur **Mettre à jour…**. Fermez d'abord Firefox.
 
 Une annonce enregistrée sans date de postulation n'apparaît pas sur le formulaire.

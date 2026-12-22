@@ -70,8 +70,8 @@ body > .notice { margin: 0; border-radius: 0; }
 .notice.good { background: var(--good-bg); color: var(--good); }
 .notice button { margin: 6px 6px 0 0; }
 
-#records, #drafts ul { list-style: none; margin: 0; padding: 0; }
-#records button, #drafts ul button { display: block; width: 100%; text-align: left; border: 0;
+ul.entries { list-style: none; margin: 0; padding: 0; }
+ul.entries button { display: block; width: 100%; text-align: left; border: 0;
   border-bottom: 1px solid var(--line); border-radius: 0; padding: 8px 4px; }
 .item-title { font-weight: 600; }
 .item-info { color: var(--muted); font-size: 12px; }
@@ -83,3 +83,7 @@ body.options section { border-top: 1px solid var(--line); padding: 14px 0; }
 body.options .choice { display: flex; gap: 10px; align-items: baseline; margin: 10px 0; }
 body.options .choice label { font-size: 14px; color: var(--fg); }
 code { background: var(--soft); padding: 1px 4px; border-radius: 3px; }
+
+/* Applications already filled in on the Job-Room */
+#jr-entries .done .item-title::before { content: "✓ "; color: var(--good); }
+#jobroom-view label { display: block; margin-top: 8px; }

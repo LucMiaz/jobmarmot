@@ -10,6 +10,7 @@
  */
 
 import { canonicalUid, FIELDS, STATUSES, statusFromDates, today } from "../lib/model.js";
+import { fillPage, isJobRoom, toJobRoom } from "../lib/jobroom.js";
 import { mergeFrames, suggest, SURE } from "../lib/suggest.js";
 import { t, translate } from "../lib/i18n.js";
 
@@ -176,8 +177,10 @@ function showForm() {
   renderActions();
 }
 
-/** Show one of the two views. */
+/** Show one of the views: "form", "list" or "jobroom". */
 function show(view) {
+  $("jobroom-view").hidden = view !== "jobroom";
+  $("show-jobroom").setAttribute("aria-pressed", String(view === "jobroom"));
   $("form-view").hidden = view !== "form";
   $("list-view").hidden = view !== "list";
   $("actions").hidden = view !== "form";
@@ -417,6 +420,7 @@ async function openList() {
     const h = document.createElement("h2");
     h.textContent = t("draftCount", drafts.length);
     const ul = document.createElement("ul");
+    ul.className = "entries";
     ul.append(...drafts.map((d) => item(d.values, new Date(d.updated).toLocaleString(), () => openRecord(d.uid))));
     $("drafts").append(h, ul);
   }
@@ -424,6 +428,79 @@ async function openList() {
   const answer = await send("list");
   records = answer.records;
   renderList();
+}
+
+// ── Job-Room ───────────────────────────────────────────────────────────
+
+/**
+ * What can be sent to the Job-Room: the month prepared by the application,
+ * else the applications saved with the extension.
+ */
+let jobroom = { months: new Map(), done: {} };
+
+async function openJobRoom(tab) {
+  show("jobroom");
+  $("show-jobroom").hidden = false;
+  const { prepared, records: own, done, error } = await send("jobroom");
+  const months = new Map();
+  for (const r of own) {
+    const month = r.date_applied.slice(0, 7);
+    if (!months.has(month)) months.set(month, []);
+    months.get(month).push(r);
+  }
+  // The prepared month comes from the Excel file, which may hold corrections.
+  if (prepared.month) months.set(prepared.month, prepared.entries);
+  jobroom = { months, done };
+  const names = [...months.keys()].sort().reverse();
+  $("jr-month").replaceChildren(...names.map((m) =>
+    new Option(m === prepared.month ? t("jrPrepared", m) : m, m)));
+  if (prepared.month) $("jr-month").value = prepared.month;
+  $("jr-month").onchange = () => renderJobRoom(tab);
+  if (error) jobRoomMessage("warn", t("notLinked"));
+  else if (!names.length) jobRoomMessage("warn", t("jrNothing"));
+  renderJobRoom(tab);
+}
+
+function jobRoomMessage(kind, text) {
+  const p = document.createElement("div");
+  p.className = `notice ${kind}`;
+  p.textContent = text;
+  $("jr-messages").replaceChildren(p);
+}
+
+function renderJobRoom(tab) {
+  const entries = [...(jobroom.months.get($("jr-month").value) ?? [])]
+    .sort((a, b) => a.date_applied.localeCompare(b.date_applied));
+  $("jr-entries").replaceChildren(...entries.map((r) => {
+    const filled = jobroom.done[r.uid];
+    const info = [formatDate(r.date_applied), filled ? t("jrFilledOn", formatDate(filled)) : ""];
+    const li = item(r, info.filter(Boolean).join(" · "), () => fillJobRoom(tab, r));
+    li.classList.toggle("done", !!filled);
+    return li;
+  }));
+}
+
+/** Fill the form of the site with one application, and say what is left. */
+async function fillJobRoom(tab, record) {
+  let left;
+  try {
+    [{ result: left }] = await browser.scripting.executeScript({
+      target: { tabId: tab.id }, func: fillPage, args: [toJobRoom(record)],
+    });
+  } catch (e) {
+    jobRoomMessage("bad", t("jrFailed", e.message));
+    return;
+  }
+  if (!left) {
+    jobRoomMessage("warn", t("jrNoForm"));
+    return;
+  }
+  jobroom.done[record.uid] = today();
+  await send("jobroom:done", { uid: record.uid, date: today() });
+  renderJobRoom(tab);
+  jobRoomMessage(left.length ? "warn" : "good", left.length
+    ? t("jrLeft", record.company, left.map((f) => t(`jr_${f}`)).join(", "))
+    : t("jrFilled", record.company));
 }
 
 // ── Start ──────────────────────────────────────────────────────────────
@@ -477,6 +554,11 @@ async function start() {
     return;
   }
   const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
+  if (isJobRoom(tab?.url)) {
+    $("show-jobroom").addEventListener("click", () => openJobRoom(tab));
+    await openJobRoom(tab);
+    return;
+  }
   const page = await readPage(tab);
   if (page) await openRecord(await canonicalUid(tab.url), page);
   else await openList();

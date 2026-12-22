@@ -408,5 +408,108 @@
   },
   "stayHere": {
     "message": "Rester ici"
+  },
+  "jrHelp": {
+    "message": "Dans Job-Room, ouvrez le mois et cliquez sur « Saisir ». Choisissez ensuite une postulation: le formulaire se remplit, vous vérifiez et vous enregistrez."
+  },
+  "jrMonth": {
+    "message": "Mois"
+  },
+  "jrPrepared": {
+    "message": "$MONTH$ — préparé par JobMarmot",
+    "placeholders": {
+      "month": {
+        "content": "$1"
+      }
+    }
+  },
+  "jrNothing": {
+    "message": "Aucune postulation. Dans l'application JobMarmot, choisissez le mois et cliquez sur « Préparer Job-Room »."
+  },
+  "jrNoForm": {
+    "message": "Le formulaire n'est pas ouvert. Choisissez le mois dans Job-Room, puis cliquez sur « Saisir »."
+  },
+  "jrFilledOn": {
+    "message": "rempli le $DATE$",
+    "placeholders": {
+      "date": {
+        "content": "$1"
+      }
+    }
+  },
+  "jrFilled": {
+    "message": "$COMPANY$: formulaire rempli. Vérifiez, puis enregistrez dans Job-Room.",
+    "placeholders": {
+      "company": {
+        "content": "$1"
+      }
+    }
+  },
+  "jrLeft": {
+    "message": "$COMPANY$: rempli en partie. À compléter dans Job-Room (en orange): $FIELDS$.",
+    "placeholders": {
+      "company": {
+        "content": "$1"
+      },
+      "fields": {
+        "content": "$2"
+      }
+    }
+  },
+  "jrFailed": {
+    "message": "Remplissage impossible: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "jr_date": {
+    "message": "date"
+  },
+  "jr_mode": {
+    "message": "mode de candidature"
+  },
+  "jr_company": {
+    "message": "entreprise"
+  },
+  "jr_street": {
+    "message": "rue"
+  },
+  "jr_number": {
+    "message": "numéro de rue"
+  },
+  "jr_contact": {
+    "message": "personne de contact"
+  },
+  "jr_email": {
+    "message": "e-mail"
+  },
+  "jr_phone": {
+    "message": "téléphone"
+  },
+  "jr_title": {
+    "message": "poste"
+  },
+  "jr_url": {
+    "message": "lien ou e-mail"
+  },
+  "jr_assigned": {
+    "message": "assignation par l'ORP"
+  },
+  "jr_workload": {
+    "message": "taux d'occupation"
+  },
+  "jr_result": {
+    "message": "résultat"
+  },
+  "jr_interview": {
+    "message": "entretien"
+  },
+  "jr_reason": {
+    "message": "motif du refus"
+  },
+  "jr_city": {
+    "message": "NPA et localité"
   }
 }

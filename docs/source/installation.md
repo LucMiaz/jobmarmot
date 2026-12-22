@@ -7,18 +7,24 @@ Download the file for your system from the
 
 | System | File |
 | --- | --- |
-| Windows, most computers | `…-windows-x64.zip` |
-| Windows on ARM (Snapdragon) | `…-windows-arm64.zip` |
+| Windows, most computers | `…-windows-x64-setup.exe` |
+| Windows on ARM (Snapdragon) | `…-windows-arm64-setup.exe` |
 | Linux | `…-linux-x64.tar.gz` |
 | Mac with Apple silicon (M1 and later) | `…-macos-apple-silicon.zip` |
 | Mac with an Intel processor | `…-macos-intel.zip` |
 
-Unpack it where it will stay, since Firefox will start it from there. The programs
-are not signed with a paid certificate, so the system warns at the first start.
+The programs are not signed with a paid certificate, so the system warns at the first
+start.
 
 Windows
-: Unpack the whole folder and open `JobMarmot.exe`. If SmartScreen appears,
-  click *More info*, then *Run anyway*.
+: Open the file. If SmartScreen appears, click *More info*, then *Run anyway*. The
+  installer needs no administrator, adds JobMarmot to the Start menu and links it with
+  Firefox. JobMarmot tells you when a new version is
+  out and installs it, see [Updates](application.md#updates). To remove it, use
+  *Settings → Apps*; the posts and the settings are kept.
+: The `…-portable.zip` files hold the same application without installer. Unpack the
+  whole folder where it will stay, since Firefox will start it from there, and open
+  `JobMarmot.exe`.
 
 macOS
 : Move `JobMarmot.app` to *Applications* **before** opening it. If macOS refuses
@@ -45,10 +51,13 @@ On Windows, `packaging\run_windows.bat` does this with a double-click, and
 
 ## Extension
 
-Firefox 142 or newer is needed. Open the `.xpi` file of the release with Firefox and
-accept the installation.
+Firefox 142 or newer is needed. Tick **Install the extension in Firefox** on the last
+page of the Windows installer. On the other systems, open **Extension et base de
+données…** in the application and click **Installer l'extension**. Firefox then asks
+whether to add it. The `.xpi` file of the release, opened with Firefox, does the same.
 
-Firefox only keeps extensions signed by Mozilla. If the release holds a file named
+Firefox only keeps extensions signed by Mozilla. The box and the button are missing when
+the release was made without a signature. If it holds a file named
 `…-unsigned.zip` instead, there are two ways to use it:
 
 - **For a test**, open `about:debugging#/runtime/this-firefox`, click *Load Temporary
@@ -63,7 +72,7 @@ Firefox only keeps extensions signed by Mozilla. If the release holds a file nam
 1. Open the application and click **Extension et base de données…**.
 2. Choose where to store the posts (see [Storage](storage.md)) and click
    **Tester et enregistrer**. SQLite works without any setting.
-3. Click **Relier Firefox**.
+3. Click **Relier Firefox**. The Windows installer has already done it.
 4. In the settings of the extension (⚙), click **Test**.
 
 Do step 3 again if you move the application to another folder.

@@ -3,11 +3,12 @@ Window of JobMarmot (Tkinter).
 
 Workflow: bring in the applications recorded by the Firefox extension (or a
 CSV of another tracker) -> complete them from the cover letters -> check the
-rows in Excel -> generate the ORP PDF of the month.
+rows in Excel -> generate the PDF of the month, or prepare it for the Job-Room.
 """
 
 from __future__ import annotations
 
+import datetime as dt
 import queue
 import subprocess
 import sys
@@ -18,11 +19,11 @@ from pathlib import Path
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
-from . import __version__, config, firefox, form, importers, linkedin, sync, workbook
-from .models import EXAMPLE_SOURCE, ROWS_PER_FORM, Application, linkedin_job_id
+from . import (__version__, cantons, config, documents, firefox, form, importers, jobroom,
+               linkedin, pdfforms, signature, sync, texts, update, workbook)
+from .dialogs import MappingWindow, SignatureWindow
+from .models import APP_NAME, EXAMPLE_SOURCE, ROWS_PER_FORM, Application, linkedin_job_id
 from .storage import StoreError, open_store
-
-APP_NAME = "JobMarmot"
 
 
 def open_path(p: Path) -> None:
@@ -55,8 +56,8 @@ class App(tk.Tk):
         # freed it. True applies it to the windows opened later too.
         self._icon = tk.PhotoImage(master=self, file=str(ICON_FILE))
         self.iconphoto(True, self._icon)
-        self.geometry("1080x680")
-        self.minsize(900, 560)
+        self.geometry("1080x740")
+        self.minsize(960, 600)
         self.cfg = config.load_config()
         self.xlsx = tk.StringVar(value=self.cfg.get("xlsx", str(default_workbook())))
         self.outdir = tk.StringVar(value=self.cfg.get("outdir", str(Path(self.xlsx.get()).parent / "PDF")))
@@ -67,6 +68,9 @@ class App(tk.Tk):
         self.month = tk.StringVar()
         self.annex = tk.BooleanVar(value=self.cfg.get("annex", True))
         self.auto_sync = tk.BooleanVar(value=self.cfg.get("auto_sync", True))
+        self.canton = tk.StringVar(value=cantons.label(self.cfg.get("canton", "")))
+        self.document = tk.StringVar()
+        self.sign = tk.BooleanVar(value=self.cfg.get("sign", False))
         self.apps: list[Application] = []
         self._busy = False
         self._calls: queue.SimpleQueue = queue.SimpleQueue()
@@ -101,6 +105,8 @@ class App(tk.Tk):
         ttk.Label(top, text="No AVS").grid(row=3, column=2, sticky="e", **pad)
         ttk.Entry(top, textvariable=self.avs, width=20).grid(row=3, column=3, sticky="w", **pad)
         ttk.Button(top, text="Enregistrer", command=self.save_identity).grid(row=3, column=4, **pad)
+        self.update_btn = ttk.Button(top, text="Mises à jour…", command=self.look_for_update)
+        self.update_btn.grid(row=3, column=5, **pad)
         top.columnconfigure(1, weight=1)
         top.columnconfigure(3, weight=1)
 
@@ -125,14 +131,38 @@ class App(tk.Tk):
                    command=self.fetch_descriptions).pack(side="left", **pad)
         ttk.Button(line, text="Actualiser", command=self.reload).pack(side="right", **pad)
 
-        gen = ttk.LabelFrame(self, text="2 · Générer le formulaire ORP")
-        gen.pack(fill="x", padx=10, pady=4)
+        box = ttk.LabelFrame(self, text="2 · Générer le document du mois")
+        box.pack(fill="x", padx=10, pady=4)
+        gen = ttk.Frame(box)
+        gen.pack(fill="x")
         ttk.Label(gen, text="Mois").pack(side="left", **pad)
         self.month_box = ttk.Combobox(gen, textvariable=self.month, width=10, state="readonly")
         self.month_box.pack(side="left", **pad)
         self.month_box.bind("<<ComboboxSelected>>", lambda e: self.refresh_table())
-        ttk.Checkbutton(gen, text="Joindre les descriptions des postes en annexe", variable=self.annex).pack(side="left", **pad)
+        ttk.Label(gen, text="Canton").pack(side="left", **pad)
+        canton_box = ttk.Combobox(gen, textvariable=self.canton, width=25, state="readonly",
+                                  values=cantons.labels())
+        canton_box.pack(side="left", **pad)
+        canton_box.bind("<<ComboboxSelected>>", lambda _e: self.choose_canton())
+        ttk.Label(gen, text="Document").pack(side="left", **pad)
+        self.document_box = ttk.Combobox(gen, textvariable=self.document, state="readonly")
+        self.document_box.pack(side="left", fill="x", expand=True, **pad)
+        self.document_box.bind("<<ComboboxSelected>>", lambda _e: self._document_changed())
+        forms = ttk.Menubutton(gen, text="Mes formulaires")
+        forms.pack(side="left", **pad)
+        self.forms_menu = tk.Menu(forms, tearoff=False, postcommand=self._fill_forms_menu)
+        forms.configure(menu=self.forms_menu)
+
+        gen = ttk.Frame(box)
+        gen.pack(fill="x")
+        ttk.Checkbutton(gen, text="Joindre les descriptions des postes", variable=self.annex,
+                        command=self._persist).pack(side="left", **pad)
+        ttk.Checkbutton(gen, text="Signer", variable=self.sign,
+                        command=self._sign_changed).pack(side="left", **pad)
+        ttk.Button(gen, text="Signature…",
+                   command=lambda: SignatureWindow(self, self._signature_changed)).pack(side="left", **pad)
         ttk.Button(gen, text="Générer le PDF", command=self.generate).pack(side="left", **pad)
+        ttk.Button(gen, text="Préparer Job-Room", command=self.prepare_jobroom).pack(side="left", **pad)
         self.count_lbl = ttk.Label(gen, text="")
         self.count_lbl.pack(side="right", **pad)
 
@@ -153,6 +183,7 @@ class App(tk.Tk):
 
         self.log = tk.Text(self, height=7, wrap="word", state="disabled", font=("Consolas", 9))
         self.log.pack(fill="x", padx=10, pady=(4, 10))
+        self.refresh_documents(self.cfg.get("document", "orp:fr"))
 
     # ------------------------------------------------------------- helpers
     def _post(self, call):
@@ -183,9 +214,15 @@ class App(tk.Tk):
 
     def _persist(self):
         self.cfg.update(xlsx=self.xlsx.get(), outdir=self.outdir.get(), annex=self.annex.get(),
-                        letters_dir=self.letters_dir.get(), auto_sync=self.auto_sync.get())
-        # The settings window writes the "store" part; do not undo its work.
-        self.cfg["store"] = config.load_config().get("store", {})
+                        letters_dir=self.letters_dir.get(), auto_sync=self.auto_sync.get(),
+                        canton=cantons.code_of(self.canton.get()), sign=self.sign.get(),
+                        document=self.chosen().key)
+        # Written elsewhere: by the settings window and by the search for updates.
+        saved = config.load_config()
+        self.cfg["store"] = saved.get("store", {})
+        for key in ("check_updates", "last_check"):
+            if key in saved:
+                self.cfg[key] = saved[key]
         config.save_config(self.cfg)
 
     def _ensure_workbook(self) -> bool:
@@ -318,8 +355,10 @@ class App(tk.Tk):
                 a.result, "oui" if a.description else "—"))
             self._row_apps[iid] = a
         n = len(rows)
-        forms = (n + ROWS_PER_FORM - 1) // ROWS_PER_FORM
-        self.count_lbl.configure(text=f"{n} postulation(s) · {forms} formulaire(s)" if n else "")
+        size = {"orp": ROWS_PER_FORM, "list": n}.get(self.chosen().kind) or next(
+            (f.rows for f in pdfforms.saved_forms() if f.title == self.chosen().name), 0) or n
+        forms = (n + size - 1) // size if n else 0
+        self.count_lbl.configure(text=f"{n} postulation(s) · {forms} document(s)" if n else "")
 
     def _merge(self, path: Path, new_apps, origin):
         if not new_apps:
@@ -335,6 +374,7 @@ class App(tk.Tk):
         self.refresh_extension()
         if self.auto_sync.get() and firefox.is_registered():
             self.import_extension()
+        self._daily_update_check()
 
     def refresh_extension(self):
         """Show in the window whether Firefox can reach the application."""
@@ -437,38 +477,229 @@ class App(tk.Tk):
             self.say(f"{len(done)} description(s) enregistrée(s).")
         self._run("Descriptions LinkedIn", work, lambda _: self.reload())
 
+    # ----------------------------------------------------------- documents
+    def chosen(self) -> documents.Document:
+        """The document selected in the window."""
+        return self._documents[self.document.get()]
+
+    def refresh_documents(self, key: str = ""):
+        """Update the list of documents and select the one with *key*."""
+        key = key or self.chosen().key
+        self._documents = {d.label: d for d in documents.available()}
+        self.document_box["values"] = list(self._documents)
+        # A form deleted since the last time gives way to the French one.
+        labels = [label for label, d in self._documents.items() if d.key == key]
+        self.document.set(labels[0] if labels else next(iter(self._documents)))
+
+    def choose_canton(self):
+        """Select the document used in the canton."""
+        self.refresh_documents(documents.for_canton(cantons.code_of(self.canton.get())).key)
+        self._document_changed()
+
+    def _document_changed(self):
+        self._persist()
+        self.refresh_table()
+
+    def _fill_forms_menu(self):
+        """Offer what can be done now, each time the menu opens."""
+        menu, chosen = self.forms_menu, self.chosen()
+        menu.delete(0, "end")
+        menu.add_command(label="Ajouter un formulaire PDF…", command=self.add_form)
+        if chosen.kind == "custom":
+            menu.add_command(label=f"Modifier « {chosen.name} »…", command=self.edit_form)
+            menu.add_command(label=f"Supprimer « {chosen.name} »", command=self.delete_form)
+        menu.add_separator()
+        for lang in form.OFFICIAL_LANGUAGES[1:]:
+            menu.add_command(label=f"Ajouter le 716.007 officiel en {texts.LANGUAGES[lang]}…",
+                             command=lambda x=lang: self.add_official(x))
+
+    def _map_form(self, source: Path, own=None):
+        def saved(new):
+            self.say(f"Formulaire enregistré: {new.title} ({len(new.entries)} champs).")
+            self.refresh_documents(f"custom:{new.title}")
+            self._document_changed()
+
+        rows = workbook.apps_for_month(self.apps, self.month.get()) if self.month.get() else []
+        person = {"name": self.name.get().strip(), "avs": self.avs.get().strip()}
+        try:
+            MappingWindow(self, source, open_path, saved, own, rows,
+                          person if person["name"] else None)
+        except ValueError as exc:
+            messagebox.showwarning(APP_NAME, str(exc))
+
+    def add_form(self):
+        """Add a fillable PDF of the user's own."""
+        f = filedialog.askopenfilename(title="Formulaire PDF à remplir", filetypes=[("PDF", "*.pdf")])
+        if f:
+            self._map_form(Path(f))
+
+    def _own_form(self) -> pdfforms.CustomForm | None:
+        return next((f for f in pdfforms.saved_forms() if f.title == self.chosen().name), None)
+
+    def edit_form(self):
+        """Change the entries of the selected form."""
+        own = self._own_form()
+        if own:
+            self._map_form(own.path, own)
+
+    def delete_form(self):
+        """Forget the selected form."""
+        own = self._own_form()
+        if own and messagebox.askyesno(APP_NAME, f"Supprimer « {own.title} » de JobMarmot ?\n"
+                                       "Votre fichier d'origine n'est pas touché."):
+            pdfforms.delete(own)
+            self.refresh_documents("orp:fr")
+            self._document_changed()
+
+    def add_official(self, lang: str) -> bool:
+        """Add the official form of another language; returns whether it is there."""
+        name = f"716.007 en {texts.LANGUAGES[lang]}"
+        if not messagebox.askokcancel(APP_NAME, (
+                f"Le formulaire {name} n'est pas fourni avec JobMarmot. Il suffit de l'ajouter "
+                "une fois.\n\nLa page de l'assurance-chômage va s'ouvrir. Enregistrez-y le "
+                "formulaire 716.007, puis choisissez ici le fichier enregistré.")):
+            return False
+        webbrowser.open(form.OFFICIAL_PAGES[lang])
+        f = filedialog.askopenfilename(title=f"Formulaire {name}", filetypes=[("PDF", "*.pdf")])
+        if not f:
+            return False
+        try:
+            form.add_official(lang, Path(f))
+        except (ValueError, OSError) as exc:
+            messagebox.showwarning(APP_NAME, str(exc))
+            return False
+        self.say(f"Formulaire {name} ajouté.")
+        return True
+
+    def _sign_changed(self):
+        if self.sign.get() and not signature.signature_path().exists():
+            SignatureWindow(self, self._signature_changed)
+        self._persist()
+
+    def _signature_changed(self):
+        self.sign.set(signature.signature_path().exists())
+        self._persist()
+
     def generate(self):
         """Generate the PDF of the selected month and open it."""
-        m = self.month.get()
+        m, document = self.month.get(), self.chosen()
         if not m:
             messagebox.showinfo(APP_NAME, "Aucun mois disponible: importez d'abord des postulations.")
             return
-        template = form.find_template([self.path().parent])
-        if not template:
-            f = filedialog.askopenfilename(title="Formulaire 716.007 f vierge (PDF)", filetypes=[("PDF", "*.pdf")])
-            if not f:
-                return
-            template = Path(f)
-        if not self.name.get().strip() or not self.avs.get().strip():
-            if not messagebox.askyesno(APP_NAME, "Nom ou No AVS vide. Générer quand même ?"):
-                return
+        folder = [self.path().parent]
+        if document.kind == "orp" and form.official_form(document.name, folder) is None \
+                and not self.add_official(document.name):
+            return
+        if self.sign.get() and not signature.signature_path().exists():
+            messagebox.showinfo(APP_NAME, "Enregistrez d'abord votre signature.")
+            SignatureWindow(self, self._signature_changed)
+            return
         params = {"name": self.name.get().strip(), "avs": self.avs.get().strip()}
-        missing = [a for a in workbook.apps_for_month(self.apps, m) if not a.activity]
-        if missing:
-            self.say(f"Attention: {len(missing)} ligne(s) sans « Activité » (plein temps / temps partiel).")
+        missing = [w for w, key in (("le nom", "name"), ("le No AVS", "avs"))
+                   if not params[key] and (key == "name" or document.kind == "orp")]
+        if missing and not messagebox.askyesno(
+                APP_NAME, f"Il manque {' et '.join(missing)}. Générer quand même ?"):
+            return
+        blank = [a for a in workbook.apps_for_month(self.apps, m) if not a.activity]
+        if blank:
+            self.say(f"Attention: {len(blank)} ligne(s) sans « Activité » (plein temps / temps partiel).")
         self._persist()
 
-        apps, out, annex = self.apps, Path(self.outdir.get()), self.annex.get()
+        apps, out, annex, signed = self.apps, Path(self.outdir.get()), self.annex.get(), self.sign.get()
 
         def work():
-            return form.generate_month_pdf(apps, params, m, out, template, annex)
+            return documents.generate(document, apps, params, m, out, annex, signed, folder)
 
         def done(files):
             for f in files:
                 self.say(f"PDF créé: {f}")
             if files:
                 open_path(files[0])
-        self._run(f"PDF {m}", work, done)
+        self._run(f"{document.label}, {m}", work, done)
+
+    def prepare_jobroom(self):
+        """Hand the selected month to the extension, for the site of the ORP."""
+        if not self.month.get():
+            messagebox.showinfo(APP_NAME, "Aucun mois disponible: importez d'abord des postulations.")
+            return
+        try:
+            n = jobroom.prepare(self.apps, self.month.get())
+        except (ValueError, OSError) as exc:
+            messagebox.showwarning(APP_NAME, str(exc))
+            return
+        self.say(f"{n} postulation(s) de {self.month.get()} prêtes pour Job-Room. Dans Firefox, "
+                 "ouvrez job-room.ch, « Recherches d'emploi », le mois, puis « Saisir », et cliquez "
+                 "sur le bouton JobMarmot.")
+        if not firefox.is_registered():
+            self.say("Attention: Firefox n'est pas encore relié (« Extension et base de données… »).")
+
+    # ------------------------------------------------------------- updates
+    def _daily_update_check(self):
+        """Look for a new version at most once a day, without disturbing."""
+        today = dt.date.today().isoformat()
+        cfg = config.load_config()
+        if not cfg.get("check_updates", True) or cfg.get("last_check") == today:
+            return
+
+        def work():
+            try:
+                release = update.latest()
+            except update.UpdateError:
+                return  # no network: tomorrow is soon enough
+            cfg = config.load_config()
+            cfg["last_check"] = today
+            config.save_config(cfg)
+            if update.is_newer(release):
+                self.say(f"JobMarmot {release.version} est disponible: cliquez sur « Mettre à jour ».")
+                self._post(lambda: self.update_btn.configure(text="Mettre à jour…"))
+        threading.Thread(target=work, daemon=True).start()
+
+    def look_for_update(self):
+        """Look for a new version and offer to install it."""
+        def work():
+            try:
+                return update.latest()
+            except update.UpdateError as exc:
+                return exc
+
+        def done(found):
+            if isinstance(found, update.UpdateError):
+                self.say(str(found))
+                messagebox.showwarning(APP_NAME, str(found))
+            elif not update.is_newer(found):
+                self.say(f"JobMarmot est à jour (version {__version__}).")
+                messagebox.showinfo(APP_NAME, f"JobMarmot est à jour (version {__version__}).")
+            elif not (update.installed() and update.installer_name(found)):
+                if messagebox.askyesno(APP_NAME, f"La version {found.version} est disponible (vous avez "
+                                       f"la {__version__}).\n\nOuvrir la page de téléchargement ?"):
+                    webbrowser.open(found.page)
+            elif messagebox.askyesno(APP_NAME, f"La version {found.version} est disponible (vous avez "
+                                     f"la {__version__}).\n\nFermez Firefox, puis répondez Oui: "
+                                     "JobMarmot télécharge l'installateur, le vérifie et se ferme."):
+                self._install(found)
+        self._run("Recherche d'une nouvelle version", work, done)
+
+    def _install(self, release: update.Release):
+        """Download the new version, start its installer and close."""
+        def work():
+            try:
+                return update.download(release)
+            except update.UpdateError as exc:
+                return exc
+
+        def done(result):
+            if isinstance(result, update.UpdateError):
+                self.say(str(result))
+                messagebox.showwarning(APP_NAME, str(result))
+                return
+            try:
+                update.start_installer(result)
+            except OSError as exc:
+                messagebox.showwarning(APP_NAME, f"L'installateur n'a pas pu démarrer: {exc}")
+                return
+            self.destroy()
+        # Not at once: the step that ends the search is still running.
+        self.after(200, lambda: self._run(f"Téléchargement de la version {release.version}", work, done))
 
 
 class SettingsWindow(tk.Toplevel):
@@ -516,7 +747,7 @@ class SettingsWindow(tk.Toplevel):
         ttk.Button(buttons, text="Tester et enregistrer",
                    command=lambda: self.test(save=True)).pack(side="left", **pad)
 
-        fx = ttk.LabelFrame(self, text="2 · Relier Firefox")
+        fx = ttk.LabelFrame(self, text="2 · Firefox")
         fx.pack(fill="x", padx=10, pady=8)
         ttk.Label(fx, justify="left", wraplength=520, text=(
             "Autorise l'extension « JobMarmot » à transmettre les annonces à cette application. "
@@ -525,10 +756,23 @@ class SettingsWindow(tk.Toplevel):
         row.pack(fill="x")
         ttk.Button(row, text="Relier Firefox", command=self.link).pack(side="left", **pad)
         ttk.Button(row, text="Supprimer le lien", command=self.unlink).pack(side="left", **pad)
+        if firefox.EXTENSION_FILE.exists():
+            ttk.Button(row, text="Installer l'extension",
+                       command=self.add_extension).pack(side="left", **pad)
         self.link_lbl = ttk.Label(row)
         self.link_lbl.pack(side="left", **pad)
         self._show_link()
+
+        self.check_updates = tk.BooleanVar(value=config.load_config().get("check_updates", True))
+        ttk.Checkbutton(self, text="Chercher une fois par jour si une nouvelle version est disponible "
+                        "sur GitHub", variable=self.check_updates,
+                        command=self._save_check).pack(anchor="w", padx=16, pady=4)
         ttk.Button(self, text="Fermer", command=self.destroy).pack(anchor="e", padx=10, pady=8)
+
+    def _save_check(self):
+        cfg = config.load_config()
+        cfg["check_updates"] = self.check_updates.get()
+        config.save_config(cfg)
 
     def _kind(self) -> str:
         return self.labels[self.backend.get()]
@@ -618,6 +862,14 @@ class SettingsWindow(tk.Toplevel):
         except OSError as exc:
             messagebox.showerror(APP_NAME, f"Impossible de relier Firefox: {exc}", parent=self)
         self._show_link()
+
+    def add_extension(self):
+        """Open the shipped extension with Firefox."""
+        try:
+            firefox.open_extension()
+        except OSError as exc:
+            messagebox.showerror(APP_NAME, f"{exc}\n\nOuvrez ce fichier avec Firefox:\n"
+                                 f"{firefox.EXTENSION_FILE}", parent=self)
 
     def unlink(self):
         """Remove the registration."""

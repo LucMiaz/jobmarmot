@@ -21,6 +21,8 @@ Commands
     Every record without its long texts, the latest first.
 ``delete``
     Remove ``uid``.
+``jobroom``
+    The month prepared for the Job-Room, see :mod:`jobmarmot.jobroom`.
 
 The program ends when Firefox closes the stream. It never writes anything else
 to standard output, since one stray character would break the protocol.
@@ -35,7 +37,7 @@ import sys
 from logging.handlers import RotatingFileHandler
 from typing import BinaryIO
 
-from . import __version__
+from . import __version__, jobroom
 from .config import config_dir
 from .storage import StoreError, open_store
 
@@ -139,6 +141,8 @@ def handle(message: dict) -> dict:
         return answer
     if cmd == "list":
         return _summaries()
+    if cmd == "jobroom":
+        return jobroom.prepared()
     if cmd == "upsert":
         if not isinstance(message.get("record"), dict):
             raise ValueError("record manquant")

@@ -43,6 +43,26 @@ without a web page.
 
 A post saved without a date of application stays out of the ORP form.
 
+(job-room)=
+## Job-Room
+
+If your ORP asks you to report on [job-room.ch](https://www.job-room.ch):
+
+1. In the application, choose the month and click **Préparer Job-Room**. The entries are
+   those of the Excel file, so correct them there first.
+2. In Firefox, sign in to the Job-Room, open the month under *Work efforts*, and open the
+   form of a new entry.
+3. Click the button of the extension. The tab **Job-Room** lists the applications.
+4. Click one. The extension fills the form and lists what it could not fill.
+5. Check the form and save it yourself, then open the next one.
+
+The extension never saves or sends an entry. A tick shows those already filled in.
+
+:::{note}
+This was tested on a copy of the form, not on the website itself, which needs an account.
+If fields stay empty, please open an issue.
+:::
+
 ## Edits are never lost
 
 Firefox closes the window of an extension when you click anywhere else. Every
@@ -89,7 +109,7 @@ the next time the extension is opened.
 
 | Permission | Reason |
 | --- | --- |
-| `activeTab`, `scripting` | Read the current page, only when you click the button |
+| `activeTab`, `scripting` | Read the current page, or fill the form of the Job-Room, only when you click |
 | `storage`, `unlimitedStorage` | Keep drafts and waiting posts |
 | `nativeMessaging` | Pass the posts to the application |
 | `downloads` | Write the CSV file |

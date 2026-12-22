@@ -1,0 +1,46 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Preuves de recherches personnelles d'emploi</title></head><body>
+<!-- Imitation of the form of the Job-Room: same ids, invented content. -->
+<h1>Saisir</h1>
+<form id="f" onsubmit="return false">
+<p><label>Date <input id="alv-date-input-portal.work-efforts.edit-form.date-0"></label></p>
+<p id="modes"></p>
+<p><label>Entreprise <input id="alv-input-field-portal.work-efforts.edit-form.company.name-0"></label></p>
+<p><label>Rue <input id="alv-input-field-portal.work-efforts.edit-form.company.street-0"></label>
+<label>No <input id="alv-input-field-portal.work-efforts.edit-form.company.house-number-0"></label></p>
+<p><label>NPA / Localité <input id="alv-single-typeahead-postal-code-/-city-0" autocomplete="off"></label><span id="list"></span></p>
+<p><label>Personne <input id="alv-input-field-portal.work-efforts.edit-form.contact-person-0"></label></p>
+<p id="online"></p>
+<p><label>Poste <input id="alv-input-field-portal.work-efforts.edit-form.job-title-0"></label></p>
+<p><label>Non <input type="radio" name="r0" id="alv-radio-button-0-false"></label><label>Oui <input type="radio" name="r0" id="alv-radio-button-0-true"></label></p>
+<p><label>Plein temps <input type="radio" name="r1" id="alv-radio-button-1-FULLTIME"></label><label>Temps partiel <input type="radio" name="r1" id="alv-radio-button-1-PARTTIME"></label></p>
+<p><label>Entretien <input type="checkbox" id="alv-checkbox-portal.work-efforts.edit-form.interview-0"></label></p>
+<p><label>En suspens <input type="radio" name="r2" id="alv-radio-button-2-PENDING"></label><label>Engagement <input type="radio" name="r2" id="alv-radio-button-2-EMPLOYED"></label><label>Négatif <input type="radio" name="r2" id="alv-radio-button-2-REJECTED"></label></p>
+<p id="why"></p>
+<button id="save">Enregistrer</button></form>
+<script>
+const $ = (id) => document.getElementById(id), form = "portal.work-efforts.edit-form.";
+// Like the framework of the site, the model only follows "input" events.
+const model = {};
+window.model = model;
+document.addEventListener("input", (e) => { if (e.target.type !== "radio" && e.target.type !== "checkbox") model[e.target.id] = e.target.value; });
+document.addEventListener("change", (e) => {
+  if (e.target.type === "radio") model[e.target.name] = e.target.id.split("-").pop();
+  if (e.target.type === "checkbox") model[e.target.id] = e.target.checked;
+});
+for (const m of ["electronic", "mail", "personal", "phone"]) $("modes").insertAdjacentHTML("beforeend", `<label>${m} <input type="checkbox" id="alv-checkbox-${form}apply-channel.${m}-0"></label>`);
+// These fields appear a moment after the choice they depend on.
+document.addEventListener("click", (e) => {
+  if (e.target.id?.includes("apply-channel.electronic")) setTimeout(() => { $("online").innerHTML = `<label>E-mail <input id="alv-input-field-${form}contact.email-0"></label><label>Lien <input id="alv-input-field-${form}online-form-url-0"></label>`; }, 150);
+  if (e.target.id?.includes("apply-channel.phone")) setTimeout(() => { $("online").innerHTML = `<label>Téléphone <input id="alv-input-field-global.phone-0"></label>`; }, 150);
+  if (e.target.id?.endsWith("REJECTED")) setTimeout(() => { $("why").innerHTML = `<label>Motif <textarea id="alv-textarea-${form}rejection-reason-0"></textarea></label>`; }, 150);
+});
+// A town only counts once it was picked from the list.
+const town = $("alv-single-typeahead-postal-code-/-city-0"), towns = ["1700 Fribourg", "7000 Chur", "8000 Zürich", "8001 Zürich", "8001 Zurich-Flughafen"];
+town.addEventListener("blur", () => { $("list").innerHTML = ""; });
+town.addEventListener("input", () => setTimeout(() => {
+  const hits = towns.filter((x) => x.toLowerCase().includes(town.value.toLowerCase()));
+  $("list").innerHTML = `<ngb-typeahead-window role="listbox">${hits.map((x) => `<button type="button" class="dropdown-item" role="option">${x}</button>`).join("")}</ngb-typeahead-window>`;
+  for (const b of $("list").querySelectorAll("button")) b.onclick = () => { town.value = b.textContent; model.town = b.textContent; $("list").innerHTML = ""; };
+}, 200));
+$("save").onclick = () => { window.saved = true; };
+</script></body></html>

@@ -150,6 +150,29 @@ async function list() {
   return { records, error };
 }
 
+/**
+ * What the popup offers on the Job-Room: the month prepared by the
+ * application, the records with a date of application, and when each entry was
+ * filled in.
+ */
+async function jobroom() {
+  const done = (await area.get("jobroom")).jobroom ?? {};
+  let prepared = { month: "", entries: [] };
+  if ((await settings()).mode === "app") {
+    try {
+      const { month, entries: rows } = await call("jobroom");
+      prepared = { month, entries: rows };
+    } catch (e) {
+      // An application older than 1.1 does not know the command; the records
+      // are still offered. "fromHost" is unset when it cannot be reached.
+      if (!e.fromHost) return { prepared, done, records: await dated(), error: e.message };
+    }
+  }
+  return { prepared, done, records: await dated(), error: "" };
+}
+
+const dated = async () => (await list()).records.filter((r) => r.date_applied);
+
 async function remove({ uid }) {
   if ((await settings()).mode === "app") {
     try {
@@ -223,6 +246,11 @@ const handlers = {
     return settings();
   },
   hello,
+  jobroom,
+  "jobroom:done": async ({ uid, date }) => {
+    const done = (await area.get("jobroom")).jobroom ?? {};
+    await area.set({ jobroom: { ...done, [uid]: date } });
+  },
   // Which source the user preferred for each field of a site; see editor.js.
   "learn:get": async ({ host }) => (await area.get("learned")).learned?.[host] ?? {},
   "learn:set": async ({ host, choices }) => {

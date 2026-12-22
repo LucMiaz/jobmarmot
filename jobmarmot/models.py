@@ -30,6 +30,9 @@ from .letters import is_junk_location
 
 # ── Records (extension and storage) ───────────────────────────────────
 
+#: Name shown in titles and messages.
+APP_NAME = "JobMarmot"
+
 #: Keys of a record, in the order of the CSV and database columns.
 RECORD_FIELDS: tuple[str, ...] = (
     "uid", "status", "title", "company", "location", "contact", "contact_info",

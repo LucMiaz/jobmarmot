@@ -18,11 +18,13 @@ sys.path.insert(0, str(ROOT))
 from jobmarmot import __version__  # noqa: E402
 
 ICON = str(ROOT / "packaging" / "icon.png")
+# release.yml puts the extension signed by Mozilla there, when it has the keys.
+XPI = [(str(f), "jobmarmot/data") for f in (ROOT / "packaging" / "firefox").glob("jobmarmot.xpi")]
 rl_datas, rl_binaries, rl_hidden = collect_all("reportlab")
 
 gui = Analysis(
     [str(ROOT / "packaging" / "run_gui.py")], pathex=[str(ROOT)],
-    datas=[(str(ROOT / "jobmarmot" / "data"), "jobmarmot/data"), *rl_datas],
+    datas=[(str(ROOT / "jobmarmot" / "data"), "jobmarmot/data"), *XPI, *rl_datas],
     binaries=rl_binaries, hiddenimports=["jobmarmot.gui", *rl_hidden])
 host = Analysis(
     [str(ROOT / "packaging" / "run_host.py")], pathex=[str(ROOT)],

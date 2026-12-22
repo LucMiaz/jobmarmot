@@ -4,9 +4,12 @@ Command line of JobMarmot. Without argument, the window opens.
     jobmarmot                 open the window
     jobmarmot register        let the Firefox extension reach the application
     jobmarmot unregister      undo it
+    jobmarmot extension       open the shipped extension with Firefox
     jobmarmot status          show the link with Firefox and the storage
     jobmarmot sync            bring the extension's records into the workbook
-    jobmarmot pdf 2026-12     generate the ORP form of a month
+    jobmarmot pdf 2026-12     generate the document of a month
+    jobmarmot jobroom 2026-12 prepare a month for the extension on job-room.ch
+    jobmarmot update          say whether a newer version was published
 """
 
 from __future__ import annotations
@@ -51,13 +54,40 @@ def _sync(args: argparse.Namespace) -> int:
 
 def _pdf(args: argparse.Namespace) -> int:
     """Generate the forms of one month and print their paths."""
-    from . import form, workbook  # import openpyxl and pypdf
+    from . import documents, workbook  # import openpyxl and pypdf
     path = _workbook(args)
     apps, params = workbook.load_workbook_data(path)
-    out = Path(args.out or config.load_config().get("outdir") or path.parent / "PDF")
-    files = form.generate_month_pdf(apps, params, args.month, out,
-                                    form.find_template([path.parent]), not args.no_annex)
+    cfg = config.load_config()
+    out = Path(args.out or cfg.get("outdir") or path.parent / "PDF")
+    key = args.document or cfg.get("document", "orp:fr")
+    document = next((d for d in documents.available() if d.key == key), None)
+    if document is None:
+        raise ValueError(f"Document inconnu: {key}. Possibles: "
+                         + ", ".join(d.key for d in documents.available()))
+    files = documents.generate(document, apps, params, args.month, out, not args.no_annex,
+                               args.signed, [path.parent])
     print(*files, sep="\n")
+    return 0
+
+
+def _jobroom(args: argparse.Namespace) -> int:
+    """Prepare one month for the Job-Room."""
+    from . import jobroom, workbook  # imports openpyxl
+    apps, _ = workbook.load_workbook_data(_workbook(args))
+    print(jobroom.prepare(apps, args.month), "postulation(s) prête(s) pour Job-Room.")
+    return 0
+
+
+def _update() -> int:
+    """Compare the version with the latest release; installs nothing."""
+    from . import update
+    try:
+        release = update.latest()
+    except update.UpdateError as exc:
+        raise ValueError(str(exc)) from exc
+    print(f"Version installée: {__version__}. Dernière version: {release.version}.")
+    if update.is_newer(release):
+        print(release.page)
     return 0
 
 
@@ -80,14 +110,22 @@ def main(argv: list[str] | None = None) -> int:
     sub = parser.add_subparsers(dest="cmd")
     sub.add_parser("register", help="relier l'extension Firefox à l'application")
     sub.add_parser("unregister", help="supprimer ce lien")
+    sub.add_parser("extension", help="installer l'extension dans Firefox")
     sub.add_parser("status", help="état du lien et du stockage")
     p = sub.add_parser("sync", help="reporter les annonces de l'extension dans l'Excel")
     p.add_argument("--xlsx", help="fichier Excel (par défaut celui de la fenêtre)")
-    p = sub.add_parser("pdf", help="générer le formulaire d'un mois")
+    p = sub.add_parser("pdf", help="générer le document d'un mois")
     p.add_argument("month", help="mois, p. ex. 2026-12")
     p.add_argument("--xlsx", help="fichier Excel (par défaut celui de la fenêtre)")
     p.add_argument("--out", help="dossier des PDF")
     p.add_argument("--no-annex", action="store_true", help="sans les descriptions des postes")
+    p.add_argument("--document", help="p. ex. orp:fr, list:de ou « custom:Mon formulaire » "
+                   "(par défaut celui de la fenêtre)")
+    p.add_argument("--signed", action="store_true", help="avec la signature enregistrée")
+    p = sub.add_parser("jobroom", help="préparer un mois pour Job-Room")
+    p.add_argument("month", help="mois, p. ex. 2026-12")
+    p.add_argument("--xlsx", help="fichier Excel (par défaut celui de la fenêtre)")
+    sub.add_parser("update", help="chercher une nouvelle version")
     args = parser.parse_args(argv)
 
     if args.cmd is None:
@@ -98,10 +136,16 @@ def main(argv: list[str] | None = None) -> int:
             print("Firefox est relié:", firefox.register())
         elif args.cmd == "unregister":
             firefox.unregister()
+        elif args.cmd == "extension":
+            firefox.open_extension()
         elif args.cmd == "status":
             return _status()
         elif args.cmd == "sync":
             return _sync(args)
+        elif args.cmd == "jobroom":
+            return _jobroom(args)
+        elif args.cmd == "update":
+            return _update()
         else:
             return _pdf(args)
     except (OSError, StoreError, ValueError) as exc:
