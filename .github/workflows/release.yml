@@ -1,10 +1,12 @@
-# Push a tag such as v1.0.0 to build the application for every system, pack
+# Push a tag such as v0.1 or v1.0.2 to build the application for every system, pack
 # the extension and publish a GitHub release holding all of them.
 name: Release
 
 on:
   push:
-    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+    # v0.1 and v0.1.2 both start the build; the first job then checks that the
+    # tag is the version of the application.
+    tags: ["v*.*"]
 
 permissions:
   contents: read
