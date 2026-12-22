@@ -4,6 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "jobmarmot"
+version = "0.1"
 dynamic = ["version"]
 description = "Track job applications from Firefox and fill the Swiss ORP form 716.007 f"
 readme = "README.md"
