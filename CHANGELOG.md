@@ -3,7 +3,7 @@
 All notable changes to JobMarmot are listed here, newest first. Versions
 follow [semantic versioning](https://semver.org/).
 
-## 1.4 (2026-12-23)
+## 1.4.1 (2026-12-23)
 
 ### Added
 - The application, the Windows installer and the extension speak French, German, Italian and
