@@ -1,0 +1,91 @@
+# The menus
+
+The menu bar is at the top of the window, and at the top of the screen on macOS. On Windows
+and Linux, Alt and the underlined letter open a menu. The names below are those of the
+English version; **Settings → Language** shows the same menus in French, German or Italian.
+
+![The menus](images/menus.png)
+
+## File
+
+- **New application…** (Ctrl+N): opens an empty window for an application you type
+  yourself, see [Adding an application](application.md#adding-an-application).
+- **Open the Excel file** (Ctrl+O): opens the file with your applications. If there is none
+  yet, JobMarmot offers to create it.
+- **Open the PDF folder**: opens the folder that receives the documents of the month.
+- **Open the letters folder**: opens the folder of your cover letters.
+- **Refresh** (F5): reads the Excel file again. Use it after you have changed and saved the
+  file in Excel.
+- **Quit**: closes JobMarmot. It asks first if an application is open with changes you have
+  not saved.
+
+## Import
+
+Close the Excel file before you use this menu, because JobMarmot writes in it.
+
+- **Synchronise with the extension**: brings the Excel file and the extension to the same
+  state, in both directions.
+- **Import a CSV file…**: reads the file written by the extension, or the export of
+  ApplyTrack or Job Tracker.
+- **Complete from the letters**: fills empty cells with the contact, address, reference and
+  date found in your cover letters.
+- **Fetch the LinkedIn descriptions**: reads the public page of each LinkedIn post that has
+  no description yet. Posts that are closed may stay without one.
+
+[Importing](application.md#importing) explains what happens to values changed on both
+sides, and how to name the letters.
+
+## Settings
+
+Everything the assistant asks at the first start can be changed here.
+
+**Name, AVS number and canton…** opens this window:
+
+![Name, AVS number and canton](images/person.png)
+
+The name and the AVS number are printed on the forms. They are kept in the Excel file, which
+must be closed to change them. The canton chooses the form and its language.
+
+**Files and folders…** says where JobMarmot reads and writes. An Excel file that already
+holds a name and an AVS number brings them along.
+
+![Files and folders](images/files.png)
+
+**Database…** chooses where the browser and the application keep the posts. **Test the
+connection** changes nothing; **Save** tests too, and keeps the settings only if it works.
+SQLite needs no setting; see [Storage](storage.md).
+
+![Database](images/settings.png)
+
+**Browser and extension…** installs the extension and links the browser. The link is made by
+itself when the application opens; the button is for the case that it did not work. The
+button for Firefox is missing when the version was made without the signed extension.
+
+The other entries:
+
+- **Signature…**: draws your signature or takes it from a picture, see
+  [Signature](application.md#signature).
+- **Language**: **Français**, **Deutsch**, **Italiano** or **English**. The window changes at
+  once. The Excel file and the values in it stay French, because the form uses them; each
+  document has a language of its own.
+- **Appearance**: **Same as the system** follows the light or dark setting of your computer;
+  **Light** and **Dark** choose one of them. On Windows, the menu bar itself stays light.
+- **Synchronise at each start**: when ticked, brings the Excel file and the extension to the
+  same state each time JobMarmot opens, and after each import or change.
+- **Check for an update every day**: when ticked, asks GitHub once a day for the latest
+  version. A button appears at the top of the window if there is a newer one.
+- **Set-up assistant…**: asks the questions of the first start again, with your present
+  answers.
+
+## Help
+
+- **Check for an update…**: asks GitHub for the latest version, and offers to install it.
+- **About JobMarmot**: shows the version and the licence.
+
+## Menus elsewhere in the window
+
+- **A right-click on a row** of the table offers **Edit…**, **Open the job post** and the
+  five statuses, like the buttons above the table.
+- **My forms**, next to the document, adds a PDF form of your own and changes or deletes the
+  one that is chosen. It also adds the official form 716.007 in German or Italian. See
+  [A form of your own](application.md#a-form-of-your-own).

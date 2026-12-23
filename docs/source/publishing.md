@@ -11,7 +11,7 @@ Registration is free. Each release holds `jobmarmot-v…-edge.zip`, the file for
    listing's address. The *Product ID* and the *Store ID* are something else.
 4. Write the id into `BROWSERS` in `jobmarmot/chromium.py`, and release a new version of the
    application. **Until then the application refuses the extension of the store**, because
-   it only answers to ids it knows. The button **Installer dans Edge** then appears by itself.
+   it only answers to ids it knows. The button **Install in Edge** then appears by itself.
 5. Complete the listing with the texts and the logo in `packaging/edge`, and submit it with
    the file of that new version.
 

@@ -58,7 +58,7 @@ A post saved without a date of application stays out of the ORP form.
 
 If your ORP asks you to report on [job-room.ch](https://www.job-room.ch):
 
-1. In the application, choose the month and click **Préparer Job-Room**. The entries are
+1. In the application, choose the month and click **Prepare the Job-Room**. The entries are
    those of the Excel file, so correct them there first.
 2. In the browser, sign in to the Job-Room, open the month under *Work efforts*, and open the
    form of a new entry.
@@ -109,8 +109,7 @@ title and employer, the extension offers to open the existing entry instead.
 
 In the settings (⚙), choose **In a CSV file, without the application**. The extension
 then writes `jobmarmot/postulations.csv` in the download folder after each save,
-replacing the previous version. The application can import this file with *Importer un
-CSV…*, or use it as its storage.
+replacing the previous version. The application can import this file with *Import a CSV file…*, or use it as its storage.
 
 If the application is expected but does not answer, posts wait in the browser and are sent
 the next time the extension is opened.

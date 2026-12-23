@@ -1,4 +1,4 @@
-"""Window in which one application is corrected, without opening Excel."""
+"""Window in which one application is typed or corrected, without opening Excel."""
 
 from __future__ import annotations
 
@@ -8,14 +8,16 @@ import tkinter as tk
 import webbrowser
 from tkinter import messagebox, ttk
 
+from . import theme
+from .i18n import mark, tr
 from .models import (ACTIVITIES, APP_DATES, APP_NAME, KEY_TO_HEADER, MAX_LENGTH, MODES, YESNO,
                      Application, change_status, parse_date, status_of)
 
 #: Statuses offered, with the words of the form 716.007. A post that is only
 #: saved has no date and is not listed in the main window.
 STATUS_LABELS: dict[str, str] = {
-    "applied": "En suspens", "interview": "Entretien", "hired": "Engagement",
-    "rejected": "Négatif", "withdrawn": "Retirée",
+    "applied": mark("En suspens"), "interview": mark("Entretien"), "hired": mark("Engagement"),
+    "rejected": mark("Négatif"), "withdrawn": mark("Retirée"),
 }
 
 #: Lines of entries: attributes of :class:`~jobmarmot.models.Application`, two on a line.
@@ -45,19 +47,22 @@ class EditWindow(tk.Toplevel):
         Called with the changed attributes (dict), then with a function to call
         once they are written, and with another one to call if that fails. The window
         stays open until then, so that nothing typed is lost.
+    new : bool, default False
+        Whether the application is not in the workbook yet.
     """
 
-    def __init__(self, parent, app: Application, save):
+    def __init__(self, parent, app: Application, save, new: bool = False):
         super().__init__(parent)
         self.app, self._save = app, save
-        self.title(f"{app.company or 'Postulation'} — {app.title}"[:90])
-        self.geometry("820x640")
-        self.minsize(680, 520)
+        self.title(tr("Nouvelle postulation") if new else f"{app.company} — {app.title}"[:90])
+        height = min(theme.px(self, 760), self.winfo_screenheight() - theme.px(self, 90))
+        self.geometry(f"{theme.px(self, 860)}x{height}")
+        self.minsize(theme.px(self, 720), min(theme.px(self, 620), height))
         self.transient(parent)
         self.vars: dict[str, tk.StringVar] = {}
         self.texts: dict[str, tk.Text] = {}
         self.status = tk.StringVar(
-            value=STATUS_LABELS.get(status_of(app), STATUS_LABELS["applied"]))
+            value=tr(STATUS_LABELS.get(status_of(app), STATUS_LABELS["applied"])))
         self._build()
         self._initial, self._first_status = self.values(), self.status.get()
         self.protocol("WM_DELETE_WINDOW", self.close)
@@ -69,26 +74,28 @@ class EditWindow(tk.Toplevel):
         # The buttons are placed first, so that the texts never push them out.
         foot = ttk.Frame(self)
         foot.pack(side="bottom", fill="x", padx=10, pady=8)
-        self.save_btn = ttk.Button(foot, text="Enregistrer", command=self.save)
+        self.save_btn = ttk.Button(foot, text=tr("Enregistrer"), style="Accent.TButton",
+                                   command=self.save)
         self.save_btn.pack(side="right", padx=6)
-        ttk.Button(foot, text="Annuler", command=self.close).pack(side="right", padx=6)
-        self.message = ttk.Label(foot, foreground="#b3261e", wraplength=540, justify="left")
+        ttk.Button(foot, text=tr("Annuler"), command=self.close).pack(side="right", padx=6)
+        self.message = ttk.Label(foot, foreground=theme.colour(self, "error"),
+                                 wraplength=theme.px(self, 560), justify="left")
         self.message.pack(side="left", padx=6)
 
-        follow = ttk.LabelFrame(self, text="Suivi")
+        follow = ttk.LabelFrame(self, text=tr("Suivi"))
         follow.pack(fill="x", padx=10, pady=(10, 4))
-        ttk.Label(follow, text="Statut").grid(row=0, column=0, sticky="w", padx=6, pady=3)
+        ttk.Label(follow, text=tr("Statut")).grid(row=0, column=0, sticky="w", padx=6, pady=3)
         box = ttk.Combobox(follow, textvariable=self.status, state="readonly", width=16,
-                           values=list(STATUS_LABELS.values()))
+                           values=[tr(label) for label in STATUS_LABELS.values()])
         box.grid(row=0, column=1, sticky="w", padx=6, pady=3)
         box.bind("<<ComboboxSelected>>", lambda _e: self.status_chosen())
         self._entry(follow, "reason", 0, 2)
         self._lines(follow, FOLLOW_UP_FIELDS, 1)
 
-        job = ttk.LabelFrame(self, text="Poste")
+        job = ttk.LabelFrame(self, text=tr("Poste"))
         job.pack(fill="x", padx=10, pady=4)
         self._lines(job, JOB_FIELDS, 0)
-        ttk.Button(job, text="Ouvrir", command=self.open_link).grid(
+        ttk.Button(job, text=tr("Ouvrir"), command=self.open_link).grid(
             row=[("url" in line) for line in JOB_FIELDS].index(True), column=4, padx=(0, 6))
 
         self._text("notes", 3, expand=False)
@@ -102,12 +109,13 @@ class EditWindow(tk.Toplevel):
         frame.columnconfigure(3, weight=1)
 
     def _entry(self, frame, key: str, row: int, column: int, span: int = 1):
-        var = self.vars[key] = tk.StringVar(value=as_text(getattr(self.app, key)))
-        ttk.Label(frame, text="Postulée le" if key == "date" else KEY_TO_HEADER[key]).grid(
+        text = as_text(getattr(self.app, key))
+        var = self.vars[key] = tk.StringVar(value=tr(text) if key in CHOICES else text)
+        ttk.Label(frame, text=tr("Postulée le") if key == "date" else tr(KEY_TO_HEADER[key])).grid(
             row=row, column=column, sticky="w", padx=6, pady=3)
         if key in CHOICES:
             widget = ttk.Combobox(frame, textvariable=var, state="readonly", width=16,
-                                  values=CHOICES[key])
+                                  values=[tr(value) for value in CHOICES[key]])
         else:
             widget = ttk.Entry(frame, textvariable=var, width=12 if key in APP_DATES else 30)
         short = key in CHOICES or key in APP_DATES
@@ -115,10 +123,11 @@ class EditWindow(tk.Toplevel):
                     sticky="w" if short else "ew")
 
     def _text(self, key: str, height: int, expand: bool):
-        frame = ttk.LabelFrame(self, text=KEY_TO_HEADER[key])
+        frame = ttk.LabelFrame(self, text=tr(KEY_TO_HEADER[key]))
         frame.pack(fill="both" if expand else "x", expand=expand, padx=10, pady=4)
         text = self.texts[key] = tk.Text(frame, height=height, wrap="word", undo=True,
-                                         font="TkDefaultFont")
+                                         font="SunValleyBodyFont", relief="flat", padx=6,
+                                         pady=4)
         bar = ttk.Scrollbar(frame, orient="vertical", command=text.yview)
         text.configure(yscrollcommand=bar.set)
         bar.pack(side="right", fill="y")
@@ -134,7 +143,7 @@ class EditWindow(tk.Toplevel):
         return shown
 
     def _status(self) -> str:
-        return next(k for k, label in STATUS_LABELS.items() if label == self.status.get())
+        return next(k for k, label in STATUS_LABELS.items() if tr(label) == self.status.get())
 
     def status_chosen(self):
         """Fill in what the new status implies, where the user sees it."""
@@ -161,19 +170,27 @@ class EditWindow(tk.Toplevel):
             if key in APP_DATES:
                 value = parse_date(text)
                 if text and value is None:
-                    raise ValueError(f"« {text} » n'est pas une date (jj.mm.aaaa).")
+                    raise ValueError(
+                        tr("« {text} » n'est pas une date (jj.mm.aaaa).").format(text=text)
+                    )
                 if key == "date" and value is None:
-                    raise ValueError("La date de la postulation est nécessaire au formulaire.")
+                    raise ValueError(tr("La date de la postulation est nécessaire au formulaire."))
+            elif key in CHOICES:
+                # The workbook keeps the French word, whatever is shown.
+                value = next((v for v in CHOICES[key] if tr(v) == text), text)
             elif key == "rate":
                 value = text.rstrip(" %")
             elif key == "url" and text and not text.startswith(("http://", "https://")):
                 value = "https://" + text
             elif len(text) > MAX_LENGTH.get(key, len(text)):
-                raise ValueError(f"{KEY_TO_HEADER[key]}: {len(text)} caractères, au plus "
-                                 f"{MAX_LENGTH[key]} sont possibles dans Excel.")
+                raise ValueError(
+                    tr("{field}: {n} caractères, au plus {most} sont possibles dans Excel.").format(
+                        field=tr(KEY_TO_HEADER[key]), n=len(text), most=MAX_LENGTH[key]
+                    )
+                )
             out[key] = value
         if not self.vars["company"].get().strip() and not self.vars["title"].get().strip():
-            raise ValueError("Indiquez au moins l'entreprise ou le poste.")
+            raise ValueError(tr("Indiquez au moins l'entreprise ou le poste."))
         if self.status.get() != self._first_status:
             new = change_status(self.app, self._status())
             out.update({key: new[key] for key in ("result", "at_status") if key in new})
@@ -206,7 +223,7 @@ class EditWindow(tk.Toplevel):
         if self.winfo_exists():
             self.save_btn.state(["!disabled"])
             self.message.configure(
-                text="Rien n'a été enregistré. Vos modifications sont encore ici.")
+                text=tr("Rien n'a été enregistré. Vos modifications sont encore ici."))
 
     def close(self) -> bool:
         """Close the window, asking first if something was changed.
@@ -217,7 +234,7 @@ class EditWindow(tk.Toplevel):
             Whether the window is closed.
         """
         if self.values() != self._initial or self.status.get() != self._first_status:
-            answer = messagebox.askyesnocancel(APP_NAME, "Enregistrer les modifications ?",
+            answer = messagebox.askyesnocancel(APP_NAME, tr("Enregistrer les modifications ?"),
                                                parent=self)
             if answer:
                 self.save()

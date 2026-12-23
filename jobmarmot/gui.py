@@ -9,6 +9,7 @@ rows in Excel -> generate the PDF of the month, or prepare it for the Job-Room.
 from __future__ import annotations
 
 import contextlib
+import dataclasses
 import datetime as dt
 import os
 import queue
@@ -21,13 +22,22 @@ from pathlib import Path
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
-from . import (__version__, browsers, cantons, chromium, config, documents, firefox, form,
-               importers, jobroom, linkedin, pdfforms, signature, sync, texts, update,
-               workbook)
+from . import (__version__, browsers, config, documents, form, i18n, importers, jobroom,
+               linkedin, pdfforms, settings, signature, sync, texts, theme, update, workbook)
 from .dialogs import MappingWindow, SignatureWindow
 from .editor import STATUS_LABELS, EditWindow
-from .models import (APP_NAME, EXAMPLE_SOURCE, KEY_TO_HEADER, ROWS_PER_FORM, Application,
-                     change_status, linkedin_job_id, status_of)
+from .i18n import mark, tr
+from .models import (
+    APP_NAME,
+    EXAMPLE_SOURCE,
+    KEY_TO_HEADER,
+    MANUAL_SOURCE,
+    ROWS_PER_FORM,
+    Application,
+    change_status,
+    linkedin_job_id,
+    status_of,
+)
 from .storage import StoreError, open_store
 
 
@@ -54,15 +64,20 @@ class App(tk.Tk):
     """Main window."""
 
     def __init__(self):
+        theme.sharpen()
         super().__init__()
         self.title(f"{APP_NAME} {__version__}")
         # The image is kept in an attribute: Tk shows nothing once Python has
         # freed it. True applies it to the windows opened later too.
         self._icon = tk.PhotoImage(master=self, file=str(ICON_FILE))
         self.iconphoto(True, self._icon)
-        self.geometry("1080x740")
-        self.minsize(960, 600)
         self.cfg = config.load_config()
+        i18n.use(i18n.preferred(self.cfg))
+        #: The assistant asks its questions until it was finished once.
+        self._first_start = self.cfg.get("assistant") == "open" or not self.cfg.get("xlsx")
+        self.language = tk.StringVar(value=i18n.current())
+        theme.apply(self, self.cfg.get("theme", "system"))
+        self._size()
         self.xlsx = tk.StringVar(value=self.cfg.get("xlsx", str(default_workbook())))
         self.outdir = tk.StringVar(value=self.cfg.get("outdir", str(Path(self.xlsx.get()).parent / "PDF")))
         self.letters_dir = tk.StringVar(value=self.cfg.get(
@@ -72,12 +87,16 @@ class App(tk.Tk):
         self.month = tk.StringVar()
         self.annex = tk.BooleanVar(value=self.cfg.get("annex", True))
         self.auto_sync = tk.BooleanVar(value=self.cfg.get("auto_sync", True))
-        self.canton = tk.StringVar(value=cantons.label(self.cfg.get("canton", "")))
+        self.canton = tk.StringVar(value=self.cfg.get("canton", ""))  # code, not name
         self.document = tk.StringVar()
         self.sign = tk.BooleanVar(value=self.cfg.get("sign", False))
+        shown = self.cfg.get("theme")
+        self.theme = tk.StringVar(value=shown if shown in theme.CHOICES else "system")
+        self.check_updates = tk.BooleanVar(value=self.cfg.get("check_updates", True))
         self.apps: list[Application] = []
         self._row_apps: dict[str, Application] = {}  # by line of the table
         self._editors: dict[int, EditWindow] = {}  # by row of the workbook
+        self._newer: update.Release | None = None  # a version to offer
         self._busy = False
         self._calls: queue.SimpleQueue = queue.SimpleQueue()
         self._build()
@@ -86,116 +105,177 @@ class App(tk.Tk):
         self.after(100, self._first_load)
 
     # ------------------------------------------------------------------ UI
+    def _size(self):
+        """Give the window its size, or the one of a smaller screen."""
+        width = min(theme.px(self, 1120), self.winfo_screenwidth() - 20)
+        # 90 pixels for the title bar and the task bar.
+        height = min(theme.px(self, 780), self.winfo_screenheight() - theme.px(self, 90))
+        self.geometry(f"{width}x{height}")
+        self.minsize(min(theme.px(self, 1020), width), min(theme.px(self, 520), height))
+
+    def _build_menus(self):
+        """The menu bar of the system: files, import, settings and help.
+
+        Windows draws the bar itself and keeps it light when the theme is dark.
+        """
+        bar = tk.Menu(self)
+        self.menus: dict[str, tk.Menu] = {}
+
+        def menu(name: str, parent: tk.Menu = bar) -> tk.Menu:
+            entries = self.menus[name] = tk.Menu(parent, tearoff=False)
+            label = tr(name)
+            # The underlined letter opens a menu together with Alt: the first one
+            # that no other menu uses, whatever the language.
+            place = next((i for i, c in enumerate(label.lower()) if c not in letters), -1)
+            if parent is bar and place >= 0:
+                letters.add(label[place].lower())
+            parent.add_cascade(label=label, menu=entries,
+                               underline=place if parent is bar else -1)
+            return entries
+
+        letters: set[str] = set()
+        mac = sys.platform == "darwin"
+
+        def shortcut(entries: tk.Menu, label: str, key: str, command):
+            entries.add_command(label=label, command=command,
+                                accelerator=f"Command-{key}" if mac else f"Ctrl+{key}")
+            self.bind(f"<{'Command' if mac else 'Control'}-{key.lower()}>", lambda _e: command())
+
+        files = menu(mark("Fichier"))
+        shortcut(files, tr("Nouvelle postulation…"), "N", self.add_application)
+        files.add_separator()
+        shortcut(files, tr("Ouvrir l'Excel"), "O", self.open_xlsx)
+        files.add_command(label=tr("Ouvrir le dossier des PDF"),
+                          command=lambda: self._open_dir(self.outdir.get()))
+        files.add_command(label=tr("Ouvrir le dossier des lettres"),
+                          command=lambda: self._open_dir(self.letters_dir.get()))
+        files.add_command(label=tr("Actualiser"), command=self.reload, accelerator="F5")
+        self.bind("<F5>", lambda _e: self.reload())
+        files.add_separator()
+        files.add_command(label=tr("Quitter"), command=self.close)
+
+        entries = menu(mark("Importer"))
+        entries.add_command(
+            label=tr("Synchroniser avec l'extension"), command=self.import_extension
+        )
+        entries.add_separator()
+        entries.add_command(label=tr("Importer un CSV…"), command=self.import_csv)
+        entries.add_command(label=tr("Compléter depuis les lettres"), command=self.scan_letters)
+        entries.add_command(label=tr("Récupérer les descriptions LinkedIn"),
+                            command=self.fetch_descriptions)
+
+        entries = menu(mark("Réglages"))
+        for page in (settings.PersonPage, settings.FilesPage, settings.StoragePage,
+                     settings.BrowserPage):
+            entries.add_command(label=tr(page.TITLE) + "…",
+                                command=lambda p=page: self.open_settings(p))
+        entries.add_command(label=tr("Signature…"), command=self.open_signature)
+        entries.add_separator()
+        look = menu(mark("Langue"), entries)
+        for code, name in i18n.LANGUAGES.items():
+            look.add_radiobutton(label=name, variable=self.language, value=code,
+                                 command=self.language_chosen)
+        look = menu(mark("Apparence"), entries)
+        for choice, name in theme.CHOICES.items():
+            look.add_radiobutton(label=tr(name), variable=self.theme, value=choice,
+                                 command=self._theme_chosen)
+        entries.add_separator()
+        entries.add_checkbutton(
+            label=tr("Synchroniser à chaque ouverture"),
+            variable=self.auto_sync,
+            command=self._persist,
+        )
+        entries.add_checkbutton(label=tr("Chercher une mise à jour chaque jour"),
+                                variable=self.check_updates, command=self._persist)
+        entries.add_separator()
+        entries.add_command(label=tr("Assistant de démarrage…"), command=self.open_assistant)
+
+        entries = menu(mark("Aide"))
+        entries.add_command(label=tr("Chercher une mise à jour…"), command=self.look_for_update)
+        entries.add_separator()
+        entries.add_command(label=tr("À propos de JobMarmot"), command=self._about)
+        self.configure(menu=bar)
+
+    def _about(self):
+        messagebox.showinfo(APP_NAME, f"{APP_NAME} {__version__}\n\n"
+                            + tr("Logiciel libre, licence MIT."))
+
     def _build(self):
-        style = ttk.Style(self)
-        if "vista" in style.theme_names():
-            style.theme_use("vista")
         pad = {"padx": 6, "pady": 4}
+        self._build_menus()
 
-        top = ttk.LabelFrame(self, text="Fichiers et identité")
-        top.pack(fill="x", padx=10, pady=(10, 4))
-        ttk.Label(top, text="Fichier Excel").grid(row=0, column=0, sticky="w", **pad)
-        ttk.Entry(top, textvariable=self.xlsx).grid(row=0, column=1, columnspan=3, sticky="ew", **pad)
-        ttk.Button(top, text="Parcourir…", command=self.pick_xlsx).grid(row=0, column=4, **pad)
-        ttk.Button(top, text="Ouvrir l'Excel", command=self.open_xlsx).grid(row=0, column=5, **pad)
-        ttk.Label(top, text="Dossier des PDF").grid(row=1, column=0, sticky="w", **pad)
-        ttk.Entry(top, textvariable=self.outdir).grid(row=1, column=1, columnspan=3, sticky="ew", **pad)
-        ttk.Button(top, text="Parcourir…", command=self.pick_outdir).grid(row=1, column=4, **pad)
-        ttk.Button(top, text="Ouvrir le dossier", command=lambda: self._open_dir(self.outdir.get())).grid(row=1, column=5, **pad)
-        ttk.Label(top, text="Lettres de motivation").grid(row=2, column=0, sticky="w", **pad)
-        ttk.Entry(top, textvariable=self.letters_dir).grid(row=2, column=1, columnspan=3, sticky="ew", **pad)
-        ttk.Button(top, text="Parcourir…", command=self.pick_letters_dir).grid(row=2, column=4, **pad)
-        ttk.Button(top, text="Ouvrir le dossier",
-                   command=lambda: self._open_dir(self.letters_dir.get())).grid(row=2, column=5, **pad)
-        ttk.Label(top, text="Nom et prénoms").grid(row=3, column=0, sticky="w", **pad)
-        ttk.Entry(top, textvariable=self.name, width=30).grid(row=3, column=1, sticky="w", **pad)
-        ttk.Label(top, text="No AVS").grid(row=3, column=2, sticky="e", **pad)
-        ttk.Entry(top, textvariable=self.avs, width=20).grid(row=3, column=3, sticky="w", **pad)
-        ttk.Button(top, text="Enregistrer", command=self.save_identity).grid(row=3, column=4, **pad)
-        self.update_btn = ttk.Button(top, text="Mises à jour…", command=self.look_for_update)
-        self.update_btn.grid(row=3, column=5, **pad)
-        top.columnconfigure(1, weight=1)
-        top.columnconfigure(3, weight=1)
+        # Only shown once a newer version is found.
+        self.update_bar = ttk.Frame(self)
+        self.update_btn = ttk.Button(self.update_bar, style="Accent.TButton",
+                                     command=self.look_for_update)
+        self.update_btn.pack(side="right", **pad)
+        self.update_lbl = ttk.Label(self.update_bar)
+        self.update_lbl.pack(side="right", **pad)
 
-        imp = ttk.LabelFrame(self, text="1 · Importer")
-        imp.pack(fill="x", padx=10, pady=4)
-        line = ttk.Frame(imp)
-        line.pack(fill="x")
-        ttk.Button(line, text="Synchroniser avec l'extension",
-                   command=self.import_extension).pack(side="left", **pad)
-        ttk.Checkbutton(line, text="À chaque ouverture", variable=self.auto_sync,
-                        command=self._persist).pack(side="left", **pad)
-        ttk.Button(line, text="Extension et base de données…",
-                   command=self.open_settings).pack(side="right", **pad)
-        self.ext_lbl = ttk.Label(line, text="")
-        self.ext_lbl.pack(side="right", **pad)
-        line = ttk.Frame(imp)
-        line.pack(fill="x")
-        ttk.Button(line, text="Importer un CSV…", command=self.import_csv).pack(side="left", **pad)
-        ttk.Button(line, text="Compléter depuis les lettres",
-                   command=self.scan_letters).pack(side="left", **pad)
-        ttk.Button(line, text="Récupérer les descriptions LinkedIn",
-                   command=self.fetch_descriptions).pack(side="left", **pad)
-        ttk.Button(line, text="Actualiser", command=self.reload).pack(side="right", **pad)
-
-        box = ttk.LabelFrame(self, text="2 · Générer le document du mois")
-        box.pack(fill="x", padx=10, pady=4)
+        self.document_frame = box = ttk.LabelFrame(self, text=tr("Document du mois"))
+        box.pack(fill="x", padx=10, pady=(8, 4))
         gen = ttk.Frame(box)
         gen.pack(fill="x")
-        ttk.Label(gen, text="Mois").pack(side="left", **pad)
+        ttk.Label(gen, text=tr("Mois")).pack(side="left", **pad)
         self.month_box = ttk.Combobox(gen, textvariable=self.month, width=10, state="readonly")
         self.month_box.pack(side="left", **pad)
         self.month_box.bind("<<ComboboxSelected>>", lambda e: self.refresh_table())
-        ttk.Label(gen, text="Canton").pack(side="left", **pad)
-        canton_box = ttk.Combobox(gen, textvariable=self.canton, width=25, state="readonly",
-                                  values=cantons.labels())
-        canton_box.pack(side="left", **pad)
-        canton_box.bind("<<ComboboxSelected>>", lambda _e: self.choose_canton())
-        ttk.Label(gen, text="Document").pack(side="left", **pad)
+        ttk.Label(gen, text=tr("Document")).pack(side="left", **pad)
         self.document_box = ttk.Combobox(gen, textvariable=self.document, state="readonly")
         self.document_box.pack(side="left", fill="x", expand=True, **pad)
         self.document_box.bind("<<ComboboxSelected>>", lambda _e: self._document_changed())
-        forms = ttk.Menubutton(gen, text="Mes formulaires")
+        forms = ttk.Menubutton(gen, text=tr("Mes formulaires") + "   ")  # room for the arrow
         forms.pack(side="left", **pad)
         self.forms_menu = tk.Menu(forms, tearoff=False, postcommand=self._fill_forms_menu)
         forms.configure(menu=self.forms_menu)
 
         gen = ttk.Frame(box)
         gen.pack(fill="x")
-        ttk.Checkbutton(gen, text="Joindre les descriptions des postes", variable=self.annex,
+        ttk.Checkbutton(gen, text=tr("Joindre les descriptions des postes"), variable=self.annex,
                         command=self._persist).pack(side="left", **pad)
-        ttk.Checkbutton(gen, text="Signer", variable=self.sign,
+        ttk.Checkbutton(gen, text=tr("Signer"), variable=self.sign,
                         command=self._sign_changed).pack(side="left", **pad)
-        ttk.Button(gen, text="Signature…",
-                   command=lambda: SignatureWindow(self, self._signature_changed)).pack(side="left", **pad)
-        ttk.Button(gen, text="Générer le PDF", command=self.generate).pack(side="left", **pad)
-        ttk.Button(gen, text="Préparer Job-Room", command=self.prepare_jobroom).pack(side="left", **pad)
+        ttk.Button(gen, text=tr("Générer le PDF"), style="Accent.TButton",
+                   command=self.generate).pack(side="left", **pad)
+        ttk.Button(gen, text=tr("Préparer Job-Room"), command=self.prepare_jobroom).pack(
+            side="left", **pad
+        )
         self.count_lbl = ttk.Label(gen, text="")
         self.count_lbl.pack(side="right", **pad)
 
         line = ttk.Frame(self)
         line.pack(fill="x", padx=10, pady=(4, 0))
-        ttk.Label(line, text="Postulation choisie").pack(side="left", padx=6)
-        self.edit_btn = ttk.Button(line, text="Modifier…", command=self.edit_selected)
+        ttk.Button(line, text=tr("Ajouter…"), command=self.add_application).pack(
+            side="left", padx=2
+        )
+        self.edit_btn = ttk.Button(line, text=tr("Modifier…"), command=self.edit_selected)
         self.edit_btn.pack(side="left", padx=2)
-        self.open_btn = ttk.Button(line, text="Ouvrir l'annonce", command=self.open_link)
+        self.open_btn = ttk.Button(line, text=tr("Ouvrir l'annonce"), command=self.open_link)
         self.open_btn.pack(side="left", padx=2)
-        ttk.Label(line, text="Statut").pack(side="left", padx=(16, 4))
+        ttk.Label(line, text=tr("Statut")).pack(side="left", padx=(20, 4))
         self.status_btns = {}
         for status, label in STATUS_LABELS.items():
             self.status_btns[status] = ttk.Button(
-                line, text=label, command=lambda s=status: self.set_status(s))
+                line, text=tr(label), command=lambda s=status: self.set_status(s))
             self.status_btns[status].pack(side="left", padx=2)
 
         mid = ttk.Frame(self)
         mid.pack(fill="both", expand=True, padx=10, pady=4)
         cols = ("date", "company", "title", "activity", "result", "desc")
-        heads = ("Date", "Entreprise", "Poste", "Activité", "Résultat", "Description")
+        heads = (
+            tr("Date"),
+            tr("Entreprise"),
+            tr("Poste"),
+            tr("Activité"),
+            tr("Résultat"),
+            tr("Description"),
+        )
         widths = (90, 190, 300, 150, 95, 85)
-        self.tree = ttk.Treeview(mid, columns=cols, show="headings", height=10)
+        self.tree = ttk.Treeview(mid, columns=cols, show="headings",
+                                 height=4)  # the least; it takes the free space
         for c, h, w in zip(cols, heads, widths):
             self.tree.heading(c, text=h)
-            self.tree.column(c, width=w, anchor="w", stretch=c in ("company", "title"))
+            self.tree.column(c, width=theme.px(self, w), anchor="w", stretch=c in ("company", "title"))
         sb = ttk.Scrollbar(mid, orient="vertical", command=self.tree.yview)
         self.tree.configure(yscrollcommand=sb.set)
         self.tree.pack(side="left", fill="both", expand=True)
@@ -207,12 +287,21 @@ class App(tk.Tk):
         # The right button is number 2 on macOS and 3 elsewhere.
         self.tree.bind("<Button-2>" if sys.platform == "darwin" else "<Button-3>", self._open_row_menu)
 
-        self.log = tk.Text(self, height=7, wrap="word", state="disabled", font=("Consolas", 9))
-        self.log.pack(fill="x", padx=10, pady=(4, 10))
+        self.log = tk.Text(self, height=6, wrap="word", state="disabled", relief="flat",
+                           font="SunValleyCaptionFont", padx=8, pady=4)
+        self.log.pack(fill="x", padx=10, pady=4)
+        status = ttk.Frame(self)
+        status.pack(fill="x", padx=10, pady=(0, 6))
+        self.ext_lbl = ttk.Label(status, font="SunValleyCaptionFont")
+        self.ext_lbl.pack(side="right", padx=6)
+        ttk.Label(status, font="SunValleyCaptionFont",
+                  textvariable=self.xlsx).pack(side="left", padx=6)
+        for entries in (*self.menus.values(), self.forms_menu, self.row_menu):
+            theme.colour_menu(entries)
         self.refresh_documents(self.cfg.get("document", "orp:fr"))
 
     # ------------------------------------------------------------- helpers
-    def _post(self, call):
+    def post(self, call):
         """Have the window's own thread run *call*; safe from any thread."""
         self._calls.put(call)
 
@@ -232,7 +321,7 @@ class App(tk.Tk):
 
     def report_callback_exception(self, exc, val, tb):
         """Show an unexpected error; Tkinter would print it where nobody sees it."""
-        self.say(f"Erreur inattendue: {val or exc.__name__}")
+        self.say(tr("Erreur inattendue: {error}").format(error=val or exc.__name__))
         self.say("".join(traceback.format_exception(exc, val, tb, limit=-3)))
 
     def say(self, msg: str):
@@ -242,34 +331,31 @@ class App(tk.Tk):
             self.log.insert("end", msg + "\n")
             self.log.see("end")
             self.log.configure(state="disabled")
-        self._post(_do)
+        self.post(_do)
 
     def path(self) -> Path:
-        """The workbook chosen at the top of the window."""
+        """The workbook chosen by the user."""
         return Path(self.xlsx.get())
 
     def _persist(self):
         self.cfg.update(xlsx=self.xlsx.get(), outdir=self.outdir.get(), annex=self.annex.get(),
                         letters_dir=self.letters_dir.get(), auto_sync=self.auto_sync.get(),
-                        canton=cantons.code_of(self.canton.get()), sign=self.sign.get(),
-                        document=self.chosen().key)
+                        canton=self.canton.get(), sign=self.sign.get(),
+                        document=self.chosen().key, theme=self.theme.get(),
+                        check_updates=self.check_updates.get(), language=i18n.current())
         # Written elsewhere: by the settings window and by the search for updates.
         saved = config.load_config()
         self.cfg["store"] = saved.get("store", {})
-        for key in ("check_updates", "last_check"):
-            if key in saved:
-                self.cfg[key] = saved[key]
+        if "last_check" in saved:
+            self.cfg["last_check"] = saved["last_check"]
         config.save_config(self.cfg)
 
     def _ensure_workbook(self) -> bool:
         p = self.path()
-        if p.exists():
-            return True
-        if not messagebox.askyesno(APP_NAME, f"Le fichier\n{p}\nn'existe pas. Le créer ?"):
+        if not p.exists() and not messagebox.askyesno(
+                APP_NAME, tr("Le fichier\n{path}\nn'existe pas. Le créer ?").format(path=p)):
             return False
-        p.parent.mkdir(parents=True, exist_ok=True)
-        workbook.create_workbook(p)
-        self.say(f"Fichier créé: {p}")
+        self._make_workbook(p)
         return True
 
     def _run(self, label: str, work, done=None, failed=None):
@@ -286,61 +372,36 @@ class App(tk.Tk):
 
         def error():
             if failed:
-                self._post(failed)
+                self.post(failed)
 
         def target():
             try:
                 res = work()
                 if done:
-                    self._post(lambda: done(res))
-            except workbook.RowNotFound as exc:
+                    self.post(lambda: done(res))
+            except (workbook.RowNotFound, workbook.AlreadyThere) as exc:
                 message = str(exc)  # exc itself is gone when the window shows it
                 self.say(message)
-                self._post(lambda: messagebox.showwarning(APP_NAME, message))
+                self.post(lambda: messagebox.showwarning(APP_NAME, message))
                 error()
             except PermissionError:
                 error()
-                self.say("Le fichier Excel est ouvert ailleurs: fermez-le puis recommencez.")
-                self._post(lambda: messagebox.showwarning(
-                    APP_NAME, "Fermez le fichier Excel puis recommencez."))
+                self.say(tr("Le fichier Excel est ouvert ailleurs: fermez-le puis recommencez."))
+                self.post(lambda: messagebox.showwarning(
+                    APP_NAME, tr("Fermez le fichier Excel puis recommencez.")))
             except Exception as exc:  # show everything to the user
                 error()
-                self.say(f"Erreur: {exc}")
+                self.say(tr("Erreur: {error}").format(error=exc))
                 self.say(traceback.format_exc(limit=3))
             finally:
                 def fin():
                     self._busy = False
                     self.config(cursor="")
-                self._post(fin)
+                self.post(fin)
 
         threading.Thread(target=target, daemon=True).start()
 
     # ------------------------------------------------------------- actions
-    def pick_xlsx(self):
-        """Ask for the workbook."""
-        f = filedialog.asksaveasfilename(title="Fichier Excel de suivi", defaultextension=".xlsx",
-                                         initialfile=self.path().name, initialdir=self.path().parent,
-                                         filetypes=[("Excel", "*.xlsx")], confirmoverwrite=False)
-        if f:
-            self.xlsx.set(f)
-            self._persist()
-            self.reload()
-
-    def pick_outdir(self):
-        """Ask for the folder of the PDF files."""
-        d = filedialog.askdirectory(title="Dossier des PDF", initialdir=self.outdir.get())
-        if d:
-            self.outdir.set(d)
-            self._persist()
-
-    def pick_letters_dir(self):
-        """Ask for the folder of the cover letters."""
-        d = filedialog.askdirectory(title="Dossier des lettres de motivation (Postulations)",
-                                    initialdir=self.letters_dir.get())
-        if d:
-            self.letters_dir.set(d)
-            self._persist()
-
     def _open_dir(self, d):
         Path(d).mkdir(parents=True, exist_ok=True)
         open_path(Path(d))
@@ -378,11 +439,11 @@ class App(tk.Tk):
         def add(label, button, command):
             menu.add_command(label=label, command=command, state="disabled"
                              if button.instate(["disabled"]) else "normal")
-        add("Modifier…", self.edit_btn, self.edit_selected)
-        add("Ouvrir l'annonce", self.open_btn, self.open_link)
+        add(tr("Modifier…"), self.edit_btn, self.edit_selected)
+        add(tr("Ouvrir l'annonce"), self.open_btn, self.open_link)
         menu.add_separator()
         for status, label in STATUS_LABELS.items():
-            add(label, self.status_btns[status], lambda s=status: self.set_status(s))
+            add(tr(label), self.status_btns[status], lambda s=status: self.set_status(s))
         menu.tk_popup(event.x_root, event.y_root)
 
     def open_link(self):
@@ -405,12 +466,46 @@ class App(tk.Tk):
         self._editors[a.row] = EditWindow(
             self, a, lambda changes, done, failed: self.save_edits([(a, changes)], done, failed))
 
+    def add_application(self):
+        """Open an empty window for an application typed by hand."""
+        blank = Application(date=dt.date.today(), assigned="non", mode="électronique",
+                            result="en suspens", source=MANUAL_SOURCE, added=dt.date.today())
+
+        def save(changes, done, failed):
+            new = dataclasses.replace(blank, **changes)
+            if self._busy:
+                self.after(100, lambda: save(changes, done, failed))
+                return
+            path = self.path()
+
+            def work():
+                self._make_workbook(path)
+                workbook.add_application(path, new)
+
+            def finish(_result):
+                self.say(
+                    tr("Postulation ajoutée: {company} — {title}").format(
+                        company=new.company, title=new.title
+                    )
+                )
+                self.month.set(new.date.strftime("%Y-%m"))
+                done()
+                self._changed()
+            self._run(tr("Nouvelle postulation"), work, finish, failed)
+        window = EditWindow(self, blank, save, new=True)
+        self._editors[-len(self._editors) - 1] = window  # it has no row yet
+
     def set_status(self, status: str):
         """Give the chosen applications another status."""
         edits = [(a, change_status(a, status)) for a in self.selected() if status_of(a) != status]
         if any(w.winfo_exists() for a, _ in edits if (w := self._editors.get(a.row))):
-            messagebox.showinfo(APP_NAME, "Cette postulation est ouverte dans une autre fenêtre. "
-                                "Changez son statut là-bas, ou fermez-la d'abord.")
+            messagebox.showinfo(
+                APP_NAME,
+                tr(
+                    "Cette postulation est ouverte dans une autre fenêtre. "
+                    "Changez son statut là-bas, ou fermez-la d'abord."
+                ),
+            )
         elif edits:
             self.save_edits(edits)
 
@@ -434,19 +529,23 @@ class App(tk.Tk):
             for a, changes in edits:
                 # A date that is erased or a status that is changed can be
                 # restored from this line of the log.
-                parts = [f"{KEY_TO_HEADER[k]} « {self._short(getattr(a, k))} » → « {self._short(v)} »"
-                         for k, v in changes.items() if k != "at_status"]
-                self.say(f"{a.company}: {', '.join(parts) or changes.get('at_status', '')}")
+                parts = [
+                    f"{tr(KEY_TO_HEADER[k])} « {self._short(getattr(a, k))} » → «"
+                    f" {self._short(v)} »"
+                    for k, v in changes.items()
+                    if k != "at_status"
+                ]
+                self.say(f"{a.company}: {', '.join(parts) or tr(changes.get('at_status', ''))}")
                 if changes.get("date"):
                     self.month.set(changes["date"].strftime("%Y-%m"))
             if done:
                 done()
             self._changed()
-        self._run("Modification", lambda: workbook.save_edits(path, edits), finish, failed)
+        self._run(tr("Modification"), lambda: workbook.save_edits(path, edits), finish, failed)
 
     @staticmethod
     def _short(value) -> str:
-        text = value.strftime("%d.%m.%Y") if isinstance(value, dt.date) else str(value or "")
+        text = value.strftime("%d.%m.%Y") if isinstance(value, dt.date) else tr(str(value or ""))
         text = " ".join(text.split())
         return text if len(text) <= 40 else text[:39] + "…"
 
@@ -459,28 +558,131 @@ class App(tk.Tk):
         if self._close_editors():
             self.destroy()
 
-    def save_identity(self):
-        """Store the name and AVS number in the workbook."""
-        if not self._ensure_workbook():
+    def open_settings(self, page: type[settings.Page]):
+        """Open one page of the settings, or bring it to the front."""
+        for window in self.winfo_children():
+            if isinstance(window, settings.SettingsWindow) and isinstance(window.page, page):
+                window.lift()
+                return
+        settings.SettingsWindow(self, page)
+
+    def open_signature(self):
+        """Open the window of the signature."""
+        SignatureWindow(self, self._signature_changed)
+
+    def open_assistant(self):
+        """Ask the questions of the first start, with the present answers."""
+        if not any(isinstance(w, settings.Assistant) for w in self.winfo_children()):
+            self._remember_assistant("open")  # asked again if the application is closed
+            settings.Assistant(self)
+
+    def assistant_done(self):
+        """Start the work once the assistant is closed."""
+        self._remember_assistant("done")
+        self._start()
+
+    def _remember_assistant(self, state: str):
+        self.cfg["assistant"] = state
+        self._persist()
+
+    def language_chosen(self):
+        """Show everything in the language just chosen."""
+        if any(isinstance(w, tk.Toplevel) and not isinstance(w, settings.Assistant)
+               for w in self.winfo_children()):
+            self.language.set(i18n.current())
+            messagebox.showinfo(APP_NAME, tr("Fermez d'abord les autres fenêtres de JobMarmot."))
             return
-        try:
-            workbook.save_params(self.path(), self.name.get().strip(), self.avs.get().strip())
-            self.say("Nom et No AVS enregistrés dans l'Excel (feuille Paramètres).")
-        except PermissionError:
-            messagebox.showwarning(APP_NAME, "Fermez le fichier Excel puis recommencez.")
+        document = self.chosen().key
+        i18n.use(self.language.get())
+        log = self.log.get("1.0", "end-1c")
+        assistant = None
+        for child in self.winfo_children():
+            if isinstance(child, settings.Assistant):
+                assistant = child
+            else:
+                child.destroy()
+        self._build()
+        self.log.configure(state="normal")
+        self.log.insert("end", log)
+        self.log.see("end")
+        self.log.configure(state="disabled")
+        self.refresh_documents(document)
+        self.refresh_months()
+        self.refresh_extension()
+        if self._newer:
+            self._announce(self._newer)
+        self._persist()
+        if assistant:
+            assistant.show()
+            assistant.lift()
+
+    def storage_changed(self):
+        """Use the storage just chosen."""
+        self.refresh_extension()
+        # The applications already in the workbook go to the new storage.
+        if self.path().exists() or not self._first_start:
+            self.import_extension()
+
+    def save_values(self, values: dict[str, str], done, failed):
+        """Use other files, or write the name and AVS number in the workbook.
+
+        Parameters
+        ----------
+        values : dict of str to str
+            Any of ``xlsx``, ``outdir``, ``letters_dir``, ``name`` and ``avs``. A workbook
+            that is new to the application keeps its own name and AVS number, unless
+            they are given.
+        done, failed : callable
+            Called without argument at the end. After an error nothing is changed.
+        """
+        if self._busy:
+            # A synchronisation may be writing the workbook.
+            self.after(100, lambda: self.save_values(values, done, failed))
+            return
+        path = Path(values.get("xlsx") or self.xlsx.get())
+        now = {"name": self.name.get(), "avs": self.avs.get()}
+
+        def work():
+            known = {"name": "", "avs": ""}
+            if path.exists():
+                known = workbook.load_workbook_data(path)[1]
+            wanted = {key: values.get(key, known[key] or now[key]) for key in known}
+            if wanted == known:
+                return  # so that the files can be changed while Excel is open
+            self._make_workbook(path)
+            workbook.save_params(path, wanted["name"], wanted["avs"])
+            self.say(tr("Nom et No AVS enregistrés dans l'Excel (feuille Paramètres)."))
+
+        def finish(_result):
+            for key, value in values.items():
+                getattr(self, key).set(value)
+            self.reload()
+            done()
+        self._run(tr("Réglages"), work, finish, failed)
+
+    def _make_workbook(self, path: Path):
+        """Create the workbook unless it exists."""
+        if not path.exists():
+            path.parent.mkdir(parents=True, exist_ok=True)
+            workbook.create_workbook(path)
+            self.say(tr("Fichier créé: {path}").format(path=path))
 
     def reload(self):
         """Read the workbook again and refresh the table."""
         self._persist()
         if not self.path().exists():
-            self.say(f"Aucun fichier Excel à {self.path()} — il sera créé au premier import.")
+            self.say(
+                tr("Aucun fichier Excel à {path} — il sera créé au premier import.").format(
+                    path=self.path()
+                )
+            )
             self.apps = []
             self.refresh_months()
             return
         try:
             self.apps, params = workbook.load_workbook_data(self.path())
         except Exception as exc:
-            self.say(f"Lecture de l'Excel impossible: {exc}")
+            self.say(tr("Lecture de l'Excel impossible: {error}").format(error=exc))
             return
         self.name.set(params.get("name", ""))
         self.avs.set(params.get("avs", ""))
@@ -503,9 +705,9 @@ class App(tk.Tk):
         for a in rows:
             iid = self.tree.insert("", "end", values=(
                 a.date.strftime("%d.%m.%Y"), a.company, a.title,
-                (a.activity + (f" {a.rate}%" if a.rate else "")).strip(),
-                "retirée" if status_of(a) == "withdrawn" else a.result,
-                "oui" if a.description else "—"))
+                (tr(a.activity) + (f" {a.rate}%" if a.rate else "")).strip(),
+                tr("retirée") if status_of(a) == "withdrawn" else tr(a.result),
+                tr("oui") if a.description else "—"))
             self._row_apps[iid] = a
         self.tree.selection_set([i for i, a in self._row_apps.items() if a.row in chosen])
         if self.tree.selection():
@@ -515,37 +717,59 @@ class App(tk.Tk):
         size = {"orp": ROWS_PER_FORM, "list": n}.get(self.chosen().kind) or next(
             (f.rows for f in pdfforms.saved_forms() if f.title == self.chosen().name), 0) or n
         forms = (n + size - 1) // size if n else 0
-        self.count_lbl.configure(text=f"{n} postulation(s) · {forms} document(s)" if n else "")
+        self.count_lbl.configure(
+            text=(
+                tr("{n} postulation(s) · {forms} document(s)").format(n=n, forms=forms) if n else ""
+            )
+        )
 
     def _merge(self, path: Path, new_apps, origin):
         if not new_apps:
-            self.say(f"Aucune postulation trouvée ({origin}).")
+            self.say(tr("Aucune postulation trouvée ({origin}).").format(origin=origin))
             return
         if not path.exists():
             workbook.create_workbook(path)
         added, updated = workbook.merge_into_workbook(path, new_apps)
-        self.say(f"{origin}: {len(new_apps)} lue(s), {added} ajoutée(s), {updated} complétée(s).")
+        self.say(
+            tr("{origin}: {n} lue(s), {added} ajoutée(s), {updated} complétée(s).").format(
+                origin=origin, n=len(new_apps), added=added, updated=updated
+            )
+        )
 
     def _first_load(self):
         try:
             browsers.link_at_start()
         except OSError as exc:
-            self.say(f"Le navigateur n'a pas pu être relié: {exc}")
+            self.say(tr("Le navigateur n'a pas pu être relié: {error}").format(error=exc))
         self.reload()
         self.refresh_extension()
+        if self._first_start:
+            self.open_assistant()
+        else:
+            self._start()
+
+    def _start(self):
+        """What is done at each opening, once the settings are known."""
+        self._first_start = False
         if self.auto_sync.get() and browsers.is_registered():
             self.import_extension()
         self._daily_update_check()
 
     def refresh_extension(self):
         """Show in the window whether the browser can reach the application."""
-        backend = config.BACKENDS[config.store_settings()["backend"]]
-        self.ext_lbl.configure(text=f"Navigateur relié · {backend}" if browsers.is_registered()
-                               else "Le navigateur n'est pas encore relié")
+        backend = tr(config.BACKENDS[config.store_settings()["backend"]])
+        self.ext_lbl.configure(
+            text=(
+                tr("Navigateur relié · {backend}").format(backend=backend)
+                if browsers.is_registered()
+                else tr("Le navigateur n'est pas encore relié")
+            )
+        )
 
-    def open_settings(self):
-        """Open the settings of the storage and of the link with the browser."""
-        SettingsWindow(self)
+    def _theme_chosen(self):
+        """Show the theme at once, and keep it."""
+        theme.apply(self, self.theme.get())
+        self._persist()
 
     def import_extension(self):
         """Bring the workbook and the extension's records to the same state."""
@@ -556,12 +780,12 @@ class App(tk.Tk):
                 with open_store() as store:
                     report = sync.sync_store(path, store, folder)
             except StoreError as exc:
-                self.say(f"Base de données inaccessible. {exc}")
+                self.say(tr("Base de données inaccessible. {error}").format(error=exc))
                 return
             for line in report.messages:
                 self.say(line)
-            self.say(f"Extension: {report.summary()}.")
-        self._run("Synchronisation avec l'extension", work, lambda _: self.reload())
+            self.say(tr("Extension: {summary}.").format(summary=report.summary()))
+        self._run(tr("Synchronisation avec l'extension"), work, lambda _: self.reload())
 
     def _letters_folder(self) -> Path | None:
         d = Path(self.letters_dir.get())
@@ -574,8 +798,8 @@ class App(tk.Tk):
 
     def import_csv(self):
         """Import a CSV of the extension or of another tracker."""
-        f = filedialog.askopenfilename(title="Export CSV (extension ou autre outil de suivi)",
-                                       filetypes=[("CSV", "*.csv"), ("Tous", "*.*")])
+        f = filedialog.askopenfilename(title=tr("Export CSV (extension ou autre outil de suivi)"),
+                                       filetypes=[("CSV", "*.csv"), (tr("Tous"), "*.*")])
         if not f:
             return
 
@@ -588,7 +812,7 @@ class App(tk.Tk):
                 report = sync.sync_store(path, CSVStore(Path(f)), folder, push=False)
                 for line in report.messages:
                     self.say(line)
-                self.say(f"CSV de l'extension: {report.summary()}.")
+                self.say(tr("CSV de l'extension: {summary}.").format(summary=report.summary()))
                 return
             apps = importers.read_tracker_csv(Path(f))
             if folder is not None:
@@ -596,11 +820,15 @@ class App(tk.Tk):
                 # before the rows are written, since merging never overwrites.
                 n = workbook.prefer_letter_dates(apps, folder)
                 if n:
-                    self.say(f"{n} postulation(s) datée(s) d'après leur lettre de motivation.")
+                    self.say(
+                        tr("{n} postulation(s) datée(s) d'après leur lettre de motivation.").format(
+                            n=n
+                        )
+                    )
             self._merge(path, apps, "CSV")
             if folder is not None and path.exists():
                 self._report_letters(path, folder)
-        self._run("Import CSV", work, lambda _: self._changed())
+        self._run(tr("Import CSV"), work, lambda _: self._changed())
 
     def _changed(self):
         """Show the new rows, and send them to the extension."""
@@ -615,9 +843,13 @@ class App(tk.Tk):
             return
         path, folder = self.path(), self._letters_folder()
         if folder is None:
-            self.say(f"Dossier des lettres introuvable: {self.letters_dir.get()}")
+            self.say(
+                tr("Dossier des lettres introuvable: {folder}").format(
+                    folder=self.letters_dir.get()
+                )
+            )
             return
-        self._run("Lettres de motivation", lambda: self._report_letters(path, folder),
+        self._run(tr("Lettres de motivation"), lambda: self._report_letters(path, folder),
                   lambda _: self._changed())
 
     def fetch_descriptions(self):
@@ -627,7 +859,7 @@ class App(tk.Tk):
         todo = [a for a in self.apps if a.source != EXAMPLE_SOURCE
                 and not a.description and linkedin_job_id(a.url)]
         if not todo:
-            self.say("Toutes les postulations LinkedIn ont déjà une description.")
+            self.say(tr("Toutes les postulations LinkedIn ont déjà une description."))
             return
         path = self.path()
 
@@ -635,15 +867,21 @@ class App(tk.Tk):
             done = []
             for i, a in enumerate(todo, 1):
                 ok = linkedin.enrich_from_linkedin(a)
-                self.say(f"[{i}/{len(todo)}] {a.company or '?'} — {a.title or a.url}: "
-                         + ("ok" if a.description else "pas de description (offre fermée ou connexion requise)"))
+                self.say(
+                    f"[{i}/{len(todo)}] {a.company or '?'} — {a.title or a.url}: "
+                    + (
+                        "ok"
+                        if a.description
+                        else tr("pas de description (offre fermée ou connexion requise)")
+                    )
+                )
                 if ok:
                     done.append(a)
             if done:
                 workbook.update_rows(path, done, ("description", "company", "title", "address",
                                                  "activity", "rate"))
-            self.say(f"{len(done)} description(s) enregistrée(s).")
-        self._run("Descriptions LinkedIn", work, lambda _: self.reload())
+            self.say(tr("{n} description(s) enregistrée(s).").format(n=len(done)))
+        self._run(tr("Descriptions LinkedIn"), work, lambda _: self.reload())
 
     # ----------------------------------------------------------- documents
     def chosen(self) -> documents.Document:
@@ -659,9 +897,11 @@ class App(tk.Tk):
         labels = [label for label, d in self._documents.items() if d.key == key]
         self.document.set(labels[0] if labels else next(iter(self._documents)))
 
-    def choose_canton(self):
-        """Select the document used in the canton."""
-        self.refresh_documents(documents.for_canton(cantons.code_of(self.canton.get())).key)
+    def choose_canton(self, code: str):
+        """Keep the canton, and select the document used there."""
+        self.canton.set(code)
+        if code:
+            self.refresh_documents(documents.for_canton(code, i18n.current()).key)
         self._document_changed()
 
     def _document_changed(self):
@@ -672,18 +912,27 @@ class App(tk.Tk):
         """Offer what can be done now, each time the menu opens."""
         menu, chosen = self.forms_menu, self.chosen()
         menu.delete(0, "end")
-        menu.add_command(label="Ajouter un formulaire PDF…", command=self.add_form)
+        menu.add_command(label=tr("Ajouter un formulaire PDF…"), command=self.add_form)
         if chosen.kind == "custom":
-            menu.add_command(label=f"Modifier « {chosen.name} »…", command=self.edit_form)
-            menu.add_command(label=f"Supprimer « {chosen.name} »", command=self.delete_form)
+            menu.add_command(
+                label=tr("Modifier « {name} »…").format(name=chosen.name), command=self.edit_form
+            )
+            menu.add_command(
+                label=tr("Supprimer « {name} »").format(name=chosen.name), command=self.delete_form
+            )
         menu.add_separator()
         for lang in form.OFFICIAL_LANGUAGES[1:]:
-            menu.add_command(label=f"Ajouter le 716.007 officiel en {texts.LANGUAGES[lang]}…",
+            menu.add_command(label=tr("Ajouter le 716.007 officiel en {language}…").format(
+                language=tr(texts.LANGUAGES[lang])),
                              command=lambda x=lang: self.add_official(x))
 
     def _map_form(self, source: Path, own=None):
         def saved(new):
-            self.say(f"Formulaire enregistré: {new.title} ({len(new.entries)} champs).")
+            self.say(
+                tr("Formulaire enregistré: {title} ({n} champs).").format(
+                    title=new.title, n=len(new.entries)
+                )
+            )
             self.refresh_documents(f"custom:{new.title}")
             self._document_changed()
 
@@ -697,7 +946,9 @@ class App(tk.Tk):
 
     def add_form(self):
         """Add a fillable PDF of the user's own."""
-        f = filedialog.askopenfilename(title="Formulaire PDF à remplir", filetypes=[("PDF", "*.pdf")])
+        f = filedialog.askopenfilename(
+            title=tr("Formulaire PDF à remplir"), filetypes=[("PDF", "*.pdf")]
+        )
         if f:
             self._map_form(Path(f))
 
@@ -713,22 +964,29 @@ class App(tk.Tk):
     def delete_form(self):
         """Forget the selected form."""
         own = self._own_form()
-        if own and messagebox.askyesno(APP_NAME, f"Supprimer « {own.title} » de JobMarmot ?\n"
-                                       "Votre fichier d'origine n'est pas touché."):
+        if own and messagebox.askyesno(
+            APP_NAME,
+            tr(
+                "Supprimer « {title} » de JobMarmot ?\nVotre fichier d'origine n'est pas touché."
+            ).format(title=own.title),
+        ):
             pdfforms.delete(own)
             self.refresh_documents("orp:fr")
             self._document_changed()
 
     def add_official(self, lang: str) -> bool:
         """Add the official form of another language; returns whether it is there."""
-        name = f"716.007 en {texts.LANGUAGES[lang]}"
+        name = tr("716.007 en {language}").format(language=tr(texts.LANGUAGES[lang]))
         if not messagebox.askokcancel(APP_NAME, (
-                f"Le formulaire {name} n'est pas fourni avec JobMarmot. Il suffit de l'ajouter "
-                "une fois.\n\nLa page de l'assurance-chômage va s'ouvrir. Enregistrez-y le "
-                "formulaire 716.007, puis choisissez ici le fichier enregistré.")):
+                tr("Le formulaire {name} n'est pas fourni avec JobMarmot. Il "
+                   "suffit de l'ajouter une fois.\n\nLa page de "
+                   "l'assurance-chômage va s'ouvrir. Enregistrez-y le formulaire "
+                   "716.007, puis choisissez ici le fichier enregistré.").format(name=name))):
             return False
         webbrowser.open(form.OFFICIAL_PAGES[lang])
-        f = filedialog.askopenfilename(title=f"Formulaire {name}", filetypes=[("PDF", "*.pdf")])
+        f = filedialog.askopenfilename(
+            title=tr("Formulaire {name}").format(name=name), filetypes=[("PDF", "*.pdf")]
+        )
         if not f:
             return False
         try:
@@ -736,7 +994,7 @@ class App(tk.Tk):
         except (ValueError, OSError) as exc:
             messagebox.showwarning(APP_NAME, str(exc))
             return False
-        self.say(f"Formulaire {name} ajouté.")
+        self.say(tr("Formulaire {name} ajouté.").format(name=name))
         return True
 
     def _sign_changed(self):
@@ -752,25 +1010,33 @@ class App(tk.Tk):
         """Generate the PDF of the selected month and open it."""
         m, document = self.month.get(), self.chosen()
         if not m:
-            messagebox.showinfo(APP_NAME, "Aucun mois disponible: importez d'abord des postulations.")
+            messagebox.showinfo(
+                APP_NAME, tr("Aucun mois disponible: importez d'abord des postulations.")
+            )
             return
         folder = [self.path().parent]
         if document.kind == "orp" and form.official_form(document.name, folder) is None \
                 and not self.add_official(document.name):
             return
         if self.sign.get() and not signature.signature_path().exists():
-            messagebox.showinfo(APP_NAME, "Enregistrez d'abord votre signature.")
+            messagebox.showinfo(APP_NAME, tr("Enregistrez d'abord votre signature."))
             SignatureWindow(self, self._signature_changed)
             return
         params = {"name": self.name.get().strip(), "avs": self.avs.get().strip()}
-        missing = [w for w, key in (("le nom", "name"), ("le No AVS", "avs"))
+        missing = [w for w, key in ((tr("le nom"), "name"), (tr("le No AVS"), "avs"))
                    if not params[key] and (key == "name" or document.kind == "orp")]
-        if missing and not messagebox.askyesno(
-                APP_NAME, f"Il manque {' et '.join(missing)}. Générer quand même ?"):
-            return
+        if missing:
+            answer = messagebox.askyesnocancel(
+                APP_NAME, tr("Il manque {what}. Compléter maintenant ?\n\n« Non » génère le "
+                             "document sans cela.").format(what=tr(" et ").join(missing)))
+            if answer:
+                self.open_settings(settings.PersonPage)
+            if answer is not False:
+                return
         blank = [a for a in workbook.apps_for_month(self.apps, m) if not a.activity]
         if blank:
-            self.say(f"Attention: {len(blank)} ligne(s) sans « Activité » (plein temps / temps partiel).")
+            self.say(tr("Attention: {n} ligne(s) sans « Activité » (plein temps / temps "
+                        "partiel).").format(n=len(blank)))
         self._persist()
 
         apps, out, annex, signed = self.apps, Path(self.outdir.get()), self.annex.get(), self.sign.get()
@@ -780,7 +1046,7 @@ class App(tk.Tk):
 
         def done(files):
             for f in files:
-                self.say(f"PDF créé: {f}")
+                self.say(tr("PDF créé: {path}").format(path=f))
             if files:
                 open_path(files[0])
         self._run(f"{document.label}, {m}", work, done)
@@ -788,19 +1054,25 @@ class App(tk.Tk):
     def prepare_jobroom(self):
         """Hand the selected month to the extension, for the site of the ORP."""
         if not self.month.get():
-            messagebox.showinfo(APP_NAME, "Aucun mois disponible: importez d'abord des postulations.")
+            messagebox.showinfo(
+                APP_NAME, tr("Aucun mois disponible: importez d'abord des postulations.")
+            )
             return
         try:
             n = jobroom.prepare(self.apps, self.month.get())
         except (ValueError, OSError) as exc:
             messagebox.showwarning(APP_NAME, str(exc))
             return
-        self.say(f"{n} postulation(s) de {self.month.get()} prêtes pour Job-Room. Dans le navigateur, "
-                 "ouvrez job-room.ch, « Recherches d'emploi », le mois, puis « Saisir », et cliquez "
-                 "sur le bouton JobMarmot.")
+        self.say(
+            tr(
+                "{n} postulation(s) de {month} prêtes pour Job-Room. Dans le "
+                "navigateur, ouvrez job-room.ch, « Recherches d'emploi », le "
+                "mois, puis « Saisir », et cliquez sur le bouton JobMarmot."
+            ).format(n=n, month=self.month.get())
+        )
         if not browsers.is_registered():
-            self.say("Attention: le navigateur n'est pas encore relié "
-                     "(« Extension et base de données… »).")
+            self.say(tr("Attention: le navigateur n'est pas encore relié "
+                     "(« Réglages », « Navigateur et extension… »)."))
 
     # ------------------------------------------------------------- updates
     def _daily_update_check(self):
@@ -819,9 +1091,19 @@ class App(tk.Tk):
             cfg["last_check"] = today
             config.save_config(cfg)
             if update.is_newer(release):
-                self.say(f"JobMarmot {release.version} est disponible: cliquez sur « Mettre à jour ».")
-                self._post(lambda: self.update_btn.configure(text="Mettre à jour…"))
+                self.say(tr("JobMarmot {version} est disponible: cliquez sur « Mettre à "
+                            "jour… ».").format(version=release.version))
+                self.post(lambda: self._announce(release))
         threading.Thread(target=work, daemon=True).start()
+
+    def _announce(self, release: update.Release):
+        """Show the line with the button that installs a newer version."""
+        self._newer = release
+        self.update_lbl.configure(
+            text=tr("{app} {version} est disponible.").format(app=APP_NAME, version=release.version)
+        )
+        self.update_btn.configure(text=tr("Mettre à jour…"))
+        self.update_bar.pack(fill="x", padx=10, pady=(6, 0), before=self.document_frame)
 
     def look_for_update(self):
         """Look for a new version and offer to install it."""
@@ -836,17 +1118,32 @@ class App(tk.Tk):
                 self.say(str(found))
                 messagebox.showwarning(APP_NAME, str(found))
             elif not update.is_newer(found):
-                self.say(f"JobMarmot est à jour (version {__version__}).")
-                messagebox.showinfo(APP_NAME, f"JobMarmot est à jour (version {__version__}).")
+                self.say(
+                    tr("JobMarmot est à jour (version {version}).").format(version=__version__)
+                )
+                messagebox.showinfo(
+                    APP_NAME,
+                    tr("JobMarmot est à jour (version {version}).").format(version=__version__),
+                )
             elif not (update.installed() and update.installer_name(found)):
-                if messagebox.askyesno(APP_NAME, f"La version {found.version} est disponible (vous avez "
-                                       f"la {__version__}).\n\nOuvrir la page de téléchargement ?"):
+                if messagebox.askyesno(
+                    APP_NAME,
+                    tr(
+                        "La version {version} est disponible (vous avez la "
+                        "{mine}).\n\nOuvrir la page de téléchargement ?"
+                    ).format(version=found.version, mine=__version__),
+                ):
                     webbrowser.open(found.page)
-            elif messagebox.askyesno(APP_NAME, f"La version {found.version} est disponible (vous avez "
-                                     f"la {__version__}).\n\nFermez le navigateur, puis répondez Oui: "
-                                     "JobMarmot télécharge l'installateur, le vérifie et se ferme."):
+            elif messagebox.askyesno(
+                APP_NAME,
+                tr(
+                    "La version {version} est disponible (vous avez la "
+                    "{mine}).\n\nFermez le navigateur, puis répondez Oui: "
+                    "JobMarmot télécharge l'installateur, le vérifie et se ferme."
+                ).format(version=found.version, mine=__version__),
+            ):
                 self._install(found)
-        self._run("Recherche d'une nouvelle version", work, done)
+        self._run(tr("Recherche d'une nouvelle version"), work, done)
 
     def _install(self, release: update.Release):
         """Download the new version, start its installer and close."""
@@ -866,257 +1163,20 @@ class App(tk.Tk):
             try:
                 update.start_installer(result)
             except OSError as exc:
-                messagebox.showwarning(APP_NAME, f"L'installateur n'a pas pu démarrer: {exc}")
+                messagebox.showwarning(
+                    APP_NAME, tr("L'installateur n'a pas pu démarrer: {error}").format(error=exc)
+                )
                 return
             self.destroy()
         # Not at once: the step that ends the search is still running.
-        self.after(200, lambda: self._run(f"Téléchargement de la version {release.version}", work, done))
-
-
-def _is_local(host: str) -> bool:
-    """Whether *host* is this computer, so that nothing crosses a network."""
-    return host.lower() in ("localhost", "::1") or host.startswith("127.")
-
-
-class SettingsWindow(tk.Toplevel):
-    """Choice of the storage back end, and link with the browser."""
-
-    #: Fields shown for each kind of back end, as (key, label, is a path).
-    FIELDS = {
-        "sqlite": [("sqlite_path", "Fichier", True)],
-        "csv": [("csv_path", "Fichier", True)],
-        "server": [("host", "Serveur", False), ("port", "Port", False),
-                   ("database", "Base de données", False), ("user", "Utilisateur", False)],
-    }
-
-    def __init__(self, app: App):
-        super().__init__(app)
-        self.app = app
-        self.title("Extension et base de données")
-        self.transient(app)
-        self.resizable(False, False)
-        self.settings = config.store_settings()
-        self.labels = {label: key for key, label in config.BACKENDS.items()}
-        self.backend = tk.StringVar(value=config.BACKENDS[self.settings["backend"]])
-        self.vars: dict[str, tk.Variable] = {}
-        self.password = tk.StringVar()
-        self.tls = tk.BooleanVar(value=bool(self.settings["tls"]))
-        self._build()
-        self._show_fields()
-
-    def _build(self):
-        pad = {"padx": 8, "pady": 5}
-        db = ttk.LabelFrame(self, text="1 · Où enregistrer les postulations")
-        db.pack(fill="x", padx=10, pady=8)
-        ttk.Label(db, text="Type").grid(row=0, column=0, sticky="w", **pad)
-        box = ttk.Combobox(db, textvariable=self.backend, state="readonly", width=30,
-                           values=list(self.labels))
-        box.grid(row=0, column=1, sticky="w", **pad)
-        box.bind("<<ComboboxSelected>>", lambda _e: self._show_fields(changed=True))
-        self.fields = ttk.Frame(db)
-        self.fields.grid(row=1, column=0, columnspan=2, sticky="ew")
-        self.result = ttk.Label(db, text="", wraplength=520, justify="left")
-        self.result.grid(row=2, column=0, columnspan=2, sticky="w", **pad)
-        buttons = ttk.Frame(db)
-        buttons.grid(row=3, column=0, columnspan=2, sticky="e")
-        self.test_buttons = [
-            ttk.Button(buttons, text="Tester", command=self.test),
-            ttk.Button(buttons, text="Tester et enregistrer", command=lambda: self.test(save=True))]
-        for button in self.test_buttons:
-            button.pack(side="left", **pad)
-
-        fx = ttk.LabelFrame(self, text="2 · Navigateur")
-        fx.pack(fill="x", padx=10, pady=8)
-        ttk.Label(fx, justify="left", wraplength=520, text=(
-            "Autorise l'extension « JobMarmot » à transmettre les annonces à cette application. "
-            "À refaire si vous déplacez l'application.")).pack(anchor="w", **pad)
-        row = ttk.Frame(fx)
-        row.pack(fill="x")
-        ttk.Button(row, text="Relier le navigateur", command=self.link).pack(side="left", **pad)
-        ttk.Button(row, text="Supprimer le lien", command=self.unlink).pack(side="left", **pad)
-        if firefox.EXTENSION_FILE.exists():
-            ttk.Button(row, text="Installer dans Firefox",
-                       command=self.add_extension).pack(side="left", **pad)
-        for browser in chromium.BROWSERS:
-            if browser.page:
-                ttk.Button(row, text=f"Installer dans {browser.name}",
-                           command=lambda page=browser.page: webbrowser.open(page)).pack(
-                               side="left", **pad)
-        self.link_lbl = ttk.Label(row)
-        self.link_lbl.pack(side="left", **pad)
-        self._show_link()
-
-        self.check_updates = tk.BooleanVar(value=config.load_config().get("check_updates", True))
-        ttk.Checkbutton(self, text="Chercher une fois par jour si une nouvelle version est disponible "
-                        "sur GitHub", variable=self.check_updates,
-                        command=self._save_check).pack(anchor="w", padx=16, pady=4)
-        ttk.Button(self, text="Fermer", command=self.destroy).pack(anchor="e", padx=10, pady=8)
-
-    def _save_check(self):
-        cfg = config.load_config()
-        cfg["check_updates"] = self.check_updates.get()
-        config.save_config(cfg)
-
-    def _kind(self) -> str:
-        return self.labels[self.backend.get()]
-
-    def _show_fields(self, changed: bool = False):
-        """Rebuild the entry fields for the selected back end."""
-        for child in self.fields.winfo_children():
-            child.destroy()
-        pad = {"padx": 8, "pady": 3}
-        kind = self._kind()
-        if changed and kind in config.DEFAULT_PORTS:
-            self.settings["port"] = config.DEFAULT_PORTS[kind]
-        self.vars = {}
-        rows = self.FIELDS.get(kind, self.FIELDS["server"])
-        for r, (key, label, is_path) in enumerate(rows):
-            var = tk.StringVar(value=str(self.settings[key]))
-            self.vars[key] = var
-            ttk.Label(self.fields, text=label, width=16).grid(row=r, column=0, sticky="w", **pad)
-            ttk.Entry(self.fields, textvariable=var, width=52).grid(row=r, column=1, **pad)
-            if is_path:
-                ttk.Button(self.fields, text="…", width=3,
-                           command=lambda v=var, k=kind: self._pick(v, k)).grid(row=r, column=2)
-        if kind in config.DEFAULT_PORTS:
-            r = len(rows)
-            ttk.Label(self.fields, text="Mot de passe", width=16).grid(row=r, column=0,
-                                                                       sticky="w", **pad)
-            ttk.Entry(self.fields, textvariable=self.password, width=52,
-                      show="•").grid(row=r, column=1, **pad)
-            ttk.Checkbutton(self.fields, text="Connexion chiffrée (TLS) — recommandée si le "
-                            "serveur n'est pas sur cet ordinateur",
-                            variable=self.tls).grid(row=r + 1, column=1, sticky="w", **pad)
-            ttk.Label(self.fields, text=self._password_notice(), wraplength=420,
-                      justify="left").grid(row=r + 2, column=1, sticky="w", **pad)
-
-    @staticmethod
-    def _password_notice() -> str:
-        """Tell the user who else could read the password."""
-        if config.PASSWORD_ENV in os.environ:
-            return (f"Le mot de passe est lu dans la variable {config.PASSWORD_ENV}. Tous les "
-                    "programmes lancés dans votre session peuvent la lire.")
-        name, protected = config.password_store()
-        keep = "Laissez le champ vide pour garder le mot de passe déjà enregistré. "
-        if protected:
-            return keep + (
-                f"Il est gardé dans le {name}, pas dans les réglages de JobMarmot. Les autres "
-                "utilisateurs de l'ordinateur ne peuvent pas le lire, mais un programme lancé dans "
-                "votre session le peut. Utilisez donc un compte réservé à cette base.")
-        return keep + "Attention: cet ordinateur n'a pas de gestionnaire de mots de passe protégé."
-
-    def _pick(self, var: tk.StringVar, kind: str):
-        ext, name = (".csv", "CSV") if kind == "csv" else (".sqlite3", "SQLite")
-        current = Path(var.get())
-        f = filedialog.asksaveasfilename(
-            parent=self, title="Fichier des postulations", defaultextension=ext,
-            initialdir=current.parent, initialfile=current.name,
-            filetypes=[(name, f"*{ext}"), ("Tous", "*.*")], confirmoverwrite=False)
-        if f:
-            var.set(f)
-
-    def _collect(self) -> dict:
-        """The settings as typed. Raises ValueError for a port that is not a number."""
-        s = {**self.settings, "backend": self._kind(), "tls": self.tls.get()}
-        s.update({k: v.get().strip() for k, v in self.vars.items()})
-        s["port"] = int(s["port"] or 0)
-        return s
-
-    def test(self, save: bool = False):
-        """Open the store with the typed settings; keep them if *save*.
-
-        The connection is made in a thread: a server that does not answer
-        must not block the windows.
-        """
-        try:
-            s = self._collect()
-        except ValueError:
-            self.result.configure(text="Le port doit être un nombre.")
-            return
-        # A password typed before the type was changed is not for a file.
-        password = self.password.get() if s["backend"] in config.DEFAULT_PORTS else ""
-        if save and password:
-            name, protected = config.password_store()
-            if not protected and not messagebox.askyesno(APP_NAME, (
-                    "Cet ordinateur n'a pas de gestionnaire de mots de passe protégé "
-                    f"({name}). D'autres programmes ou utilisateurs pourraient lire le mot de "
-                    "passe.\n\nL'enregistrer quand même ?"), parent=self):
-                return
-        self.result.configure(text="Connexion…")
-        for button in self.test_buttons:
-            button.state(["disabled"])
-
-        def work():
-            saved = False
-            try:
-                with open_store(s, password or None) as store:
-                    text = f"Connexion réussie. {store.label} · {len(store.list())} annonce(s)."
-                if save:
-                    if password:
-                        config.set_password(s, password)
-                    saved = True
-            except (StoreError, RuntimeError) as exc:
-                text = f"Échec. {exc}"
-            except Exception as exc:  # noqa: BLE001 - whatever it is, the user must see it
-                text = f"Échec. {type(exc).__name__}: {exc}"
-                self.app.say(traceback.format_exc(limit=-3))
-            self.app._post(lambda: self._tested(s, text, saved))
-        threading.Thread(target=work, daemon=True).start()
-
-    def _tested(self, s: dict, text: str, save: bool):
-        """Show the result of :meth:`test`, and keep the settings if asked to."""
-        if save:
-            cfg = config.load_config()
-            cfg["store"] = {k: s[k] for k in ("backend", "sqlite_path", "csv_path", "host",
-                                              "port", "database", "user", "tls")}
-            try:
-                config.save_config(cfg)
-            except OSError as exc:
-                text = f"Échec. {exc}"
-            else:
-                text += " Réglages enregistrés."
-                self.app.refresh_extension()
-                # The applications already in the workbook go to the new storage.
-                self.app.import_extension()
-        if not self.winfo_exists():
-            self.app.say(text)  # the window was closed meanwhile
-            return
-        if text.startswith("Connexion") and s["backend"] in config.DEFAULT_PORTS \
-                and not s["tls"] and not _is_local(s["host"]):
-            text += (" Attention: sans TLS, l'identité du serveur n'est pas vérifiée et la "
-                     "connexion peut ne pas être chiffrée. Quelqu'un sur le réseau pourrait lire "
-                     "les données ou le mot de passe.")
-        if save and text.startswith("Connexion"):
-            self.settings = s
-        self.result.configure(text=text)
-        for button in self.test_buttons:
-            button.state(["!disabled"])
-
-    def _show_link(self):
-        self.link_lbl.configure(text="Le navigateur est relié." if browsers.is_registered()
-                                else "Le navigateur n'est pas relié.")
-        self.app.refresh_extension()
-
-    def link(self):
-        """Register the application with the browsers."""
-        try:
-            browsers.register()
-        except OSError as exc:
-            messagebox.showerror(APP_NAME, f"Impossible de relier le navigateur: {exc}", parent=self)
-        self._show_link()
-
-    def add_extension(self):
-        """Open the shipped extension with Firefox."""
-        try:
-            firefox.open_extension()
-        except OSError as exc:
-            messagebox.showerror(APP_NAME, f"{exc}\n\nOuvrez ce fichier avec Firefox:\n"
-                                 f"{firefox.EXTENSION_FILE}", parent=self)
-
-    def unlink(self):
-        """Remove the registration."""
-        browsers.unregister()
-        self._show_link()
+        self.after(
+            200,
+            lambda: self._run(
+                tr("Téléchargement de la version {version}").format(version=release.version),
+                work,
+                done,
+            ),
+        )
 
 
 def main() -> int:

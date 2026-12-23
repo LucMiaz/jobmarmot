@@ -27,6 +27,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import parse_qsl, urlencode, urlsplit
 
+from .i18n import tr
 from .letters import is_junk_location
 
 # ── Records (extension and storage) ───────────────────────────────────
@@ -142,6 +143,9 @@ STATUS_TO_RESULT = {
 }
 
 EXAMPLE_SOURCE = "EXEMPLE"
+
+#: Source of an application typed in the window.
+MANUAL_SOURCE = "manuel"
 ROWS_PER_FORM = 14  # 8 rows on page 1, 6 on page 2
 
 
@@ -367,13 +371,15 @@ def clean_record(raw: dict) -> dict[str, str]:
         if key in DATE_FIELDS and text:
             day = parse_date(value if isinstance(value, dt.date) else text)
             if day is None:
-                raise ValueError(f"{key}: « {text[:40]} » n'est pas une date")
+                raise ValueError(
+                    tr("{key}: « {text} » n'est pas une date").format(key=key, text=text[:40])
+                )
             text = day.isoformat()
         rec[key] = text[:MAX_LENGTH.get(key, DEFAULT_MAX_LENGTH)]
     if not rec.get("uid"):
         rec["uid"] = canonical_uid(rec.get("url", ""))
     if not rec["uid"]:
-        raise ValueError("L'annonce n'a ni identifiant (uid) ni adresse (url).")
+        raise ValueError(tr("L'annonce n'a ni identifiant (uid) ni adresse (url)."))
     if "status" in rec and rec["status"] not in STATUSES:
         rec["status"] = "applied" if rec.get("date_applied") else "saved"
     return rec

@@ -1,0 +1,545 @@
+{
+  "extName": {
+    "message": "JobMarmot — gestione delle candidature"
+  },
+  "extDescription": {
+    "message": "Salva gli annunci di lavoro e il seguito delle candidature nella vostra banca dati o in un file CSV."
+  },
+  "actionTitle": {
+    "message": "Salva questo annuncio"
+  },
+  "tabForm": {
+    "message": "Annuncio"
+  },
+  "tabList": {
+    "message": "Le mie candidature"
+  },
+  "openInTab": {
+    "message": "Apri in una scheda"
+  },
+  "options": {
+    "message": "Impostazioni"
+  },
+  "progress": {
+    "message": "Seguito"
+  },
+  "details": {
+    "message": "Contatto, grado, riferimento, descrizione"
+  },
+  "search": {
+    "message": "Cerca"
+  },
+  "addManually": {
+    "message": "Aggiungi a mano"
+  },
+  "delete": {
+    "message": "Elimina"
+  },
+  "discard": {
+    "message": "Abbandona"
+  },
+  "save": {
+    "message": "Salva"
+  },
+  "field_title": {
+    "message": "Posto"
+  },
+  "field_company": {
+    "message": "Ditta"
+  },
+  "field_location": {
+    "message": "Luogo / indirizzo"
+  },
+  "field_status": {
+    "message": "Stato"
+  },
+  "field_date_applied": {
+    "message": "Candidatura del"
+  },
+  "field_date_interview": {
+    "message": "Colloquio il"
+  },
+  "field_date_rejected": {
+    "message": "Rifiuto il"
+  },
+  "field_date_hired": {
+    "message": "Assunzione il"
+  },
+  "field_reason": {
+    "message": "Motivo (risposta negativa)"
+  },
+  "field_contact": {
+    "message": "Persona di contatto"
+  },
+  "field_contact_info": {
+    "message": "Telefono / e-mail"
+  },
+  "field_rate": {
+    "message": "Grado d'occupazione"
+  },
+  "field_ref": {
+    "message": "Riferimento dell'annuncio"
+  },
+  "field_mode": {
+    "message": "Modo di candidatura"
+  },
+  "field_assigned": {
+    "message": "Assegnata dall'URC"
+  },
+  "field_url": {
+    "message": "Indirizzo dell'annuncio"
+  },
+  "field_description": {
+    "message": "Descrizione del posto"
+  },
+  "field_notes": {
+    "message": "Note"
+  },
+  "status_saved": {
+    "message": "Salvata, candidatura non ancora inviata"
+  },
+  "status_applied": {
+    "message": "Inviata"
+  },
+  "status_interview": {
+    "message": "Colloquio"
+  },
+  "status_hired": {
+    "message": "Assunzione"
+  },
+  "status_rejected": {
+    "message": "Risposta negativa"
+  },
+  "status_withdrawn": {
+    "message": "Candidatura ritirata"
+  },
+  "mode_online": {
+    "message": "Elettronico"
+  },
+  "mode_letter": {
+    "message": "Lettera"
+  },
+  "mode_visit": {
+    "message": "Visita di persona"
+  },
+  "mode_phone": {
+    "message": "Telefono"
+  },
+  "yes": {
+    "message": "Sì"
+  },
+  "no": {
+    "message": "No"
+  },
+  "today": {
+    "message": "Oggi"
+  },
+  "toCheck": {
+    "message": "Da verificare"
+  },
+  "toFill": {
+    "message": "Da completare"
+  },
+  "correct": {
+    "message": "È corretto"
+  },
+  "draftKept": {
+    "message": "Bozza conservata"
+  },
+  "draftFailed": {
+    "message": "Non è stato possibile conservare le modifiche: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "draftRestored": {
+    "message": "Modifiche del $DATE$ ritrovate. Non sono ancora salvate.",
+    "placeholders": {
+      "date": {
+        "content": "$1"
+      }
+    }
+  },
+  "draftCount": {
+    "message": "$N$ modifica/modifiche non salvata/e",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "alreadySaved": {
+    "message": "Annuncio già salvato (stato: $STATUS$). Potete completarne il seguito.",
+    "placeholders": {
+      "status": {
+        "content": "$1"
+      }
+    }
+  },
+  "cannotCheckSaved": {
+    "message": "Impossibile verificare se l'annuncio è già salvato. L'applicazione completerà la voce esistente, se ce n'è una."
+  },
+  "similar": {
+    "message": "Somiglia a una voce esistente: $JOB$ ($STATUS$).",
+    "placeholders": {
+      "job": {
+        "content": "$1"
+      },
+      "status": {
+        "content": "$2"
+      }
+    }
+  },
+  "openIt": {
+    "message": "Apri questa voce"
+  },
+  "anotherJob": {
+    "message": "È un altro posto"
+  },
+  "missing": {
+    "message": "Manca: $FIELD$.",
+    "placeholders": {
+      "field": {
+        "content": "$1"
+      }
+    }
+  },
+  "badDate": {
+    "message": "Data incompleta: $FIELD$.",
+    "placeholders": {
+      "field": {
+        "content": "$1"
+      }
+    }
+  },
+  "reviewFirst": {
+    "message": "Da verificare prima di salvare: $FIELDS$.",
+    "placeholders": {
+      "fields": {
+        "content": "$1"
+      }
+    }
+  },
+  "allCorrect": {
+    "message": "Tutto corretto, salva"
+  },
+  "letMeCheck": {
+    "message": "Verifico"
+  },
+  "savedApp": {
+    "message": "Salvato nell'applicazione."
+  },
+  "savedCsv": {
+    "message": "Salvato, file CSV aggiornato."
+  },
+  "savedLocal": {
+    "message": "Salvato nel browser."
+  },
+  "savedNoCsv": {
+    "message": "Salvato nel browser, ma non è stato possibile scrivere il file CSV: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "savedQueued": {
+    "message": "Conservato nel browser. Sarà trasmesso appena l'applicazione risponderà. ($ERROR$)",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "saveFailed": {
+    "message": "Non riuscito: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "deleteAsk": {
+    "message": "Eliminare questa voce? La riga già riportata in Excel rimane."
+  },
+  "deleteYes": {
+    "message": "Elimina"
+  },
+  "cancel": {
+    "message": "Annulla"
+  },
+  "deleteFailed": {
+    "message": "Eliminazione impossibile: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "untitled": {
+    "message": "(senza titolo)"
+  },
+  "waiting": {
+    "message": "in attesa di invio"
+  },
+  "loading": {
+    "message": "Caricamento…"
+  },
+  "count": {
+    "message": "$N$ voce/voci",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "nothing": {
+    "message": "Nessuna voce."
+  },
+  "notLinked": {
+    "message": "L'applicazione non è collegata. Nel frattempo i vostri annunci sono conservati nel browser."
+  },
+  "notLinkedLong": {
+    "message": "L'applicazione non risponde ($ERROR$). Nel frattempo i vostri annunci sono conservati nel browser.",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "storeDown": {
+    "message": "L'applicazione risponde, ma non la sua banca dati. $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "errProtocol": {
+    "message": "L'applicazione e l'estensione non hanno la stessa versione. Aggiornatele."
+  },
+  "optIntro": {
+    "message": "Fate clic sul pulsante dell'estensione quando un annuncio è aperto. L'estensione legge la pagina solo in quel momento."
+  },
+  "optWhere": {
+    "message": "Dove salvare"
+  },
+  "optApp": {
+    "message": "Nell'applicazione JobMarmot"
+  },
+  "optAppHint": {
+    "message": "SQLite, MariaDB, PostgreSQL o CSV, secondo le impostazioni dell'applicazione."
+  },
+  "optCsv": {
+    "message": "In un file CSV, senza l'applicazione"
+  },
+  "optCsvHint": {
+    "message": "File jobmarmot/postulations.csv nella cartella dei download."
+  },
+  "optLink": {
+    "message": "Collegamento con l'applicazione"
+  },
+  "testLink": {
+    "message": "Prova"
+  },
+  "linkedTo": {
+    "message": "Collegato. $BACKEND$",
+    "placeholders": {
+      "backend": {
+        "content": "$1"
+      }
+    }
+  },
+  "someWaiting": {
+    "message": "Collegato, ma non è stato possibile trasmettere $N$ voce/voci. $BACKEND$",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      },
+      "backend": {
+        "content": "$2"
+      }
+    }
+  },
+  "optAutoCsv": {
+    "message": "Aggiorna il file dopo ogni salvataggio"
+  },
+  "exportNow": {
+    "message": "Scrivi il file adesso"
+  },
+  "exported": {
+    "message": "$N$ voce/voci scritte in $PATH$.",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      },
+      "path": {
+        "content": "$2"
+      }
+    }
+  },
+  "optShortcut": {
+    "message": "Scorciatoia da tastiera"
+  },
+  "optShortcutHint": {
+    "message": "Alt+Maiusc+J apre l'estensione sull'annuncio mostrato."
+  },
+  "inFrame": {
+    "message": "L'annuncio sembra provenire da un altro sito ($HOST$), mostrato in questa pagina. Il browser non permette di leggerlo qui.",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
+  },
+  "openFrame": {
+    "message": "Apri l'annuncio in una scheda"
+  },
+  "stayHere": {
+    "message": "Resta qui"
+  },
+  "jrHelp": {
+    "message": "In Job-Room aprite il mese e fate clic su «Registrare». Poi scegliete una candidatura: il modulo si compila, voi verificate e salvate."
+  },
+  "jrMonth": {
+    "message": "Mese"
+  },
+  "jrPrepared": {
+    "message": "$MONTH$ — preparato da JobMarmot",
+    "placeholders": {
+      "month": {
+        "content": "$1"
+      }
+    }
+  },
+  "jrNothing": {
+    "message": "Nessuna candidatura. Nell'applicazione JobMarmot scegliete il mese e fate clic su «Prepara Job-Room»."
+  },
+  "jrNoForm": {
+    "message": "Il modulo non è aperto. Scegliete il mese in Job-Room, poi fate clic su «Registrare»."
+  },
+  "jrFilledOn": {
+    "message": "compilato il $DATE$",
+    "placeholders": {
+      "date": {
+        "content": "$1"
+      }
+    }
+  },
+  "jrFilled": {
+    "message": "$COMPANY$: modulo compilato. Verificate, poi salvate in Job-Room.",
+    "placeholders": {
+      "company": {
+        "content": "$1"
+      }
+    }
+  },
+  "jrLeft": {
+    "message": "$COMPANY$: compilato in parte. Da completare in Job-Room (in arancione): $FIELDS$.",
+    "placeholders": {
+      "company": {
+        "content": "$1"
+      },
+      "fields": {
+        "content": "$2"
+      }
+    }
+  },
+  "jrFailed": {
+    "message": "Compilazione impossibile: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "jr_date": {
+    "message": "data"
+  },
+  "jr_mode": {
+    "message": "modo di candidatura"
+  },
+  "jr_company": {
+    "message": "ditta"
+  },
+  "jr_street": {
+    "message": "via"
+  },
+  "jr_number": {
+    "message": "numero civico"
+  },
+  "jr_contact": {
+    "message": "persona di contatto"
+  },
+  "jr_email": {
+    "message": "e-mail"
+  },
+  "jr_phone": {
+    "message": "telefono"
+  },
+  "jr_title": {
+    "message": "posto"
+  },
+  "jr_url": {
+    "message": "link o e-mail"
+  },
+  "jr_assigned": {
+    "message": "assegnazione da parte dell'URC"
+  },
+  "jr_workload": {
+    "message": "grado d'occupazione"
+  },
+  "jr_result": {
+    "message": "risultato"
+  },
+  "jr_interview": {
+    "message": "colloquio"
+  },
+  "jr_reason": {
+    "message": "motivo del rifiuto"
+  },
+  "jr_city": {
+    "message": "NPA e località"
+  },
+  "setUp": {
+    "message": "Installa l'applicazione"
+  },
+  "download_win": {
+    "message": "Scarica JobMarmot per Windows"
+  },
+  "download_mac": {
+    "message": "Scarica JobMarmot per Mac"
+  },
+  "download_linux": {
+    "message": "Scarica JobMarmot per Linux"
+  },
+  "download_other": {
+    "message": "Vedi i file da scaricare"
+  },
+  "otherSystems": {
+    "message": "Altri sistemi e versioni"
+  },
+  "open_win": {
+    "message": "Aprite il file scaricato e seguite le istruzioni. Se Windows mostra «PC protetto da Windows», fate clic su «Ulteriori informazioni», poi su «Esegui comunque». Questo messaggio appare perché JobMarmot non è ancora firmato."
+  },
+  "open_mac": {
+    "message": "Aprite il file scaricato, spostate JobMarmot nella cartella Applicazioni, poi apritelo. Se macOS rifiuta, andate in Impostazioni di Sistema, «Privacy e sicurezza», e fate clic su «Apri comunque»."
+  },
+  "open_linux": {
+    "message": "Decomprimete il file scaricato e avviate JobMarmot."
+  },
+  "open_other": {
+    "message": "Scegliete il file per il vostro sistema, poi apritelo."
+  },
+  "stepBack": {
+    "message": "Tornate qui. Questa pagina cambia da sola appena l'applicazione è collegata."
+  },
+  "alreadyInstalled": {
+    "message": "L'applicazione è già installata?"
+  },
+  "stepLink": {
+    "message": "Aprite JobMarmot, fate clic su «Impostazioni», «Browser ed estensione…», poi su «Collega il browser»."
+  }
+}

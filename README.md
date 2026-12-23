@@ -44,8 +44,8 @@ cover letters (Word) ───────────────►  applicati
 1. Download the application for your system from the
    [releases](https://github.com/lucmiaz/jobmarmot/releases). On Windows, open the
    `setup.exe` file.
-2. Open the application and click **Extension et base de données…**, then
-   **Installer dans Firefox** (Firefox 142 or newer).
+2. Open the application and answer the questions of the assistant. Its last page installs
+   the extension in Firefox (142 or newer).
 
 That is all: the application links itself with the browsers of the computer. If you
 start with the extension instead, its settings page offers the application to download.
@@ -53,7 +53,8 @@ Edge can use the extension once it is
 [published in its store](docs/source/publishing.md).
 
 Details, including the warnings of Windows and macOS for unsigned programs, are
-in the [documentation](https://jobmarmot.readthedocs.io).
+in the [documentation](https://jobmarmot.readthedocs.io). Every menu is explained in
+[The menus](docs/source/menus.md).
 
 From the sources, with Python 3.10 or newer:
 

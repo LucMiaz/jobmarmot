@@ -3,11 +3,13 @@ Cantons, and the language of the ORP form each of them uses.
 
 The form 716.007 is federal: the unemployment insurance publishes the same
 form in German (716.007 d), French (f) and Italian (i). The canton therefore
-only decides which language is proposed first. In bilingual cantons the first
-language listed is the one of the majority; the user can choose the other.
+only decides which language is proposed first. In bilingual cantons it is the language of
+the application, else the one of the majority; the user can choose the other.
 """
 
 from __future__ import annotations
+
+from .i18n import mark, tr
 
 #: Code → (name, languages of the form, the most common first).
 CANTONS: dict[str, tuple[str, tuple[str, ...]]] = {
@@ -40,7 +42,7 @@ CANTONS: dict[str, tuple[str, tuple[str, ...]]] = {
 }
 
 #: Choice for people who do not depend on a Swiss placement office.
-ABROAD = "Hors de Suisse"
+ABROAD = mark("Hors de Suisse")
 
 
 def labels() -> list[str]:
@@ -52,7 +54,7 @@ def labels() -> list[str]:
     ('Aargau (AG)', 'Hors de Suisse')
     """
     return [f"{name} ({code})" for code, (name, _) in
-            sorted(CANTONS.items(), key=lambda c: c[1][0])] + [ABROAD]
+            sorted(CANTONS.items(), key=lambda c: c[1][0])] + [tr(ABROAD)]
 
 
 def label(code: str) -> str:
@@ -64,7 +66,7 @@ def label(code: str) -> str:
     ('Jura (JU)', '')
     """
     if code == ABROAD:
-        return ABROAD
+        return tr(ABROAD)
     return f"{CANTONS[code][0]} ({code})" if code in CANTONS else ""
 
 
@@ -76,15 +78,20 @@ def code_of(text: str) -> str:
     >>> code_of("Valais / Wallis (VS)")
     'VS'
     """
-    return text if text == ABROAD else text[-3:-1]
+    return ABROAD if text == tr(ABROAD) else text[-3:-1]
 
 
-def language(code: str) -> str | None:
+def language(code: str, preferred: str = "") -> str | None:
     """Language of the form proposed for a canton; None abroad or if unknown.
+
+    In a canton with two languages, *preferred* decides if it is one of them.
 
     Examples
     --------
-    >>> language("TI")
-    'it'
+    >>> language("TI"), language("BE"), language("BE", "fr")
+    ('it', 'de', 'fr')
     """
-    return CANTONS[code][1][0] if code in CANTONS else None
+    if code not in CANTONS:
+        return None
+    spoken = CANTONS[code][1]
+    return preferred if preferred in spoken else spoken[0]

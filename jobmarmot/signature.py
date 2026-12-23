@@ -16,6 +16,7 @@ from io import BytesIO
 from pathlib import Path
 
 from .config import config_dir
+from .i18n import tr
 
 #: Longest side of the stored picture, in pixels. At the 6 cm a signature
 #: takes on a form this is about 500 dpi.
@@ -34,7 +35,7 @@ def _store(img) -> Path:
     """Crop a picture with transparency to its ink and save it."""
     box = img.getchannel("A").getbbox()
     if box is None:
-        raise ValueError("L'image est vide.")
+        raise ValueError(tr("L'image est vide."))
     img = img.crop(box)
     img.thumbnail((MAX_SIDE, MAX_SIDE))
     path = signature_path()
@@ -70,7 +71,7 @@ def from_picture(file: Path) -> Path:
         img = ImageOps.exif_transpose(Image.open(file))
         img.load()
     except (UnidentifiedImageError, OSError) as exc:
-        raise ValueError(f"Image illisible: {Path(file).name}") from exc
+        raise ValueError(tr("Image illisible: {name}").format(name=Path(file).name)) from exc
     rgba = img.convert("RGBA")
     if rgba.getchannel("A").getextrema()[0] < 250:
         return _store(rgba)
@@ -78,7 +79,7 @@ def from_picture(file: Path) -> Path:
     # the darker a pixel, the more opaque it is, which keeps smooth edges.
     grey = ImageOps.autocontrast(rgba.convert("L"), cutoff=1)
     if grey.getextrema()[0] >= PAPER:
-        raise ValueError("Aucun trait trouvé dans l'image.")
+        raise ValueError(tr("Aucun trait trouvé dans l'image."))
     rgba.putalpha(grey.point(lambda v: 0 if v >= PAPER else min(255, (PAPER - v) * 2)))
     return _store(rgba)
 
@@ -101,7 +102,7 @@ def from_strokes(strokes: list[list[tuple[float, float]]], width: float = 3.0) -
     from PIL import Image, ImageDraw
     points = [p for s in strokes for p in s]
     if len(points) < 2:
-        raise ValueError("Signez dans le cadre.")
+        raise ValueError(tr("Signez dans le cadre."))
     # Drawn four times larger, then reduced: Pillow draws hard edges.
     k, pad = 4, width * 2
     left, top = min(x for x, _ in points) - pad, min(y for _, y in points) - pad

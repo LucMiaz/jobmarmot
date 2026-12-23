@@ -22,6 +22,7 @@ import shutil
 from pathlib import Path
 
 from . import pdfforms, signature, texts
+from .i18n import tr
 from .models import ROWS_PER_FORM, Application
 from .workbook import apps_for_month
 
@@ -113,8 +114,8 @@ def add_official(lang: str, source: Path) -> None:
         near = [o for o in others if middle(o)[:2] == (page, kind)
                 and abs(middle(o)[2] - x) < 8 and abs(middle(o)[3] - y) < 8]
         if len(near) != 1:
-            raise ValueError("Ce fichier n'a pas la mise en page du formulaire 716.007. "
-                             "Ajoutez-le avec « Ajouter un formulaire PDF… ».")
+            raise ValueError(tr("Ce fichier n'a pas la mise en page du formulaire 716.007. "
+                             "Ajoutez-le avec « Ajouter un formulaire PDF… »."))
         names[f.name] = [near[0].name, near[0].on]
     path = pdfforms.forms_dir() / f"716.007-{lang}.pdf"
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -338,7 +339,7 @@ def generate_month_pdf(apps: list[Application], params: dict, month: str,
     """
     rows = apps_for_month(apps, month)
     if not rows:
-        raise ValueError(f"Aucune postulation pour {month}.")
+        raise ValueError(tr("Aucune postulation pour {month}.").format(month=month))
     out_dir.mkdir(parents=True, exist_ok=True)
     chunks = [rows[i:i + ROWS_PER_FORM] for i in range(0, len(rows), ROWS_PER_FORM)]
     files = []

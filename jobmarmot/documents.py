@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from . import cantons, form, pdfforms, report, signature, texts
+from .i18n import tr
 from .models import Application
 from .workbook import apps_for_month
 
@@ -40,10 +41,12 @@ class Document:
     def label(self) -> str:
         """Text shown in the window."""
         if self.kind == "orp":
-            return f"Formulaire ORP 716.007 – {texts.LANGUAGES[self.name]}"
+            return tr("Formulaire ORP 716.007 – {language}").format(
+                language=tr(texts.LANGUAGES[self.name]))
         if self.kind == "list":
-            return f"Liste simple, tous pays – {texts.LANGUAGES[self.name]}"
-        return f"Mon formulaire: {self.name}"
+            return tr("Liste simple, tous pays – {language}").format(
+                language=tr(texts.LANGUAGES[self.name]))
+        return tr("Mon formulaire: {name}").format(name=self.name)
 
 
 def available() -> list[Document]:
@@ -53,16 +56,23 @@ def available() -> list[Document]:
             *(Document("custom", f.title) for f in pdfforms.saved_forms())]
 
 
-def for_canton(code: str) -> Document:
+def for_canton(code: str, preferred: str = "en") -> Document:
     """The document proposed for a canton, or for people abroad.
+
+    Parameters
+    ----------
+    code : str
+        Code of the canton, or :data:`jobmarmot.cantons.ABROAD`.
+    preferred : str, default "en"
+        Language of the user, taken where there is a choice.
 
     Examples
     --------
     >>> for_canton("ZH").key, for_canton("Hors de Suisse").key
     ('orp:de', 'list:en')
     """
-    lang = cantons.language(code)
-    return Document("orp", lang) if lang else Document("list", "en")
+    lang = cantons.language(code, preferred)
+    return Document("orp", lang) if lang else Document("list", preferred)
 
 
 def generate(document: Document, apps: list[Application], params: dict, month: str,
@@ -93,18 +103,19 @@ def generate(document: Document, apps: list[Application], params: dict, month: s
         If the form or the signature is missing.
     """
     if signed and not signature.signature_path().exists():
-        raise FileNotFoundError("Aucune signature enregistrée.")
+        raise FileNotFoundError(tr("Aucune signature enregistrée."))
     if document.kind == "list":
         return report.generate(apps, params, month, out_dir, document.name, with_annex, signed)
     if document.kind == "orp":
         found = form.official_form(document.name, extra_dirs)
         if found is None:
-            raise FileNotFoundError(f"{document.label}: ajoutez d'abord le fichier officiel.")
+            raise FileNotFoundError(tr("{label}: ajoutez d'abord le fichier officiel.").format(
+                label=document.label))
         return form.generate_month_pdf(apps, params, month, out_dir, found[0], with_annex,
                                        document.name, found[1], signed)
     own = next((f for f in pdfforms.saved_forms() if f.title == document.name), None)
     if own is None:
-        raise FileNotFoundError(f"{document.label}: formulaire introuvable.")
+        raise FileNotFoundError(tr("{label}: formulaire introuvable.").format(label=document.label))
     return _custom(own, apps, params, month, out_dir, with_annex, signed)
 
 
@@ -112,7 +123,7 @@ def _custom(own: pdfforms.CustomForm, apps, params, month, out_dir, with_annex, 
     """Fill a form of the user's own; see :func:`generate`."""
     rows = apps_for_month(apps, month)
     if not rows:
-        raise ValueError(f"Aucune postulation pour {month}.")
+        raise ValueError(tr("Aucune postulation pour {month}.").format(month=month))
     # A form without a table is filled once, whatever the number of rows.
     size = own.rows or len(rows)
     chunks = [rows[i:i + size] for i in range(0, len(rows), size)]

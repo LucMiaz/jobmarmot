@@ -2,11 +2,37 @@
 
 ![The main window](images/window.png)
 
+This page follows the work of a month. [The menus](menus.md) lists every entry of the menu
+bar.
+
+## The first start
+
+An assistant asks for the language, the files, your name, AVS number and canton, the database,
+and the browser. Each page is saved when you click **Next**. **Later** closes the assistant;
+the values it proposes work.
+
+![The assistant](images/assistant.png)
+
+Every answer can be changed in the menu **Settings**. The Windows installer also asks for a
+language, and the application starts with it.
+
+The application, the installer and the extension speak French, German, Italian and English.
+The extension follows the language of the browser. The Excel file stays French in all of
+them, since the form 716.007 takes its values from there.
+
+## Adding an application
+
+Applications usually come from the extension. To type one yourself, click **Add…** above the
+table, or press Ctrl+N. The date of today is proposed; an employer or a position is enough
+to save. JobMarmot refuses an application that is already in the list.
+
 ## Importing
 
-**Synchroniser avec l'extension** brings the Excel file and the extension to the same
-state. With *À chaque ouverture* ticked, this happens each time the window opens and after
-an import. Close the Excel file first.
+Everything here is in the menu **Import**.
+
+**Synchronise with the extension** brings the Excel file and the extension to the same
+state. With **Synchronise at each start** ticked, this happens each time the window
+opens and after an import. Close the Excel file first.
 
 - Every application of the Excel file appears in the extension, under **My applications**,
   and every application of the extension in the Excel file.
@@ -14,31 +40,31 @@ an import. Close the Excel file first.
   the one of Excel stays, and the log tells you once.
 - An application deleted on one side stays on the other, and is not created again. Delete
   it on both.
-- *Activité* only exists in Excel; the extension keeps the rate instead.
+- *Hours* only exists in Excel; the extension keeps the rate instead.
 
 Posts without a date of application are counted in the log but not copied, unless a
 cover letter gives the date.
 
-**Importer un CSV…** reads the file written by the extension, and the exports of
+**Import a CSV file…** reads the file written by the extension, and the exports of
 ApplyTrack and Job Tracker.
 
-**Compléter depuis les lettres** reads the Word letters of the folder set above. It
-takes the contact person, address, reference and date from each letter, finds the
-matching row, and fills its empty cells. A letter without a row makes a new one. Name
-the letters `YYYYMMDD_Employer_reference.docx`.
+**Complete from the letters** reads the Word letters of the folder set under **Files
+and folders…**. It takes the contact person, address, reference and date from each letter,
+finds the matching row, and fills its empty cells. A letter without a row makes a new one.
+Name the letters `YYYYMMDD_Employer_reference.docx`.
 
-**Récupérer les descriptions LinkedIn** completes rows that have a LinkedIn address but
+**Fetch the LinkedIn descriptions** completes rows that have a LinkedIn address but
 no description.
 
 ## Changing an application
 
 Choose a row of the table.
 
-- The buttons **En suspens**, **Entretien**, **Engagement**, **Négatif** and **Retirée**
+- The buttons **Pending**, **Interview**, **Hired**, **Rejected** and **Withdrawn**
   change its status at once. Several rows can be chosen with Ctrl or Shift.
-- **Modifier…** or a double-click opens a window with every value, the notes and the
+- **Edit…** or a double-click opens a window with every value, the notes and the
   description. **Ctrl+S** saves.
-- **Ouvrir l'annonce** opens the job post.
+- **Open the job post** opens the job post.
 
 A right-click on a row offers the same.
 
@@ -49,23 +75,23 @@ status, that date is erased, and the log shows what it was. Add the date of an i
 yourself.
 
 Changes are written in the Excel file, which must be closed, and then sent to the
-extension if *À chaque ouverture* is ticked. Applications without a date are not in the
-table; change them in the extension or in Excel.
+extension if **Import → Synchronise at each start** is ticked. Applications without
+a date are not in the table; change them in the extension or in Excel.
 
 ## The document of the month
 
-Choose the month, your canton and the document, then click **Générer le PDF**. The annex
+Choose the month and the document, then click **Create the PDF**. The annex
 holds the full descriptions. Check the PDF before sending it.
 
 | Document | For |
 | --- | --- |
-| *Formulaire ORP 716.007* | The unemployment insurance, in French, German or Italian |
-| *Liste simple, tous pays* | Any office that has no form of its own |
-| *Mon formulaire* | A PDF form you have added |
+| *ORP/RAV form 716.007* | The unemployment insurance, in French, German or Italian |
+| *Plain list, any country* | Any office that has no form of its own |
+| *My form* | A PDF form you have added |
 
 The form 716.007 is the same in all of Switzerland, so the canton only chooses its
-language. In the cantons with two languages, change the document if your ORP uses the
-other one. The form has 14 rows; more applications give a second form.
+language. A canton with two languages gets the one of the application, if it is one of them;
+change the document if your ORP uses the other. The form has 14 rows; more applications give a second form.
 
 Only the French form is shipped. The first time you choose the German or the Italian one,
 JobMarmot opens the page of the unemployment insurance. Save the form 716.007 there and
@@ -84,8 +110,8 @@ the Excel file under its original name; it is then used instead of the one shipp
 
 ### Signature
 
-Click **Signature…** and sign in the frame with the mouse, a finger or a pen, or choose
-the photo of a signature on white paper. Tick **Signer** to put it on the PDF. The
+Click **Settings → Signature…** and sign in the frame with the mouse, a finger or a pen, or choose
+the photo of a signature on white paper. Tick **Sign** to put it on the PDF. The
 picture is kept in the settings folder of your computer as `signature.png`, and nowhere
 else.
 
@@ -94,32 +120,32 @@ adviser if you are not sure that it is accepted.
 
 ### A form of your own
 
-**Mes formulaires → Ajouter un formulaire PDF…** adds a PDF that can be filled in, for
+**My forms → Add a PDF form…** adds a PDF that can be filled in, for
 example the one of an office in another country.
 
 ![What goes into each field](images/fields.png)
 
 1. JobMarmot lists the fields, with the text printed next to them, and proposes what to
    write in each. The columns of a table are one line of the list.
-2. Correct the lines, above all those marked *à vérifier*. **Montrer les numéros dans le
+2. Correct the lines, above all those marked *to check*. **Show the numbers in the
    PDF** opens the form with the number of its line in each field.
-3. Choose the language and the format of the dates, look at the **Aperçu**, and click
-   **Confirmer et enregistrer**.
+3. Choose the language and the format of the dates, look at the **Preview**, and click
+   **Confirm and save**.
 
 The form is then in the list of documents. It can be changed or deleted from the same
 menu. A scanned form has no fields and cannot be filled; use the plain list with it.
 
 ## Job-Room
 
-The Job-Room takes the applications one by one and has no import of a file. **Préparer
-Job-Room** therefore hands the month to the extension, which fills the form of the
-website for you. See [The extension](extension.md#job-room).
+The Job-Room takes the applications one by one and has no import of a file. **Prepare the
+Job-Room** therefore hands the month to the extension, which fills the form of the website
+for you. See [The extension](extension.md#job-room).
 
 ## Updates
 
-JobMarmot asks GitHub once a day whether a newer version was released. The box at the
-bottom of **Extension et base de données…** turns this off, and **Mises à jour…** checks
-at any time. With the Windows installer, JobMarmot downloads the new version, compares it
+JobMarmot asks GitHub once a day whether a newer version was released, and shows a button
+at the top of the window if there is one. **Settings → Check for an update every
+day** turns this off, and **Help → Check for an update…** checks at any time. With the Windows installer, JobMarmot downloads the new version, compares it
 with the checksum published with it, closes, and starts its installer. Otherwise it opens
 the download page.
 
@@ -141,4 +167,4 @@ jobmarmot update
 | File | Place |
 | --- | --- |
 | Settings, SQLite file, signature, added forms, log of the bridge | `%APPDATA%\JobMarmot` (Windows), `~/Library/Application Support/JobMarmot` (macOS), `~/.config/JobMarmot` (Linux) |
-| Excel file, PDF, letters | Where you choose, at the top of the window |
+| Excel file, PDF, letters | Where you choose, under **Settings → Files and folders…** |

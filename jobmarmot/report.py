@@ -16,6 +16,7 @@ from pathlib import Path
 
 from . import signature, texts
 from .form import add_annex, register_fonts
+from .i18n import tr
 from .models import Application
 from .workbook import apps_for_month
 
@@ -192,7 +193,7 @@ def generate(apps: list[Application], params: dict, month: str, out_dir: Path,
     from pypdf import PdfReader, PdfWriter
     rows = apps_for_month(apps, month)
     if not rows:
-        raise ValueError(f"Aucune postulation pour {month}.")
+        raise ValueError(tr("Aucune postulation pour {month}.").format(month=month))
     writer = PdfWriter(clone_from=PdfReader(
         BytesIO(build(rows, params, month, lang, signed, with_annex))))
     if with_annex:

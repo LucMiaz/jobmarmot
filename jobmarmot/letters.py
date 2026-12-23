@@ -50,6 +50,8 @@ import zipfile
 from dataclasses import dataclass
 from pathlib import Path
 
+from .i18n import mark
+
 # ── Vocabulary ────────────────────────────────────────────────────────
 
 #: Month names in French, English and German, mapped to their number.
@@ -458,7 +460,7 @@ def read_letter(path: Path) -> CoverLetter | None:
         m = re.match(r"(\d{4})(\d{2})(\d{2})_", path.name)
         if m:
             try:
-                date, origin = dt.date(*map(int, m.groups())), "nom du fichier"
+                date, origin = dt.date(*map(int, m.groups())), mark("nom du fichier")
             except ValueError:
                 pass
     if date is None:

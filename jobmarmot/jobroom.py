@@ -18,6 +18,7 @@ import os
 from pathlib import Path
 
 from .config import config_dir
+from .i18n import tr
 from .models import Application
 from .workbook import apps_for_month
 
@@ -59,7 +60,7 @@ def prepare(apps: list[Application], month: str) -> int:
     """
     rows = apps_for_month(apps, month)
     if not rows:
-        raise ValueError(f"Aucune postulation pour {month}.")
+        raise ValueError(tr("Aucune postulation pour {month}.").format(month=month))
     path = month_file()
     path.parent.mkdir(parents=True, exist_ok=True)
     # The bridge may read the file at any time: it must never see half of it.

@@ -37,8 +37,8 @@ import sys
 from logging.handlers import RotatingFileHandler
 from typing import BinaryIO
 
-from . import __version__, jobroom
-from .config import config_dir
+from . import __version__, i18n, jobroom
+from .config import config_dir, load_config
 from .storage import StoreError, open_store
 
 logger = logging.getLogger(__name__)
@@ -187,6 +187,8 @@ def main() -> int:
         handlers=[RotatingFileHandler(config_dir() / "bridge.log", maxBytes=200_000,
                                       backupCount=1, encoding="utf-8")],
         level=logging.WARNING, format="%(asctime)s %(levelname)s %(message)s")
+    # The extension shows the messages of the storage to the user.
+    i18n.use(i18n.preferred(load_config()))
     inp, out = sys.stdin.buffer, sys.stdout.buffer
     # A library that prints would corrupt the protocol; send prints to stderr.
     sys.stdout = sys.stderr

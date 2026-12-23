@@ -49,24 +49,49 @@ VIAddVersionKey "LegalCopyright" "MIT licence"
   !define MUI_FINISHPAGE_SHOWREADME_FUNCTION OpenExtension
 !endif
 
+; The language is asked once. It is kept with the installation, so that an update does
+; not ask again.
+!define MUI_LANGDLL_REGISTRY_ROOT "HKCU"
+!define MUI_LANGDLL_REGISTRY_KEY "${UNINSTALL_KEY}"
+!define MUI_LANGDLL_REGISTRY_VALUENAME "InstallerLanguage"
+
 !insertmacro MUI_PAGE_DIRECTORY
 !insertmacro MUI_PAGE_INSTFILES
 !insertmacro MUI_PAGE_FINISH
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
+; The first one is used when Windows has none of them.
 !insertmacro MUI_LANGUAGE "French"
+!insertmacro MUI_LANGUAGE "German"
+!insertmacro MUI_LANGUAGE "Italian"
 !insertmacro MUI_LANGUAGE "English"
+!insertmacro MUI_RESERVEFILE_LANGDLL
 
+; Code of the language for the application, see jobmarmot/i18n.py.
+LangString Code ${LANG_FRENCH} "fr"
+LangString Code ${LANG_GERMAN} "de"
+LangString Code ${LANG_ITALIAN} "it"
+LangString Code ${LANG_ENGLISH} "en"
 LangString OpenApp ${LANG_FRENCH} "Ouvrir JobMarmot"
+LangString OpenApp ${LANG_GERMAN} "JobMarmot öffnen"
+LangString OpenApp ${LANG_ITALIAN} "Apri JobMarmot"
 LangString OpenApp ${LANG_ENGLISH} "Open JobMarmot"
 LangString AddExtension ${LANG_FRENCH} "Installer l'extension dans Firefox"
+LangString AddExtension ${LANG_GERMAN} "Die Erweiterung in Firefox installieren"
+LangString AddExtension ${LANG_ITALIAN} "Installa l'estensione in Firefox"
 LangString AddExtension ${LANG_ENGLISH} "Install the extension in Firefox"
 LangString InUse ${LANG_FRENCH} "JobMarmot est en cours d'utilisation. Fermez JobMarmot et le navigateur, puis réessayez."
+LangString InUse ${LANG_GERMAN} "JobMarmot wird gerade verwendet. Schliessen Sie JobMarmot und den Browser und versuchen Sie es erneut."
+LangString InUse ${LANG_ITALIAN} "JobMarmot è in uso. Chiudete JobMarmot e il browser, poi riprovate."
 LangString InUse ${LANG_ENGLISH} "JobMarmot is in use. Close JobMarmot and the browser, then try again."
 LangString WrongPc ${LANG_FRENCH} "Cet installateur est destiné à un autre type de processeur (${ARCH}). Téléchargez l'autre version."
+LangString WrongPc ${LANG_GERMAN} "Dieses Installationsprogramm ist für einen anderen Prozessortyp (${ARCH}). Laden Sie die andere Version herunter."
+LangString WrongPc ${LANG_ITALIAN} "Questo programma di installazione è per un altro tipo di processore (${ARCH}). Scaricate l'altra versione."
 LangString WrongPc ${LANG_ENGLISH} "This installer is for another type of processor (${ARCH}). Download the other version."
-LangString NotLinked ${LANG_FRENCH} "JobMarmot est installé, mais le navigateur n'a pas pu être relié. Dans JobMarmot, ouvrez « Extension et base de données… », puis cliquez sur « Relier le navigateur »."
-LangString NotLinked ${LANG_ENGLISH} "JobMarmot is installed, but the browser could not be linked. In JobMarmot, open 'Extension et base de données…', then click 'Relier le navigateur'."
+LangString NotLinked ${LANG_FRENCH} "JobMarmot est installé, mais le navigateur n'a pas pu être relié. Dans JobMarmot, ouvrez « Réglages », « Navigateur et extension… », puis cliquez sur « Relier le navigateur »."
+LangString NotLinked ${LANG_GERMAN} "JobMarmot ist installiert, aber der Browser konnte nicht verbunden werden. Öffnen Sie in JobMarmot «Einstellungen», «Browser und Erweiterung…» und klicken Sie auf «Browser verbinden»."
+LangString NotLinked ${LANG_ITALIAN} "JobMarmot è installato, ma non è stato possibile collegare il browser. In JobMarmot aprite «Impostazioni», «Browser ed estensione…», poi fate clic su «Collega il browser»."
+LangString NotLinked ${LANG_ENGLISH} "JobMarmot is installed, but the browser could not be linked. In JobMarmot, open 'Settings', 'Browser and extension…', then click 'Link the browser'."
 
 Function .onInit
   ; ARM programs do not start on an x64 computer. The reverse works, slowly.
@@ -81,6 +106,11 @@ Function .onInit
       Quit
     ${EndIf}
   !endif
+  !insertmacro MUI_LANGDLL_DISPLAY
+FunctionEnd
+
+Function un.onInit
+  !insertmacro MUI_UNGETLANGUAGE
 FunctionEnd
 
 !if /FileExists "${SOURCE}/_internal/jobmarmot/data/jobmarmot.xpi"
@@ -116,6 +146,10 @@ Section
   ${EndIf}
   SetOutPath "$INSTDIR"
   File /r "${SOURCE}/*"
+  ; The application starts in this language, until another one is chosen in it.
+  FileOpen $0 "$INSTDIR\language.txt" w
+  FileWrite $0 "$(Code)"
+  FileClose $0
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   CreateShortcut "$SMPROGRAMS\JobMarmot.lnk" "$INSTDIR\JobMarmot.exe"
 
@@ -133,7 +167,7 @@ Section
   IntFmt $0 "0x%08X" $0
   WriteRegDWORD HKCU "${UNINSTALL_KEY}" "EstimatedSize" "$0"
 
-  ; Same as the button "Relier le navigateur" of the application.
+  ; Same as the button "Link the browser" of the application.
   ClearErrors
   ExecWait '"$INSTDIR\JobMarmot.exe" register' $0
   ${If} ${Errors}
@@ -146,6 +180,7 @@ Section "Uninstall"
   ; The posts and the settings, in %APPDATA%\JobMarmot, are kept.
   ExecWait '"$INSTDIR\JobMarmot.exe" unregister'
   Call un.RemovePrograms
+  Delete "$INSTDIR\language.txt"
   Delete "$INSTDIR\Uninstall.exe"
   RMDir "$INSTDIR"
   Delete "$SMPROGRAMS\JobMarmot.lnk"

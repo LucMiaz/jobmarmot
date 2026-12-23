@@ -9,7 +9,7 @@ import zipfile
 from xml.etree import ElementTree
 from pathlib import Path
 
-from jobmarmot import __version__, chromium, firefox, form, native_host
+from jobmarmot import __version__, chromium, firefox, form, i18n, native_host
 
 ROOT = Path(__file__).resolve().parent.parent
 MANIFEST = json.loads((ROOT / "extension" / "manifest.json").read_text(encoding="utf-8"))
@@ -32,7 +32,13 @@ def test_extension_and_application_find_each_other():
 def test_translations_have_the_same_keys():
     texts = {p.parent.name: json.loads(p.read_text(encoding="utf-8"))
              for p in (ROOT / "extension" / "_locales").glob("*/messages.json")}
-    assert texts["fr"].keys() == texts["en"].keys()
+    assert texts.keys() == i18n.LANGUAGES.keys()  # the languages of the application
+    for messages in texts.values():
+        assert messages.keys() == texts["fr"].keys()
+        for key, message in messages.items():
+            # $NAME$ stands for a value.
+            assert sorted(re.findall(r"\$\w+\$", message["message"])) == \
+                sorted(re.findall(r"\$\w+\$", texts["fr"][key]["message"])), key
 
 
 def test_the_form_and_the_icon_are_shipped():

@@ -35,6 +35,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import letters
+from .i18n import tr
 from .models import (APP_DATES, ATTR_TO_FIELD, EXAMPLE_SOURCE, KEY_TO_HEADER, MAX_UID, SHEET_APPS,
                      Application, application_to_record, canonical_uid, record_to_application)
 from .storage import Store, StoreError
@@ -93,11 +94,12 @@ class SyncReport:
 
     def summary(self) -> str:
         """One line for the log window."""
-        text = (f"{self.added} ajoutée(s) et {self.updated} mise(s) à jour dans Excel, "
-                f"{self.sent} envoyée(s) à l'extension")
+        text = (tr("{added} ajoutée(s) et {updated} mise(s) à jour dans Excel, "
+                   "{sent} envoyée(s) à l'extension").format(
+                       added=self.added, updated=self.updated, sent=self.sent))
         if self.waiting:
-            text += (f", {self.waiting} annonce(s) enregistrée(s) sans date de postulation "
-                     "(non reportée(s))")
+            text += (tr(", {waiting} annonce(s) enregistrée(s) sans date de postulation "
+                        "(non reportée(s))").format(waiting=self.waiting))
         return text
 
 
@@ -198,8 +200,10 @@ def _merge_row(ws, row: int, cols: dict[str, int], app: Application,
             changed = True
         elif new and _fingerprint(new) != previous and key not in ("description", "added"):
             report.messages.append(
-                f"Ligne {row} ({app.company}), {KEY_TO_HEADER[key]}: « {current[:40]} » gardé, "
-                f"l'extension indique « {new[:40]} ».")
+                tr("Ligne {row} ({company}), {column}: « {here} » gardé, "
+                   "l'extension indique « {there} ».").format(
+                       row=row, company=app.company, column=KEY_TO_HEADER[key], here=current[:40],
+                       there=new[:40]))
     return changed
 
 
@@ -325,7 +329,8 @@ def _push(ws, store: Store, records: dict[str, dict[str, str]], existing: list[A
             taken.add(uid)
             records[uid] = store.upsert({"uid": uid, **application_to_record(row)})
         except ValueError as exc:
-            report.messages.append(f"Ligne {row.row} ({row.company}) non envoyée: {exc}")
+            report.messages.append(tr("Ligne {row} ({company}) non envoyée: {error}").format(
+                row=row.row, company=row.company, error=exc))
             continue
         report.sent += 1
         app = record_to_application(records[uid])
@@ -430,7 +435,7 @@ def sync_store(path: Path, store: Store, letters_dir: Path | None = None,
             _push(ws, store, records, existing, user_cols, state, new_store, report)
         except StoreError as exc:
             # The way to the workbook does not need the right to write.
-            report.messages.append(f"Envoi à l'extension interrompu. {exc}")
+            report.messages.append(tr("Envoi à l'extension interrompu. {error}").format(error=exc))
         for row in existing:
             by_key.setdefault(row.key(), row)
 
@@ -442,7 +447,9 @@ def sync_store(path: Path, store: Store, letters_dir: Path | None = None,
     pending = [a for a in apps if a.date is None and a.uid not in by_key]
     n_dated = _date_from_letters(pending, existing, letters_dir)
     if n_dated:
-        report.messages.append(f"{n_dated} annonce(s) datée(s) d'après la lettre de motivation.")
+        report.messages.append(tr("{n} annonce(s) datée(s) d'après la lettre de "
+                                  "motivation.").format(
+            n=n_dated))
 
     next_row = max([a.row for a in existing if a.row] + [1]) + 1
     renamed = False

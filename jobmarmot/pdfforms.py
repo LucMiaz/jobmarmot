@@ -43,6 +43,7 @@ from pathlib import Path
 
 from . import texts
 from .config import config_dir
+from .i18n import tr
 from .models import Application
 
 #: Entries that hold the same value on the whole form, with their label.
@@ -318,10 +319,10 @@ def read_fields(path: Path) -> list[Field]:
     try:
         reader = PdfReader(str(path))
         if reader.is_encrypted and not reader.decrypt(""):
-            raise ValueError("Ce PDF est protégé par un mot de passe.")
+            raise ValueError(tr("Ce PDF est protégé par un mot de passe."))
         pages = list(reader.pages)
     except (PyPdfError, OSError) as exc:
-        raise ValueError(f"PDF illisible: {exc}") from exc
+        raise ValueError(tr("PDF illisible: {error}").format(error=exc)) from exc
     fields = []
     for number, page in enumerate(pages):
         words = None
@@ -346,7 +347,7 @@ def read_fields(path: Path) -> list[Field]:
             fields.append(Field(_qualified(annot), kind, number, box,
                                 str(_inherited(annot, "/TU") or ""), on, _near(box, words)))
     if not fields:
-        raise ValueError("Ce PDF n'a pas de champs à remplir. Utilisez la liste simple.")
+        raise ValueError(tr("Ce PDF n'a pas de champs à remplir. Utilisez la liste simple."))
     return sorted(fields, key=lambda f: (f.page, round(f.box[1] / 6), f.box[0]))
 
 
@@ -487,20 +488,22 @@ def choices(group: Group) -> dict[str, str]:
     for forms whose table was not recognised.
     """
     if group.kind == "signature":
-        return {"": "— laisser vide —", "signature": GLOBALS["signature"]}
+        return {"": tr("— laisser vide —"), "signature": tr(GLOBALS["signature"])}
     if group.kind == "radio":
-        return {"": "— laisser vide (boutons à choix unique non pris en charge) —"}
-    row = {k: v[0] for k, v in ROW_CHECK.items()} if group.kind == "check" else ROW_TEXT
-    out = {"": "— laisser vide —"}
+        return {"": tr("— laisser vide (boutons à choix unique non pris en charge) —")}
+    row = {k: tr(v[0]) for k, v in ROW_CHECK.items()} if group.kind == "check" else \
+        {k: tr(v) for k, v in ROW_TEXT.items()}
+    out = {"": tr("— laisser vide —")}
     if group.rows:
         out.update({f"row:{k}": v for k, v in row.items()})
         if group.kind != "check":
-            out.update({k: v for k, v in GLOBALS.items() if k != "signature"})
+            out.update({k: tr(v) for k, v in GLOBALS.items() if k != "signature"})
         return out
     if group.kind != "check":
-        out.update(GLOBALS)
+        out.update({k: tr(v) for k, v in GLOBALS.items()})
     for n in range(1, 13):
-        out.update({f"{n}:{k}": f"Postulation {n} · {v}" for k, v in row.items()})
+        out.update({f"{n}:{k}": tr("Postulation {n} · {entry}").format(
+            n=n, entry=v) for k, v in row.items()})
     return out
 
 
@@ -574,7 +577,7 @@ def confirm(source: Path, title: str, groups: list[Group], entries: list[str],
     """
     title = title.strip()
     if not title:
-        raise ValueError("Donnez un nom au formulaire.")
+        raise ValueError(tr("Donnez un nom au formulaire."))
     form = build(source.name, title, groups, entries, lang, date_format)
     slug = re.sub(r"[^a-z0-9]+", "-", _plain(title)).strip("-") or "formulaire"
     form.file = f"{slug}.pdf"
@@ -598,7 +601,7 @@ def build(file: str, title: str, groups: list[Group], entries: list[str],
             if f.on:
                 on[f.name] = f.on
     if not mapping:
-        raise ValueError("Aucun champ n'a reçu d'entrée.")
+        raise ValueError(tr("Aucun champ n'a reçu d'entrée."))
     return CustomForm(title, file, mapping, on, lang, date_format)
 
 

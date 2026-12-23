@@ -3,6 +3,25 @@
 All notable changes to JobMarmot are listed here, newest first. Versions
 follow [semantic versioning](https://semver.org/).
 
+## 1.4 (2026-12-23)
+
+### Added
+- The application, the Windows installer and the extension speak French, German, Italian and
+  English. The installer asks for the language, and **Settings → Language** changes it.
+- An assistant asks for the files, the name, the canton, the database and the browser at the
+  first start.
+- Applications can be typed in the window, with **Add…** or Ctrl+N.
+- The windows have a modern look, Sun Valley, light or dark like the system.
+- A menu bar, with **File**, **Import**, **Settings** and **Help**. A page of the documentation
+  and a part of the French guide explain every entry.
+- Before a document without name or AVS number is generated, JobMarmot offers to add them.
+
+### Changed
+- The table has more room. All settings are in the menu **Settings**, each in a window of its
+  own. A button appears at the top when a new version is available.
+- A canton with two languages gets the form in the language of the application.
+- On screens that Windows enlarges, the text is sharp instead of blurred.
+
 ## 1.3 (2026-12-23)
 
 Version 1.2 was not published, because the test of its Windows installer failed.

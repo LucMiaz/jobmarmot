@@ -22,9 +22,9 @@ which you name yourself; see [Who can read the password](storage.md#password).
 It connects to the Internet in two cases only:
 
 - **github.com**, once a day, to read the number of the latest version, and to download an
-  update when you ask for it. GitHub sees your IP address, as for any visit. The box in
-  **Extension et base de données…** turns the daily check off.
-- **linkedin.com**, when you click **Récupérer les descriptions LinkedIn**, to read the
+  update when you ask for it. GitHub sees your IP address, as for any visit. The menu
+  **Settings** turns the daily check off.
+- **linkedin.com**, when you click **Fetch the LinkedIn descriptions**, to read the
   public pages of the posts you saved.
 
 ## Removing your data

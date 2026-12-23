@@ -33,6 +33,14 @@ CHROME_BIN=/path/to/chrome xvfb-run -s "-screen 0 1300x900x24" pytest tests/test
 
 `npm start` opens a Firefox with the extension, reloaded at each change.
 
+## Translations
+
+The texts are written in French in the code, as `tr("Fichier créé: {path}")`. Each language
+has a file in `jobmarmot/data/locale`, from the French text to the translated one. A test
+fails when a text has no translation, or when its placeholders differ. The extension has its
+own files in `extension/_locales`, and the Windows installer its texts in
+`packaging/installer.nsi`. See {mod}`jobmarmot.i18n`.
+
 ## Releasing
 
 1. Set the same version in `jobmarmot/__init__.py` and `extension/manifest.json`, and

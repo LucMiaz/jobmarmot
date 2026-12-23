@@ -11,7 +11,7 @@ extension needs it, so this delay would be felt every time.
 import sys
 from pathlib import Path
 
-from PyInstaller.utils.hooks import collect_all
+from PyInstaller.utils.hooks import collect_all, collect_data_files
 
 ROOT = Path(SPECPATH).parent
 sys.path.insert(0, str(ROOT))
@@ -46,7 +46,8 @@ def version_info(program: str, description: str):
 
 gui = Analysis(
     [str(ROOT / "packaging" / "run_gui.py")], pathex=[str(ROOT)],
-    datas=[(str(ROOT / "jobmarmot" / "data"), "jobmarmot/data"), *XPI, *rl_datas],
+    datas=[(str(ROOT / "jobmarmot" / "data"), "jobmarmot/data"), *XPI, *rl_datas,
+           *collect_data_files("sv_ttk")],
     binaries=rl_binaries, hiddenimports=["jobmarmot.gui", *rl_hidden])
 host = Analysis(
     [str(ROOT / "packaging" / "run_host.py")], pathex=[str(ROOT)],

@@ -18,7 +18,8 @@ import argparse
 import sys
 from pathlib import Path
 
-from . import __version__, browsers, config, firefox
+from . import __version__, browsers, config, firefox, i18n
+from .i18n import tr
 from .storage import StoreError, open_store
 
 
@@ -26,16 +27,19 @@ def _workbook(args: argparse.Namespace) -> Path:
     """The workbook of ``--xlsx``, else the one chosen in the window."""
     path = args.xlsx or config.load_config().get("xlsx")
     if not path:
-        raise SystemExit("Indiquez le fichier Excel avec --xlsx.")
+        raise SystemExit(tr("Indiquez le fichier Excel avec --xlsx."))
     return Path(path)
 
 
 def _status() -> int:
     """Print the link with the browser and the state of the store."""
-    print("Navigateur:", "relié" if browsers.is_registered() else "non relié (jobmarmot register)")
+    print(
+        tr("Navigateur:"),
+        tr("relié") if browsers.is_registered() else tr("non relié (jobmarmot register)"),
+    )
     try:
         with open_store() as store:
-            print("Stockage:", store.label, "·", len(store.list()), "annonce(s)")
+            print(tr("Stockage:"), store.label, "·", len(store.list()), tr("annonce(s)"))
     except StoreError as exc:
         print("Stockage: inaccessible.", exc)
         return 1
@@ -62,7 +66,7 @@ def _pdf(args: argparse.Namespace) -> int:
     key = args.document or cfg.get("document", "orp:fr")
     document = next((d for d in documents.available() if d.key == key), None)
     if document is None:
-        raise ValueError(f"Document inconnu: {key}. Possibles: "
+        raise ValueError(tr("Document inconnu: {key}. Possibles: ").format(key=key)
                          + ", ".join(d.key for d in documents.available()))
     files = documents.generate(document, apps, params, args.month, out, not args.no_annex,
                                args.signed, [path.parent])
@@ -74,7 +78,7 @@ def _jobroom(args: argparse.Namespace) -> int:
     """Prepare one month for the Job-Room."""
     from . import jobroom, workbook  # imports openpyxl
     apps, _ = workbook.load_workbook_data(_workbook(args))
-    print(jobroom.prepare(apps, args.month), "postulation(s) prête(s) pour Job-Room.")
+    print(jobroom.prepare(apps, args.month), tr("postulation(s) prête(s) pour Job-Room."))
     return 0
 
 
@@ -85,7 +89,11 @@ def _update() -> int:
         release = update.latest()
     except update.UpdateError as exc:
         raise ValueError(str(exc)) from exc
-    print(f"Version installée: {__version__}. Dernière version: {release.version}.")
+    print(
+        tr("Version installée: {version}. Dernière version: {latest}.").format(
+            version=__version__, latest=release.version
+        )
+    )
     if update.is_newer(release):
         print(release.page)
     return 0
@@ -104,28 +112,29 @@ def main(argv: list[str] | None = None) -> int:
     int
         Exit status, 0 when all went well.
     """
-    parser = argparse.ArgumentParser(prog="jobmarmot", description="Suivi des postulations "
-                                     "et formulaire ORP 716.007 f.")
+    i18n.use(i18n.preferred(config.load_config()))
+    parser = argparse.ArgumentParser(prog="jobmarmot", description=tr("Suivi des postulations "
+                                     "et formulaire ORP 716.007 f."))
     parser.add_argument("--version", action="version", version=__version__)
     sub = parser.add_subparsers(dest="cmd")
-    sub.add_parser("register", help="relier l'extension du navigateur à l'application")
-    sub.add_parser("unregister", help="supprimer ce lien")
-    sub.add_parser("extension", help="installer l'extension dans Firefox")
-    sub.add_parser("status", help="état du lien et du stockage")
-    p = sub.add_parser("sync", help="reporter les annonces de l'extension dans l'Excel")
-    p.add_argument("--xlsx", help="fichier Excel (par défaut celui de la fenêtre)")
-    p = sub.add_parser("pdf", help="générer le document d'un mois")
-    p.add_argument("month", help="mois, p. ex. 2026-12")
-    p.add_argument("--xlsx", help="fichier Excel (par défaut celui de la fenêtre)")
-    p.add_argument("--out", help="dossier des PDF")
-    p.add_argument("--no-annex", action="store_true", help="sans les descriptions des postes")
-    p.add_argument("--document", help="p. ex. orp:fr, list:de ou « custom:Mon formulaire » "
-                   "(par défaut celui de la fenêtre)")
-    p.add_argument("--signed", action="store_true", help="avec la signature enregistrée")
-    p = sub.add_parser("jobroom", help="préparer un mois pour Job-Room")
-    p.add_argument("month", help="mois, p. ex. 2026-12")
-    p.add_argument("--xlsx", help="fichier Excel (par défaut celui de la fenêtre)")
-    sub.add_parser("update", help="chercher une nouvelle version")
+    sub.add_parser("register", help=tr("relier l'extension du navigateur à l'application"))
+    sub.add_parser("unregister", help=tr("supprimer ce lien"))
+    sub.add_parser("extension", help=tr("installer l'extension dans Firefox"))
+    sub.add_parser("status", help=tr("état du lien et du stockage"))
+    p = sub.add_parser("sync", help=tr("reporter les annonces de l'extension dans l'Excel"))
+    p.add_argument("--xlsx", help=tr("fichier Excel (par défaut celui de la fenêtre)"))
+    p = sub.add_parser("pdf", help=tr("générer le document d'un mois"))
+    p.add_argument("month", help=tr("mois, p. ex. 2026-12"))
+    p.add_argument("--xlsx", help=tr("fichier Excel (par défaut celui de la fenêtre)"))
+    p.add_argument("--out", help=tr("dossier des PDF"))
+    p.add_argument("--no-annex", action="store_true", help=tr("sans les descriptions des postes"))
+    p.add_argument("--document", help=tr("p. ex. orp:fr, list:de ou « custom:Mon formulaire » "
+                   "(par défaut celui de la fenêtre)"))
+    p.add_argument("--signed", action="store_true", help=tr("avec la signature enregistrée"))
+    p = sub.add_parser("jobroom", help=tr("préparer un mois pour Job-Room"))
+    p.add_argument("month", help=tr("mois, p. ex. 2026-12"))
+    p.add_argument("--xlsx", help=tr("fichier Excel (par défaut celui de la fenêtre)"))
+    sub.add_parser("update", help=tr("chercher une nouvelle version"))
     args = parser.parse_args(argv)
 
     if args.cmd is None:
@@ -134,7 +143,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.cmd == "register":
             browsers.register()
-            print("Le navigateur est relié.")
+            print(tr("Le navigateur est relié."))
         elif args.cmd == "unregister":
             browsers.unregister()
         elif args.cmd == "extension":
@@ -150,7 +159,7 @@ def main(argv: list[str] | None = None) -> int:
         else:
             return _pdf(args)
     except (OSError, StoreError, ValueError) as exc:
-        print(f"Erreur: {exc}", file=sys.stderr)
+        print(tr("Erreur: {error}").format(error=exc), file=sys.stderr)
         return 1
     return 0
 

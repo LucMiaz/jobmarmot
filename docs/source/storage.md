@@ -1,7 +1,6 @@
 # Storage
 
-The application keeps the posts in one of four places, chosen under **Extension et
-base de données…**.
+The application keeps the posts in one of four places, chosen under **Settings → Database…**.
 
 ![Settings of the storage](images/settings.png)
 
@@ -67,7 +66,7 @@ the browser never receives it.
 - `JOBMARMOT_DB_PASSWORD`, for machines without a store, can be read by every program of
   your session. Set with `setx` on Windows, it is kept unencrypted in the registry.
 
-Tick **Connexion chiffrée (TLS)** if the server is on another machine. The certificate
+Tick **Encrypted connection (TLS)** if the server is on another machine. The certificate
 of the server must then be valid. Without TLS, someone on the network could read the data,
 or pretend to be the server and receive the password.
 
@@ -75,9 +74,9 @@ or pretend to be the server and receive the password.
 
 | Message | What to do |
 | --- | --- |
-| *la table … est verrouillée* | Another program has an open transaction, for example pgAdmin or DBeaver. Commit or cancel it |
+| *the table … is locked* | Another program has an open transaction, for example pgAdmin or DBeaver. Commit or cancel it |
 | *permission denied* | Run the command shown with an administrator account |
-| *n'a pas répondu* | Check the server name, the port, the firewall and the VPN |
+| *did not answer* | Check the server name, the port, the firewall and the VPN |
 
 ## The table
 

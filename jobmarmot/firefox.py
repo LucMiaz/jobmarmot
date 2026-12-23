@@ -17,6 +17,7 @@ import sys
 from pathlib import Path
 
 from .config import config_dir
+from .i18n import tr
 from .models import app_dir
 
 #: Name of the host, as the extension calls it.
@@ -61,7 +62,9 @@ def host_command() -> Path:
     if getattr(sys, "frozen", False):
         program = app_dir() / ("jobmarmot-host.exe" if windows else "jobmarmot-host")
         if not program.exists():
-            raise FileNotFoundError(f"Programme absent: {program}. Réinstallez l'application.")
+            raise FileNotFoundError(tr("Programme absent: {program}. Réinstallez "
+                                       "l'application.").format(
+                program=program))
         return program
     # pythonw.exe has no standard streams, which the protocol needs.
     python = Path(sys.executable)
@@ -174,7 +177,7 @@ def _browser_command() -> list[str]:
     program = shutil.which("firefox")
     if program:
         return [program]
-    raise FileNotFoundError("Firefox est introuvable.")
+    raise FileNotFoundError(tr("Firefox est introuvable."))
 
 
 def open_extension() -> None:
@@ -189,6 +192,6 @@ def open_extension() -> None:
         If Firefox cannot be started.
     """
     if not EXTENSION_FILE.exists():
-        raise FileNotFoundError("Cette version ne contient pas l'extension signée.")
+        raise FileNotFoundError(tr("Cette version ne contient pas l'extension signée."))
     # Not waited for: Firefox may stay open for hours.
     subprocess.Popen([*_browser_command(), str(EXTENSION_FILE)])  # noqa: S603

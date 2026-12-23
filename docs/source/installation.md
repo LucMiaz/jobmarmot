@@ -17,7 +17,7 @@ The programs are not signed yet, so the system warns at the first start. See the
 [code signing policy](code_signing.md).
 
 Windows
-: Open the file. If SmartScreen appears, click *More info*, then *Run anyway*. The
+: Open the file and choose a language. If SmartScreen appears, click *More info*, then *Run anyway*. The
   installer needs no administrator, adds JobMarmot to the Start menu and links it with
   the browsers. JobMarmot tells you when a new version is
   out and installs it, see [Updates](application.md#updates). To remove it, use
@@ -60,8 +60,8 @@ of Edge, where it is not published yet. To try it before, or to use it in Chrome
 ### Firefox
 
 Firefox 142 or newer is needed. Tick **Install the extension in Firefox** on the last
-page of the Windows installer. On the other systems, open **Extension et base de
-données…** in the application and click **Installer dans Firefox**. Firefox then asks
+page of the Windows installer. On the other systems, open **Settings → Browser and
+extension…** in the application and click **Install in Firefox**. Firefox then asks
 whether to add it. The `.xpi` file of the release, opened with Firefox, does the same.
 
 Firefox only keeps extensions signed by Mozilla. The box and the button are missing when
@@ -77,12 +77,12 @@ the release was made without a signature. If it holds a file named
 
 ## Linking the two
 
-1. Open the application and click **Extension et base de données…**.
-2. Choose where to store the posts (see [Storage](storage.md)) and click
-   **Tester et enregistrer**. SQLite works without any setting.
+1. Open the application. At the first start, an assistant asks its questions.
+2. On the page *Database*, choose where to store the posts (see [Storage](storage.md)).
+   SQLite works without any setting.
 3. The application links itself with every browser of the computer when it opens. If the
-   window says that the browser is not linked, click **Relier le navigateur**. From the
-   sources, this is always needed.
+   window says that the browser is not linked, click **Link the browser** under
+   **Settings → Browser and extension…**. From the sources, this is always needed.
 4. In the settings of the extension (⚙), click **Test**.
 
 Open the application once after moving it to another folder, or after installing another

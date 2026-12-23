@@ -15,6 +15,7 @@ import os
 from pathlib import Path
 
 from . import letters
+from .i18n import tr
 from .models import (ACTIVITIES, APP_DATES, COLUMNS, EXAMPLE_SOURCE, HEADER_TO_KEY,
                      KEY_TO_HEADER, MODES, RESULTS, SHEET_APPS, SHEET_PARAMS, YESNO,
                      Application, canonical_uid, guess_activity, normalise_result, parse_date)
@@ -222,7 +223,8 @@ def header_map(ws) -> dict[str, int]:
             cols[HEADER_TO_KEY[h]] = c
     missing = [KEY_TO_HEADER[k] for k in ("date", "company", "title") if k not in cols]
     if missing:
-        raise ValueError(f"Colonnes manquantes dans « {SHEET_APPS} »: {', '.join(missing)}")
+        raise ValueError(tr("Colonnes manquantes dans « {sheet} »: {columns}").format(
+            sheet=SHEET_APPS, columns=', '.join(missing)))
     return cols
 
 
@@ -356,9 +358,53 @@ def _find_row(rows: list[Application], app: Application) -> Application:
     # Two identical rows are told apart by their place.
     found = [a for a in found if a.row == app.row] or found
     if len(found) != 1:
-        raise RowNotFound(f"« {app.company} — {app.title} » a changé dans l'Excel entre-temps. "
-                          "Cliquez sur Actualiser, puis recommencez.")
+        raise RowNotFound(tr("« {company} — {title} » a changé dans l'Excel entre-temps. "
+                             "Cliquez sur Actualiser, puis recommencez.").format(
+                                 company=app.company, title=app.title))
     return found[0]
+
+
+class AlreadyThere(Exception):
+    """An application typed by hand is already in the workbook; for the user."""
+
+
+def add_application(path: Path, app: Application) -> None:
+    """Append an application typed by hand.
+
+    Parameters
+    ----------
+    path : pathlib.Path
+        The workbook.
+    app : Application
+        The new application; its row is not used.
+
+    Raises
+    ------
+    AlreadyThere
+        If the workbook has the same post, or the same title at the same employer on the
+        same day.
+    PermissionError
+        If the workbook is open in Excel.
+    """
+    from openpyxl import load_workbook
+    from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
+
+    def words(a: Application) -> tuple[str, str]:
+        return a.company.strip().lower(), a.title.strip().lower()
+    rows, _ = load_workbook_data(path)
+    for a in rows:
+        if a.source != EXAMPLE_SOURCE and words(a) == words(app) and (
+                a.date == app.date or (app.url and canonical_uid(a.url) == canonical_uid(app.url))):
+            raise AlreadyThere(tr("« {company} — {title} » est déjà dans la liste.").format(
+                company=app.company, title=app.title))
+    for key, value in vars(app).items():
+        if isinstance(value, str):
+            setattr(app, key, ILLEGAL_CHARACTERS_RE.sub("", value))
+    wb = load_workbook(path)
+    ws = wb[SHEET_APPS]
+    ensure_columns(ws)
+    _write_row(ws, max([a.row for a in rows] + [1]) + 1, app, header_map(ws))
+    save_workbook(wb, path)
 
 
 def save_edits(path: Path, edits: list[tuple[Application, dict[str, object]]]) -> None:
@@ -469,7 +515,7 @@ def apply_letters(path: Path, folder: Path, add_missing: bool = True) -> list[st
     report: list[str] = []
     found = letters.scan_folder(folder)
     if not found:
-        return [f"Aucune lettre de motivation trouvée dans {folder}."]
+        return [tr("Aucune lettre de motivation trouvée dans {folder}.").format(folder=folder)]
     apps, _ = load_workbook_data(path)
     apps = [a for a in apps if a.source != EXAMPLE_SOURCE]
     changed_rows: list[Application] = []
@@ -478,7 +524,7 @@ def apply_letters(path: Path, folder: Path, add_missing: bool = True) -> list[st
         lt = m.letter
         if m.row_index is None:
             if not add_missing:
-                report.append(f"Sans ligne: {lt.path.name}")
+                report.append(tr("Sans ligne: {name}").format(name=lt.path.name))
                 continue
             act, rate = guess_activity(lt.title)
             new_rows.append(Application(
@@ -486,7 +532,8 @@ def apply_letters(path: Path, folder: Path, add_missing: bool = True) -> list[st
                 title=lt.title, activity=act, rate=rate, ref=lt.ref, letter=lt.path.name,
                 source="Lettre de motivation", uid=f"lettre:{lt.path.stem}",
                 added=dt.date.today()))
-            report.append(f"Ajoutée depuis la lettre: {lt.path.name} ({lt.company} — {lt.title})")
+            report.append(tr("Ajoutée depuis la lettre: {name} ({company} — {title})").format(
+                name=lt.path.name, company=lt.company, title=lt.title))
             continue
         a = apps[m.row_index]
         before_addr = a.address
@@ -495,12 +542,14 @@ def apply_letters(path: Path, folder: Path, add_missing: bool = True) -> list[st
             fields.append("address")
         if fields:
             changed_rows.append(a)
-            report.append(f"{lt.path.name} → ligne {a.row} ({a.company}): "
+            report.append(tr("{name} → ligne {row} ({company}): ").format(
+                name=lt.path.name, row=a.row, company=a.company)
                           + ", ".join(KEY_TO_HEADER[f] for f in dict.fromkeys(fields)))
         if a.date and lt.date and a.date != lt.date:
-            report.append(f"  Date gardée pour la ligne {a.row}: {a.date:%d.%m.%Y} "
-                          f"(la lettre {lt.path.name} indique {lt.date:%d.%m.%Y}, "
-                          f"source: {lt.date_origin}).")
+            report.append(tr("  Date gardée pour la ligne {row}: {date:%d.%m.%Y} (la lettre "
+                             "{name} indique {other:%d.%m.%Y}, source: {origin}).").format(
+                                 row=a.row, date=a.date, name=lt.path.name, other=lt.date,
+                                 origin=tr(lt.date_origin)))
     for a in apps:
         if not a.ref:
             ref = letters.normalise_ref(a.description) if letters._JRQ.search(a.description) else ""
@@ -508,14 +557,16 @@ def apply_letters(path: Path, folder: Path, add_missing: bool = True) -> list[st
                 a.ref = ref
                 if a not in changed_rows:
                     changed_rows.append(a)
-                report.append(f"Ligne {a.row} ({a.company}): référence {ref} lue dans l'annonce")
+                report.append(tr("Ligne {row} ({company}): référence {ref} lue dans "
+                                 "l'annonce").format(
+                    row=a.row, company=a.company, ref=ref))
     if changed_rows:
         update_rows(path, changed_rows, ("date", "contact", "address", "ref", "letter",
                                          "company", "title"))
     if new_rows:
         merge_into_workbook(path, new_rows)
     if not report:
-        report.append("Les lettres de motivation sont déjà toutes reportées.")
+        report.append(tr("Les lettres de motivation sont déjà toutes reportées."))
     return report
 
 

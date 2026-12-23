@@ -29,6 +29,9 @@ def main() -> int:
     folder = Path(sys.argv[1]).resolve()
     ext = ".exe" if sys.platform.startswith("win") else ""
     host, gui = folder / f"jobmarmot-host{ext}", folder / f"JobMarmot{ext}"
+    if (folder / "Uninstall.exe").exists():  # from the Windows installer
+        language = (folder / "language.txt").read_text(encoding="utf-8")
+        assert language in ("fr", "de", "it", "en"), language
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         home = Path(tmp)
         rec = {"url": "https://example.org/1", "title": "Été 語"}

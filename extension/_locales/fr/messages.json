@@ -540,6 +540,6 @@
     "message": "L'application est déjà installée ?"
   },
   "stepLink": {
-    "message": "Ouvrez JobMarmot, cliquez sur « Extension et base de données… », puis sur « Relier le navigateur »."
+    "message": "Ouvrez JobMarmot, cliquez sur « Réglages », « Navigateur et extension… », puis sur « Relier le navigateur »."
   }
 }

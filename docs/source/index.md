@@ -21,6 +21,7 @@ installation
 extension
 storage
 application
+menus
 guide_fr
 privacy
 code_signing

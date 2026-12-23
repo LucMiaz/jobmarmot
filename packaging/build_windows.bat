@@ -19,5 +19,5 @@ python packaging\smoke_test.py "dist\JobMarmot" || (pause & exit /b 1)
 echo.
 echo Termine: "dist\JobMarmot\JobMarmot.exe"
 echo Copiez le dossier "dist\JobMarmot" ou vous voulez, puis ouvrez l'application
-echo et cliquez sur "Extension et base de donnees..." puis "Relier le navigateur".
+echo et cliquez sur "Reglages", "Navigateur et extension..." puis "Relier le navigateur".
 pause

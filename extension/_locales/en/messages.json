@@ -415,7 +415,7 @@
     }
   },
   "jrNothing": {
-    "message": "No applications. In the JobMarmot application, choose the month and click “Préparer Job-Room”."
+    "message": "No applications. In the JobMarmot application, choose the month and click “Prepare the Job-Room”."
   },
   "jrNoForm": {
     "message": "The form is not open. Choose the month in the Job-Room, then click “Enter”."
@@ -540,6 +540,6 @@
     "message": "Is the application already installed?"
   },
   "stepLink": {
-    "message": "Open JobMarmot, click “Extension et base de données…”, then “Relier le navigateur”."
+    "message": "Open JobMarmot, click “Settings”, “Browser and extension…”, then “Link the browser”."
   }
 }

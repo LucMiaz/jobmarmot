@@ -14,6 +14,7 @@ import io
 import os
 from pathlib import Path
 
+from ..i18n import tr
 from ..models import RECORD_FIELDS
 from .base import Store, StoreError
 
@@ -81,7 +82,11 @@ class CSVStore(Store):
         try:
             self.path.parent.mkdir(parents=True, exist_ok=True)
         except OSError as exc:
-            raise StoreError(f"Dossier inaccessible: {self.path.parent} ({exc})") from exc
+            raise StoreError(
+                tr("Dossier inaccessible: {parent} ({error})").format(
+                    parent=self.path.parent, error=exc
+                )
+            ) from exc
 
     def _read_all(self) -> list[dict[str, str]]:
         if not self.path.exists():
@@ -89,7 +94,9 @@ class CSVStore(Store):
         try:
             text = self.path.read_text(encoding="utf-8-sig", errors="replace")
         except OSError as exc:
-            raise StoreError(f"Lecture impossible: {self.path} ({exc})") from exc
+            raise StoreError(
+                tr("Lecture impossible: {path} ({error})").format(path=self.path, error=exc)
+            ) from exc
         return [r for r in parse_csv(text) if r["uid"]]
 
     def _read(self, uid: str) -> dict[str, str] | None:
@@ -103,8 +110,8 @@ class CSVStore(Store):
             os.replace(tmp, self.path)
         except OSError as exc:
             tmp.unlink(missing_ok=True)
-            raise StoreError(f"Écriture impossible: {self.path}. Le fichier est peut-être "
-                             f"ouvert dans Excel. ({exc})") from exc
+            raise StoreError(tr("Écriture impossible: {path}. Le fichier est peut-être ouvert "
+                                "dans Excel. ({error})").format(path=self.path, error=exc)) from exc
 
     def _write(self, record: dict[str, str], exists: bool) -> None:
         records = self._read_all()

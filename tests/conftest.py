@@ -2,6 +2,8 @@
 
 import pytest
 
+from jobmarmot import i18n
+
 
 @pytest.fixture(autouse=True)
 def home(tmp_path, monkeypatch):
@@ -9,6 +11,10 @@ def home(tmp_path, monkeypatch):
     folder = tmp_path / "config"
     monkeypatch.setenv("JOBMARMOT_HOME", str(folder))
     monkeypatch.delenv("JOBMARMOT_DB_PASSWORD", raising=False)
+    # Whatever the language of the machine; subprocesses read the variable.
+    monkeypatch.setattr(i18n, "_system", lambda: "fr")
+    monkeypatch.setenv("LC_ALL", "fr_CH.UTF-8")
+    i18n.use("fr")
     return folder
 
 

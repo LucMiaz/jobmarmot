@@ -14,6 +14,7 @@ import sqlite3
 import ssl
 from pathlib import Path
 
+from ..i18n import tr
 from ..models import DATE_FIELDS, RECORD_FIELDS
 from .base import Store, StoreError
 
@@ -77,16 +78,20 @@ class SQLStore(Store):
         chain = (exc, exc.__cause__, exc.__context__)
         code = self._code(exc)
         if code in self.code_locked:
-            text = (f"la table {TABLE} est verrouillée par un autre programme. Terminez la "
-                    "transaction ouverte (COMMIT ou ROLLBACK), puis réessayez.")
+            text = (tr("la table {table} est verrouillée par un autre programme. "
+                       "Terminez la transaction ouverte (COMMIT ou ROLLBACK), puis "
+                       "réessayez.").format(table=TABLE))
         elif any(isinstance(e, ssl.SSLCertVerificationError) for e in chain):
-            text = f"le certificat du serveur n'a pas pu être vérifié ({exc})."
+            text = tr("le certificat du serveur n'a pas pu être vérifié ({error}).").format(
+                error=exc
+            )
         elif any(isinstance(e, TimeoutError) for e in chain):
-            text = f"le serveur n'a pas répondu dans les {CONNECT_TIMEOUT} secondes."
+            text = tr("le serveur n'a pas répondu dans les {seconds} "
+                      "secondes.").format(seconds=CONNECT_TIMEOUT)
         else:
             text = self._message(exc)
             if hint and code in self.code_denied:
-                text += f". Avec un compte administrateur: {hint}"
+                text += tr(". Avec un compte administrateur: {hint}").format(hint=hint)
         return StoreError(f"{self.label}: {text}")
 
     def _run(self, sql: str, args: tuple = (), hint: str = ""):
@@ -267,7 +272,7 @@ class MariaDBStore(SQLStore):
         try:
             import pymysql  # optional dependency: extra "mariadb"
         except ImportError as exc:
-            raise StoreError("Pilote MariaDB absent: pip install jobmarmot[mariadb]") from exc
+            raise StoreError(tr("Pilote MariaDB absent: pip install jobmarmot[mariadb]")) from exc
         self.errors = (pymysql.MySQLError, RuntimeError, *SQLStore.errors)
         try:
             self._db = pymysql.connect(
@@ -304,7 +309,9 @@ class PostgreSQLStore(SQLStore):
         try:
             import pg8000.dbapi as pg  # optional dependency: extra "postgresql"
         except ImportError as exc:
-            raise StoreError("Pilote PostgreSQL absent: pip install jobmarmot[postgresql]") from exc
+            raise StoreError(
+                tr("Pilote PostgreSQL absent: pip install jobmarmot[postgresql]")
+            ) from exc
         self.errors = (pg.Error, *SQLStore.errors)
         try:
             self._db = pg.connect(
