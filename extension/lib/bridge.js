@@ -1,10 +1,12 @@
 /**
  * Connection to the JobMarmot application (native messaging).
  *
- * Firefox starts the application's bridge program when the port opens and
+ * The browser starts the application's bridge program when the port opens and
  * ends it when the port closes. The port is shared by the requests of one
  * session and closed after IDLE_MS, so that no process stays behind.
  */
+
+import "./browser.js";
 
 /** Name of the host; must match HOST_NAME in jobmarmot/firefox.py. */
 const HOST = "io.github.lucmiaz.jobmarmot";
@@ -44,7 +46,8 @@ function open() {
   });
   p.onDisconnect.addListener(() => {
     if (port === p) port = null;
-    failAll(p.error?.message || "disconnected");
+    // Firefox gives the reason on the port, Chrome in lastError.
+    failAll((p.error ?? browser.runtime.lastError)?.message || "disconnected");
   });
   port = p;
 }

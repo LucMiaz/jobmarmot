@@ -24,6 +24,13 @@ The browser tests need Linux, Firefox, `xdotool`, `openbox` and Selenium:
 xvfb-run -s "-screen 0 1300x900x24" pytest tests/test_extension.py
 ```
 
+The tests in Chrome need *Chrome for Testing*, since the ordinary Chrome refuses to load an
+extension from the command line:
+
+```console
+CHROME_BIN=/path/to/chrome xvfb-run -s "-screen 0 1300x900x24" pytest tests/test_chromium.py
+```
+
 `npm start` opens a Firefox with the extension, reloaded at each change.
 
 ## Releasing

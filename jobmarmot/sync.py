@@ -1,5 +1,5 @@
 """
-Bring the extension's records into the Excel workbook.
+Keep the Excel workbook and the extension's records in step.
 
 The extension and the user can both change an application: the first through
 its store, the second directly in Excel. For each cell three values are
@@ -9,10 +9,16 @@ compared, as in a three-way merge:
     seen  the value the store had at the previous synchronisation,
     cell  the value in Excel.
 
-- ``cell == seen``: the user has not touched the cell, so *new* is written;
 - ``cell == new``: nothing to do;
-- otherwise the user has edited or emptied the cell: it is kept, and the
-  difference is reported once.
+- ``cell == seen``: only the store changed, so *new* is written in the cell;
+- ``new == seen``: only the user changed the cell, so *cell* goes to the store;
+- otherwise both changed: the cell is kept, the difference is reported once, and the
+  next synchronisation sends the cell to the store.
+
+Rows the store does not know (typed by hand, read from a cover letter or from
+another tracker) are sent to it, so that the extension lists every
+application. An application deleted on one side is neither deleted nor
+created again on the other.
 
 The *seen* values are kept in a hidden sheet of the workbook
 (:data:`SHEET_STATE`), so they follow the file when it is moved. Posts saved
@@ -29,13 +35,22 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import letters
-from .models import APP_DATES, KEY_TO_HEADER, SHEET_APPS, Application, record_to_application
-from .storage import Store
+from .models import (APP_DATES, ATTR_TO_FIELD, EXAMPLE_SOURCE, KEY_TO_HEADER, MAX_UID, SHEET_APPS,
+                     Application, application_to_record, canonical_uid, record_to_application)
+from .storage import Store, StoreError
 from .workbook import (_write_row, create_workbook, ensure_columns, header_map,
                        load_workbook_data, save_workbook, set_cell)
 
 #: Hidden sheet holding the values of the previous synchronisation.
 SHEET_STATE = "_sync"
+
+#: Line of the hidden sheet that tells which store the values were read from.
+#: No uid starts with an underscore.
+STORE_LINE = "_store"
+
+#: Start of the uids that only the workbook gave: rows made from a cover letter,
+#: and rows typed by hand (see :func:`_row_uid`).
+ROW_UIDS = ("lettre:", "excel:")
 
 #: Attributes copied from a record to the workbook. ``letter`` and ``source``
 #: are absent: the store does not know the first, and the second is only
@@ -62,6 +77,8 @@ class SyncReport:
     ----------
     added, updated : int
         Rows created and rows changed.
+    sent : int
+        Applications of the workbook created or completed in the store.
     waiting : int
         Posts saved but not applied to, left out of the workbook.
     messages : list of str
@@ -70,12 +87,14 @@ class SyncReport:
 
     added: int = 0
     updated: int = 0
+    sent: int = 0
     waiting: int = 0
     messages: list[str] = field(default_factory=list)
 
     def summary(self) -> str:
         """One line for the log window."""
-        text = f"{self.added} ajoutée(s), {self.updated} mise(s) à jour"
+        text = (f"{self.added} ajoutée(s) et {self.updated} mise(s) à jour dans Excel, "
+                f"{self.sent} envoyée(s) à l'extension")
         if self.waiting:
             text += (f", {self.waiting} annonce(s) enregistrée(s) sans date de postulation "
                      "(non reportée(s))")
@@ -184,17 +203,162 @@ def _merge_row(ws, row: int, cols: dict[str, int], app: Application,
     return changed
 
 
-def sync_store(path: Path, store: Store, letters_dir: Path | None = None) -> SyncReport:
-    """Update the workbook from the store.
+def _store_id(store: Store) -> str:
+    """Identity of a store. Hashed, as its label may hold an account and a path."""
+    return hashlib.sha256(store.label.encode("utf-8")).hexdigest()[:16]
+
+
+def _row_uid(app: Application, taken: set[str]) -> str:
+    """A uid for a row that has no record yet.
+
+    The address comes first, so that the extension recognises the page of the
+    post. A row without address gets a hash of its content: the same one at
+    the next attempt if the workbook could not be saved.
+    """
+    candidates = [canonical_uid(app.url), app.uid if len(app.uid) <= MAX_UID else ""]
+    for uid in candidates:
+        if uid and uid not in taken:
+            return uid
+    base = "|".join([app.company, app.title, _text(app.date)]).lower()
+    n = 0
+    while True:
+        uid = "excel:" + hashlib.sha256(f"{base}|{n}".encode("utf-8")).hexdigest()[:24]
+        if uid not in taken:
+            return uid
+        n += 1
+
+
+def _edits(ws, row: Application, cols: dict[str, int], record: dict[str, str],
+           seen: dict[str, str] | None) -> dict[str, str]:
+    """What the user changed in a row since the last synchronisation.
+
+    Parameters
+    ----------
+    ws : openpyxl.worksheet.worksheet.Worksheet
+        The sheet of the applications.
+    row : Application
+        The row.
+    cols : dict of str to int
+        Columns the user's file has. An absent column is not an erased value.
+    record : dict of str to str
+        The record of the store.
+    seen : dict of str to str or None
+        The *seen* values; None when the two meet for the first time, and then
+        only the empty fields of the record are completed.
+
+    Returns
+    -------
+    dict of str to str
+        The fields of the record to change; empty when there are none.
+    """
+    app, wanted, patch = record_to_application(record), application_to_record(row), {}
+    for key in (*ATTR_TO_FIELD, "result"):
+        if key not in cols or key == "added":
+            continue
+        cell, new = _text(getattr(row, key)), _text(getattr(app, key))
+        if cell == new:
+            continue
+        if not cell and _text(ws.cell(row=row.row, column=cols[key]).value):
+            continue  # a date typed in a form that is not understood
+        if seen is None:
+            edited = cell not in ("", DEFAULTS.get(key, "")) and new in ("", DEFAULTS.get(key, ""))
+        else:
+            edited = _fingerprint(cell) != seen.get(key, "") \
+                and _fingerprint(new) == seen.get(key, "")
+        if edited:
+            field_name = ATTR_TO_FIELD.get(key, "status")
+            patch[field_name] = wanted[field_name]
+    if patch.get("date_applied") and record["status"] == "saved":
+        patch.setdefault("status", wanted["status"])
+    # Some values change when they are read back ("80 %" becomes "80"): what
+    # the record already holds must not be sent at each synchronisation.
+    return {k: v for k, v in patch.items() if v != record[k]}
+
+
+def _push(ws, store: Store, records: dict[str, dict[str, str]], existing: list[Application],
+          cols: dict[str, int], state: dict[str, dict[str, str]], new_store: bool,
+          report: SyncReport) -> None:
+    """Send the user's rows and edits to the store; *records* is kept up to date.
+
+    Parameters
+    ----------
+    ws : openpyxl.worksheet.worksheet.Worksheet
+        The sheet of the applications. Rows receive their uid.
+    store : Store
+        The store.
+    records : dict
+        Its records by uid, changed in place.
+    existing : list of Application
+        The rows of the workbook; their uid is changed in place.
+    cols : dict of str to int
+        Columns the user's file has.
+    state : dict
+        The *seen* values by uid, changed in place.
+    new_store : bool
+        Whether the store was never synchronised with this workbook. If not, a
+        known row without record was deleted in the extension.
+    report : SyncReport
+        Receives the count.
+    """
+    taken = set(records) | {a.uid for a in existing if a.uid}
+    # The latest application is sent last, because the extension lists the
+    # record changed last first.
+    for row in sorted(existing, key=lambda a: a.date or dt.date.min):
+        if row.source == EXAMPLE_SOURCE or not (row.company or row.title):
+            continue
+        uid = row.key() if row.uid or row.url else ""
+        try:
+            if uid in records:
+                patch = _edits(ws, row, cols, records[uid], state.get(uid))
+                if patch:
+                    records[uid] = store.upsert({"uid": uid, **patch})
+                    report.sent += 1
+                continue
+            if uid in state and not new_store:
+                continue
+            uid = _row_uid(row, taken - {row.uid})
+            taken.add(uid)
+            records[uid] = store.upsert({"uid": uid, **application_to_record(row)})
+        except ValueError as exc:
+            report.messages.append(f"Ligne {row.row} ({row.company}) non envoyée: {exc}")
+            continue
+        report.sent += 1
+        app = record_to_application(records[uid])
+        state[uid] = {k: _fingerprint(_text(getattr(app, k))) for k in SYNC_KEYS}
+        if row.uid != uid:
+            row.uid = uid
+            ws.cell(row=row.row, column=header_map(ws)["uid"]).value = uid
+
+
+def _adopt(store: Store, records: dict[str, dict[str, str]], old: str, new: str) -> None:
+    """Replace the record a row gave by the one of the post itself.
+
+    The user first had a row without address, and now saved the post from its
+    page. Both would be listed otherwise. What only the first record holds is
+    kept.
+    """
+    former = records.pop(old)
+    missing = {k: v for k, v in former.items() if v and not records[new][k]}
+    if missing:
+        records[new] = store.upsert({**missing, "uid": new})
+    store.delete(old)
+
+
+def sync_store(path: Path, store: Store, letters_dir: Path | None = None,
+               push: bool = True) -> SyncReport:
+    """Bring the workbook and the store to the same state.
 
     Parameters
     ----------
     path : pathlib.Path
-        The workbook, created if it does not exist.
+        The workbook, created if it does not exist and there are records.
     store : Store
-        Source of the records.
+        The records of the extension.
     letters_dir : pathlib.Path, optional
         Folder of cover letters, used to date posts without application date.
+    push : bool, default True
+        Also send the workbook's rows and edits to the store. False for a file
+        that is only read, such as an exported CSV.
 
     Returns
     -------
@@ -215,36 +379,70 @@ def sync_store(path: Path, store: Store, letters_dir: Path | None = None) -> Syn
     """
     from openpyxl import load_workbook  # slow import, not needed to open the window
     report = SyncReport()
-    apps = [record_to_application(r) for r in store.list()]
-    if not apps:
+    records = {r["uid"]: r for r in store.list()}
+    if not records and not (push and Path(path).exists()):
         return report
-    # Taken before the letters complete the records: what a letter adds is
-    # the workbook's own data, which an empty field of the store must not
-    # erase at the next synchronisation.
-    stored = {a.uid: {k: _fingerprint(_text(getattr(a, k))) for k in SYNC_KEYS} for a in apps}
     if not Path(path).exists():
         create_workbook(path)
     existing, _ = load_workbook_data(path)
-    by_key = {a.key(): a for a in existing}
-    for app in apps:
-        if app.key() not in by_key:
-            twin = _same_job(app, existing)
-            if twin:
-                by_key[app.key()] = twin
-    pending = [a for a in apps if a.date is None and a.key() not in by_key]
-    n_dated = _date_from_letters(pending, existing, letters_dir)
-    if n_dated:
-        report.messages.append(f"{n_dated} annonce(s) datée(s) d'après la lettre de motivation.")
-
     wb = load_workbook(path)
     ws = wb[SHEET_APPS]
+    user_cols = header_map(ws)  # before the missing columns are added, empty
     ensure_columns(ws)
     cols = header_map(ws)
     state = _read_state(wb)
     before = json.dumps(state, sort_keys=True)
+    known_store = state.pop(STORE_LINE, {}).get("id")
+
+    by_key = {}
+    for row in existing:
+        by_key.setdefault(row.key(), row)
+        if row.url:
+            # The uid of another tracker does not hide the address.
+            uid = canonical_uid(row.url)
+            if by_key.setdefault(uid, row) is row and uid in records and row.uid not in records:
+                row.uid = uid
+    adopted = []
+    for uid, record in records.items():
+        if uid in by_key:
+            continue
+        # A row that has a record of its own is another application, unless the
+        # record was made from that row.
+        free = [a for a in existing if a.uid not in records or a.uid.startswith(ROW_UIDS)]
+        twin = _same_job(record_to_application(record), free)
+        if twin:
+            by_key[uid] = twin
+            if twin.uid in records and push:
+                adopted.append((twin.uid, uid))
+            twin.uid = uid
+    if push:
+        # No line yet: a workbook of version 1.1 or older. A store that knows
+        # none of the applications already exchanged is a new one.
+        new_store = known_store != _store_id(store) and not any(uid in records for uid in state)
+        try:
+            for old, new in adopted:
+                _adopt(store, records, old, new)
+            _push(ws, store, records, existing, user_cols, state, new_store, report)
+        except StoreError as exc:
+            # The way to the workbook does not need the right to write.
+            report.messages.append(f"Envoi à l'extension interrompu. {exc}")
+        for row in existing:
+            by_key.setdefault(row.key(), row)
+
+    apps = [record_to_application(r) for r in records.values()]
+    # Taken before the letters complete the records: what a letter adds is
+    # the workbook's own data, which an empty field of the store must not
+    # erase at the next synchronisation.
+    stored = {a.uid: {k: _fingerprint(_text(getattr(a, k))) for k in SYNC_KEYS} for a in apps}
+    pending = [a for a in apps if a.date is None and a.uid not in by_key]
+    n_dated = _date_from_letters(pending, existing, letters_dir)
+    if n_dated:
+        report.messages.append(f"{n_dated} annonce(s) datée(s) d'après la lettre de motivation.")
+
     next_row = max([a.row for a in existing if a.row] + [1]) + 1
+    renamed = False
     for app in sorted(apps, key=lambda a: a.date or dt.date.max):
-        old, seen = by_key.get(app.key()), state.get(app.uid)
+        old, seen = by_key.get(app.uid), state.get(app.uid)
         if old is None and seen is not None:
             continue  # the user deleted the row on purpose
         if old is None and app.date is None:
@@ -256,10 +454,16 @@ def sync_store(path: Path, store: Store, letters_dir: Path | None = None) -> Syn
             report.added += 1
         elif _merge_row(ws, old.row, cols, app, seen, report):
             report.updated += 1
-        if old is not None and "uid" in cols and old.uid != app.uid:
-            ws.cell(row=old.row, column=cols["uid"]).value = app.uid
+        if old is not None:
+            cell = ws.cell(row=old.row, column=cols["uid"])
+            if _text(cell.value) != app.uid:
+                cell.value, renamed = app.uid, True
         state[app.uid] = stored[app.uid]
-    if report.added or report.updated or json.dumps(state, sort_keys=True) != before:
+    if push:
+        state[STORE_LINE] = {"id": _store_id(store)}
+    elif known_store:
+        state[STORE_LINE] = {"id": known_store}
+    if report.added or report.updated or renamed or json.dumps(state, sort_keys=True) != before:
         _write_state(wb, state)
         save_workbook(wb, path)
     return report

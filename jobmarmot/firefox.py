@@ -45,16 +45,24 @@ def manifest_path() -> Path:
     return base / f"{HOST_NAME}.json"
 
 
-def _host_command() -> Path:
-    """The program Firefox starts, written first when running from sources.
+def host_command() -> Path:
+    """The program the browser starts, written first when running from sources.
 
     The packaged application ships ``jobmarmot-host`` next to the main
     program. From sources, a wrapper script starts the same Python, because
     the manifest accepts a path but no arguments.
+
+    Raises
+    ------
+    FileNotFoundError
+        If the packaged program is missing.
     """
     windows = sys.platform.startswith("win")
     if getattr(sys, "frozen", False):
-        return app_dir() / ("jobmarmot-host.exe" if windows else "jobmarmot-host")
+        program = app_dir() / ("jobmarmot-host.exe" if windows else "jobmarmot-host")
+        if not program.exists():
+            raise FileNotFoundError(f"Programme absent: {program}. Réinstallez l'application.")
+        return program
     # pythonw.exe has no standard streams, which the protocol needs.
     python = Path(sys.executable)
     if windows and python.name.lower() == "pythonw.exe":
@@ -95,9 +103,7 @@ def register() -> Path:
     OSError
         If the manifest or the registry cannot be written.
     """
-    command = _host_command()
-    if not command.exists():
-        raise FileNotFoundError(f"Programme absent: {command}. Réinstallez l'application.")
+    command = host_command()
     path = manifest_path()
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps({

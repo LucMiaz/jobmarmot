@@ -2,10 +2,10 @@
 Command line of JobMarmot. Without argument, the window opens.
 
     jobmarmot                 open the window
-    jobmarmot register        let the Firefox extension reach the application
+    jobmarmot register        let the extension of the browser reach the application
     jobmarmot unregister      undo it
     jobmarmot extension       open the shipped extension with Firefox
-    jobmarmot status          show the link with Firefox and the storage
+    jobmarmot status          show the link with the browser and the storage
     jobmarmot sync            bring the extension's records into the workbook
     jobmarmot pdf 2026-12     generate the document of a month
     jobmarmot jobroom 2026-12 prepare a month for the extension on job-room.ch
@@ -18,7 +18,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from . import __version__, config, firefox
+from . import __version__, browsers, config, firefox
 from .storage import StoreError, open_store
 
 
@@ -31,8 +31,8 @@ def _workbook(args: argparse.Namespace) -> Path:
 
 
 def _status() -> int:
-    """Print the link with Firefox and the state of the store."""
-    print("Firefox :", "relié" if firefox.is_registered() else "non relié (jobmarmot register)")
+    """Print the link with the browser and the state of the store."""
+    print("Navigateur:", "relié" if browsers.is_registered() else "non relié (jobmarmot register)")
     try:
         with open_store() as store:
             print("Stockage:", store.label, "·", len(store.list()), "annonce(s)")
@@ -108,7 +108,7 @@ def main(argv: list[str] | None = None) -> int:
                                      "et formulaire ORP 716.007 f.")
     parser.add_argument("--version", action="version", version=__version__)
     sub = parser.add_subparsers(dest="cmd")
-    sub.add_parser("register", help="relier l'extension Firefox à l'application")
+    sub.add_parser("register", help="relier l'extension du navigateur à l'application")
     sub.add_parser("unregister", help="supprimer ce lien")
     sub.add_parser("extension", help="installer l'extension dans Firefox")
     sub.add_parser("status", help="état du lien et du stockage")
@@ -133,9 +133,10 @@ def main(argv: list[str] | None = None) -> int:
         return open_window()
     try:
         if args.cmd == "register":
-            print("Firefox est relié:", firefox.register())
+            browsers.register()
+            print("Le navigateur est relié.")
         elif args.cmd == "unregister":
-            firefox.unregister()
+            browsers.unregister()
         elif args.cmd == "extension":
             firefox.open_extension()
         elif args.cmd == "status":

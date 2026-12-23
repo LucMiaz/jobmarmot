@@ -3,6 +3,34 @@
 All notable changes to JobMarmot are listed here, newest first. Versions
 follow [semantic versioning](https://semver.org/).
 
+## 1.2 (2026-12-22)
+
+### Added
+- The extension lists every application of the Excel file, also those typed by hand, read
+  from a cover letter or imported from another tracker. What you change in Excel is sent
+  to the extension too. **Importer de l'extension Firefox** is now **Synchroniser avec
+  l'extension**.
+- The extension runs in Edge too. Releases hold the file for its store.
+- The settings of the extension offer the application to download, with the file for the
+  computer and the steps to follow, and change by themselves once it is linked.
+- The application links itself with every browser of the computer when it opens.
+  **Relier Firefox** is now **Relier le navigateur**.
+- Privacy policy and code signing policy. The release is ready to be signed by the SignPath
+  Foundation.
+- The Windows programs show their name and version in their properties.
+- After a change of storage, the applications of the Excel file are copied to the new one.
+- The settings say where the database password is kept and who can read it. JobMarmot asks
+  before it uses a password store that is not protected, and warns about a server on the
+  network without TLS.
+
+### Fixed
+- The window stayed on "Connexion…" when a PostgreSQL connection broke after the login, for
+  instance because another program had locked the table. Every failure is now explained,
+  and the window stays usable meanwhile.
+- MariaDB: a locked table made the application wait without end.
+- PostgreSQL: databases that are not in UTF-8 are supported.
+- An unexpected error is shown in the messages instead of being lost.
+
 ## 1.1 (2026-12-22)
 
 ### Added

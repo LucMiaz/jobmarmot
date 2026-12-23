@@ -1,7 +1,7 @@
 # Architecture
 
 ```text
-  Firefox                                 │ application
+  Browser                                 │ application
                                           │
   content/extract.js   candidates         │
         │                                 │
@@ -20,11 +20,20 @@
 
 ## Why a bridge
 
-An extension cannot open a file or a database connection. Firefox can start a program
+An extension cannot open a file or a database connection. A browser can start a program
 registered on the computer and exchange messages with it (*native messaging*). This was
 preferred to a local web server, which any page or program could try to reach. Only the
-extension with the id `jobmarmot@lucmiaz.github.io` may start the bridge, and the database
-password never enters the browser.
+extension may start the bridge, and the database password never enters the browser. The
+extension is recognised by its id, `jobmarmot@lucmiaz.github.io` in Firefox and the one
+given by the store in Edge (`jobmarmot/chromium.py`).
+
+## One extension for all browsers
+
+`extension/` runs in Firefox as it is. `packaging/build_chromium.py` makes the version
+for Edge and Chrome, which only has another manifest and icons in PNG. Three differences
+are handled in the code, each in one place: the name of the API (`lib/browser.js`), the
+answers of the background script (`lib/messages.js`), and the download of the CSV file
+(`background.js`).
 
 ## Reading a page
 
@@ -42,7 +51,7 @@ Two different values within 0.1 of each other are marked as well.
 
 ## Drafts
 
-Firefox destroys the popup without telling it. The popup therefore sends the whole form
+Browsers destroy the popup without telling it. The popup therefore sends the whole form
 to the background script at each change, and never waits for its own closing.
 `tests/test_extension.py` types a word in a real Firefox, clicks elsewhere at once and
 checks that the word is there again.
@@ -50,8 +59,9 @@ checks that the word is there again.
 ## Synchronisation
 
 `sync.py` compares three values per cell: the one in the store, the one of the previous
-synchronisation, and the one in Excel. The previous values are in a hidden sheet,
-`_sync`, of the workbook. See {py:mod}`jobmarmot.sync` for the rule.
+synchronisation, and the one in Excel. The side that changed since then
+gives its value to the other. The previous values are in a hidden sheet, `_sync`, of the
+workbook, with a hash that names the store: a new store receives every row. See {py:mod}`jobmarmot.sync` for the rule.
 
 ## Documents
 

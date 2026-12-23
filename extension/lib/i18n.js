@@ -1,5 +1,7 @@
 /** Texts of the extension, from _locales. */
 
+import "./browser.js";
+
 /** The message *key* in the user's language. */
 export const t = (key, ...args) => browser.i18n.getMessage(key, args.map(String)) || key;
 

@@ -25,11 +25,18 @@
   <section id="app-part" hidden>
     <h2 data-i18n="optLink"></h2>
     <p id="state" class="notice" role="status"></p>
-    <ol id="steps" hidden>
-      <li data-i18n="step1"></li>
-      <li data-i18n="step2"></li>
-      <li data-i18n="step3"></li>
-    </ol>
+    <div id="setup" hidden>
+      <ol class="steps">
+        <li><a id="download" class="button" target="_blank" rel="noopener"></a>
+          <a id="other" class="hint" target="_blank" rel="noopener" data-i18n="otherSystems"></a></li>
+        <li id="open-hint"></li>
+        <li data-i18n="stepBack"></li>
+      </ol>
+      <details>
+        <summary data-i18n="alreadyInstalled"></summary>
+        <p data-i18n="stepLink"></p>
+      </details>
+    </div>
     <button type="button" id="test" data-i18n="testLink"></button>
   </section>
   <section id="csv-part" hidden>

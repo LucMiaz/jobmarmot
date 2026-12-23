@@ -1,5 +1,6 @@
 """The bridge, run as Firefox runs it: a process with binary streams."""
 
+import dataclasses
 import json
 import os
 import struct
@@ -8,7 +9,7 @@ import sys
 
 import pytest
 
-from jobmarmot import firefox
+from jobmarmot import browsers, chromium, config, firefox
 
 
 def talk(command, *messages):
@@ -76,3 +77,44 @@ def test_registered_program_answers(tmp_path, monkeypatch):
     assert talk([manifest["path"]], {"id": 1, "cmd": "hello"})[1][0]["ok"] is True
     firefox.unregister()
     assert not firefox.is_registered()
+
+
+@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="the folders are those of Linux")
+def test_every_browser_found_is_linked(tmp_path, monkeypatch):
+    """Chrome is there, Edge is not and gets no stray folder."""
+    monkeypatch.setenv("HOME", str(tmp_path))
+    (tmp_path / ".config" / "google-chrome").mkdir(parents=True)
+    browsers.register()
+    (path,) = chromium.manifest_paths()
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    assert manifest["allowed_origins"] == chromium.allowed_origins()
+    assert manifest["allowed_origins"][0] == f"chrome-extension://{chromium.TEST_ID}/"
+    assert firefox.is_registered()
+    assert not (tmp_path / ".config" / "microsoft-edge").exists()
+    # Chromium passes the origin of the extension as an argument.
+    assert talk([manifest["path"], manifest["allowed_origins"][0]], {"id": 1, "cmd": "hello"})[1][0]["ok"]
+    browsers.unregister()
+    assert not path.exists() and not browsers.is_registered()
+
+
+@pytest.mark.skipif(sys.platform.startswith("win"), reason="would write to the user's registry")
+def test_link_at_start_respects_the_user(tmp_path, monkeypatch):
+    """The packaged application links itself, unless the user removed the link."""
+    monkeypatch.setenv("HOME", str(tmp_path))
+    browsers.link_at_start()
+    assert not browsers.is_registered()  # not from sources
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    monkeypatch.setattr(firefox, "host_command", lambda: tmp_path)
+    monkeypatch.setattr(chromium, "host_command", lambda: tmp_path)
+    browsers.link_at_start()
+    assert browsers.is_registered()
+    browsers.unregister()
+    browsers.link_at_start()
+    assert not browsers.is_registered()
+    assert config.load_config()[browsers.UNLINKED] is True
+
+
+def test_store_page_only_exists_once_published():
+    browser = next(b for b in chromium.BROWSERS if b.name == "Edge")
+    assert dataclasses.replace(browser, extension_id="").page == ""
+    assert dataclasses.replace(browser, extension_id="abc").page.endswith("/detail/abc")

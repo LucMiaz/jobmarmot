@@ -5,13 +5,13 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "jobmarmot"
 dynamic = ["version"]
-description = "Track job applications from Firefox and fill the Swiss ORP form 716.007 f"
+description = "Track job applications from the browser and fill the Swiss ORP form 716.007 f"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
 authors = [{ name = "Luc T. Miaz" }]
 requires-python = ">=3.10"
-keywords = ["job applications", "ORP", "RAV", "chômage", "Switzerland", "Firefox extension"]
+keywords = ["job applications", "ORP", "RAV", "chômage", "Switzerland", "browser extension"]
 classifiers = [
     "Development Status :: 4 - Beta",
     "Intended Audience :: End Users/Desktop",
@@ -32,7 +32,7 @@ dependencies = [
 
 [project.optional-dependencies]
 mariadb = ["PyMySQL>=1.1", "keyring>=24"]
-postgresql = ["pg8000>=1.30", "keyring>=24"]
+postgresql = ["pg8000>=1.31.3", "keyring>=24"]
 all = ["jobmarmot[mariadb,postgresql]"]
 dev = ["jobmarmot[all]", "pytest>=7.0", "pylint>=3.0"]
 build = ["jobmarmot[all]", "pyinstaller>=6.6"]

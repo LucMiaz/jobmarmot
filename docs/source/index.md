@@ -5,11 +5,11 @@
 :width: 420px
 ```
 
-Track your job applications from Firefox, and fill the Swiss form 716.007 f
+Track your job applications from Firefox or Edge, and fill the Swiss form 716.007 f
 (*Preuves des recherches personnelles effectuées en vue de trouver un emploi*)
 at the end of the month.
 
-The project has two parts. The **Firefox extension** reads job posts and records
+The project has two parts. The **browser extension** reads job posts and records
 the progress of your applications. The **application** stores them in a database
 or a CSV file, copies them to an Excel file, and fills the form.
 
@@ -22,6 +22,8 @@ extension
 storage
 application
 guide_fr
+privacy
+code_signing
 ```
 
 ```{toctree}
@@ -30,6 +32,7 @@ guide_fr
 
 architecture
 development
+publishing
 api
 changelog
 ```

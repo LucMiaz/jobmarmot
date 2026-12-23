@@ -6,6 +6,7 @@
     "test": "node --test \"tests/js/*.test.mjs\"",
     "lint": "web-ext lint --source-dir extension",
     "start": "web-ext run --source-dir extension",
+    "chromium": "python packaging/build_chromium.py --test",
     "build": "web-ext build --source-dir extension --artifacts-dir dist --overwrite-dest --filename jobmarmot-{version}.zip"
   },
   "devDependencies": {

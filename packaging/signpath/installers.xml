@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The two installers. Copy of the artifact configuration "installers" in SignPath;
+     used by .github/workflows/release.yml. -->
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <parameters>
+    <parameter name="version" required="true" />
+  </parameters>
+  <zip-file>
+    <pe-file-set product-name="JobMarmot" product-version="${version}">
+      <include path="jobmarmot-v*-windows-x64-setup.exe" />
+      <include path="jobmarmot-v*-windows-arm64-setup.exe" />
+      <for-each>
+        <authenticode-sign />
+      </for-each>
+    </pe-file-set>
+  </zip-file>
+</artifact-configuration>

@@ -9,7 +9,8 @@ Two shapes describe a job application:
 - an :class:`Application`, one row of the Excel workbook, with the values the
   ORP form 716.007 f needs (French vocabulary, ``datetime.date`` dates).
 
-:func:`record_to_application` converts the first into the second. The identity
+:func:`record_to_application` converts the first into the second, and
+:func:`application_to_record` the second into the first. The identity
 of a job post is its *uid* (:func:`canonical_uid`): ``li:<number>`` on
 LinkedIn, ``url:<address without tracking parameters>`` elsewhere. The
 extension computes the same uid in ``extension/lib/model.js``, and
@@ -410,3 +411,50 @@ def record_to_application(rec: dict, source: str = "Extension Firefox") -> Appli
         ref=get("ref"), interview_date=parse_date(get("date_interview")),
         rejected_date=parse_date(get("date_rejected")),
         hired_date=parse_date(get("date_hired")), notes=get("notes"))
+
+
+#: Attribute of :class:`Application` -> key of a record, for the values both
+#: hold in the same form. ``result`` becomes ``status`` in
+#: :func:`application_to_record`; ``activity`` has no key, as it is deduced from
+#: the title and the rate.
+ATTR_TO_FIELD: dict[str, str] = {
+    "date": "date_applied", "company": "company", "address": "location", "contact": "contact",
+    "phone": "contact_info", "title": "title", "rate": "rate", "assigned": "assigned",
+    "mode": "mode", "reason": "reason", "url": "url", "description": "description",
+    "added": "date_saved", "ref": "ref", "interview_date": "date_interview",
+    "rejected_date": "date_rejected", "hired_date": "date_hired", "notes": "notes",
+}
+
+
+def application_to_record(app: Application) -> dict[str, str]:
+    """Convert a workbook row into a record the extension can show.
+
+    Parameters
+    ----------
+    app : Application
+        A row of the workbook.
+
+    Returns
+    -------
+    dict of str to str
+        Every key of :data:`RECORD_FIELDS` except ``uid`` and the two time
+        stamps, which the caller and the store set.
+
+    Examples
+    --------
+    >>> rec = application_to_record(Application(date=dt.date(2026, 12, 4), result="négatif"))
+    >>> rec["date_applied"], rec["status"]
+    ('2026-12-04', 'rejected')
+    """
+    rec = {}
+    for attr, key in ATTR_TO_FIELD.items():
+        value = getattr(app, attr)
+        rec[key] = value.isoformat() if isinstance(value, dt.date) else value or ""
+    if app.result == "négatif":
+        withdrawn = "retirée" in (app.at_status, app.reason.rpartition(" ")[2])
+        rec["status"] = "withdrawn" if withdrawn else "rejected"
+    else:
+        rec["status"] = {"entretien": "interview", "engagement": "hired"}.get(
+            app.result, "applied" if app.date else "saved")
+    rec["site"] = (urlsplit(app.url).hostname or "").removeprefix("www.") if app.url else ""
+    return rec

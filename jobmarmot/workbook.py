@@ -16,7 +16,7 @@ from pathlib import Path
 from . import letters
 from .models import (ACTIVITIES, APP_DATES, COLUMNS, EXAMPLE_SOURCE, HEADER_TO_KEY,
                      KEY_TO_HEADER, MODES, RESULTS, SHEET_APPS, SHEET_PARAMS, YESNO,
-                     Application, guess_activity, normalise_result, parse_date)
+                     Application, canonical_uid, guess_activity, normalise_result, parse_date)
 
 
 def save_workbook(wb, path: Path) -> None:
@@ -281,10 +281,16 @@ def merge_into_workbook(path: Path, new_apps: list[Application]) -> tuple[int, i
     cols = header_map(ws)
     existing, _ = load_workbook_data(path)
     by_key = {a.key(): a for a in existing}
+
+    def same_post(a: Application) -> tuple[str, str, str]:
+        return canonical_uid(a.url), a.company.strip().lower(), a.title.strip().lower()
+    # The synchronisation replaces the uid of another tracker by the address.
+    # The address alone would not do: some sites have one for all their posts.
+    by_post = {same_post(a): a for a in existing if a.url}
     added = updated = 0
     next_row = max([a.row for a in existing if a.row] + [1]) + 1
     for a in new_apps:
-        old = by_key.get(a.key())
+        old = by_key.get(a.key()) or by_post.get(same_post(a))
         if old is None:
             _write_row(ws, next_row, a, cols)
             by_key[a.key()] = a

@@ -30,7 +30,7 @@ selenium = pytest.importorskip("selenium")
 from selenium import webdriver  # noqa: E402
 from selenium.webdriver.common.by import By  # noqa: E402
 
-from jobmarmot import firefox, jobroom  # noqa: E402
+from jobmarmot import __version__, firefox, jobroom  # noqa: E402
 from jobmarmot.models import Application  # noqa: E402
 from jobmarmot.storage import open_store  # noqa: E402
 
@@ -302,11 +302,11 @@ def test_without_the_application_nothing_is_lost(ff, record):
     subprocess.run(["pkill", "-f", "jobmarmot.native_host"], check=False)
     time.sleep(1)
     message = json.dumps({"type": "save", "record": {**record, "uid": "li:1"}})
-    answer = ff.in_extension(f"return await browser.runtime.sendMessage({message});")
+    answer = ff.in_extension(f"return (await browser.runtime.sendMessage({message})).value;")
     assert answer["where"] == "queued"
     assert "rec:li:1" in ff.storage()
     firefox.register()
-    answer = ff.in_extension("return await browser.runtime.sendMessage({type: 'flush'});")
+    answer = ff.in_extension("return (await browser.runtime.sendMessage({type: 'flush'})).value;")
     assert answer == {"left": 0, "error": ""}
     assert stored("li:1")["title"] == record["title"]
     assert "rec:li:1" not in ff.storage()
@@ -318,7 +318,7 @@ def test_csv_mode_writes_a_file_the_application_reads(ff, record):
     script = ("await browser.runtime.sendMessage({type:'settings:set', values:{mode:'csv'}});"
               "for (const uid of ['li:1', 'li:2']) await browser.runtime.sendMessage("
               "{type:'save', record: {...%s, uid}});"
-              "return await browser.runtime.sendMessage({type:'list'});" % json.dumps(record))
+              "return (await browser.runtime.sendMessage({type:'list'})).value;" % json.dumps(record))
     assert len(ff.in_extension(script)["records"]) == 2
     files = list(ff.downloads.rglob("*.csv"))
     assert [f.name for f in files] == ["postulations.csv"]  # replaced, not numbered
@@ -388,3 +388,20 @@ def test_the_job_room_without_an_open_form(ff):
     ff.shot("jobroom-no-form")
     ff.click_away()
     assert "jobroom" not in ff.storage()
+
+
+def test_settings_page_offers_the_application_until_it_is_linked(ff):
+    """The page changes by itself once the application is installed."""
+    firefox.unregister()
+    subprocess.run(["pkill", "-f", "jobmarmot.native_host"], check=False)
+    time.sleep(1)
+    ff.driver.switch_to.window(ff.helper)
+    ff.driver.refresh()
+    link = ff.driver.find_element(By.ID, "download")
+    assert wait_for(link.is_displayed)
+    assert f"/releases/download/v{__version__}/jobmarmot-v{__version__}-linux-x64" in \
+        link.get_property("href")
+    ff.shot("setup")
+    firefox.register()
+    assert wait_for(lambda: not link.is_displayed(), 12)
+    assert "SQLite" in ff.driver.find_element(By.ID, "state").text

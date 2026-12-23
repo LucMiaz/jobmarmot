@@ -7,8 +7,9 @@ from openpyxl import load_workbook
 
 from jobmarmot import form, workbook
 from jobmarmot.models import SHEET_APPS, Application
+from jobmarmot.storage import StoreError
 from jobmarmot.storage.sql import SQLiteStore
-from jobmarmot.sync import SHEET_STATE, sync_store
+from jobmarmot.sync import SHEET_STATE, STORE_LINE, sync_store
 
 
 @pytest.fixture
@@ -83,17 +84,118 @@ def test_corrected_date_is_followed(store, xlsx, record):
     assert rows(xlsx)[0].date == dt.date(2026, 12, 7)
 
 
-def test_edit_in_excel_wins_and_is_reported_once(store, xlsx, record):
+def test_edit_in_excel_reaches_the_extension(store, xlsx, record):
     uid = store.upsert(record)["uid"]
     sync_store(xlsx, store)
     edit(xlsx, "Personne de contact", "M. Autre")
     edit(xlsx, "Téléphone / e-mail", None)
-    assert sync_store(xlsx, store).messages == []
+    edit(xlsx, "Résultat", "négatif")
+    report = sync_store(xlsx, store)
+    assert (report.sent, report.messages) == (1, [])
+    saved = store.get(uid)
+    assert (saved["contact"], saved["contact_info"], saved["status"]) == ("M. Autre", "", "rejected")
+    assert saved["description"] == record["description"]
+    assert rows(xlsx)[0].at_status == "refusée"
+    assert sync_store(xlsx, store).sent == 0
+
+
+def test_conflict_keeps_excel_and_is_reported_once(store, xlsx, record):
+    """Both sides changed the same value since the last synchronisation."""
+    uid = store.upsert(record)["uid"]
+    sync_store(xlsx, store)
+    edit(xlsx, "Personne de contact", "M. Autre")
     store.upsert({"uid": uid, "contact": "Mme Nouvelle"})
     assert "M. Autre" in sync_store(xlsx, store).messages[0]
     assert sync_store(xlsx, store).messages == []
-    app = rows(xlsx)[0]
-    assert (app.contact, app.phone) == ("M. Autre", "")
+    assert rows(xlsx)[0].contact == store.get(uid)["contact"] == "M. Autre"
+
+
+def test_rows_of_the_workbook_reach_the_extension(store, xlsx):
+    """With and without address; twice the same row stays two applications."""
+    twin = {"date": dt.date(2026, 12, 9), "company": "Muster AG", "title": "Texter"}
+    workbook.merge_into_workbook(xlsx, [
+        Application(date=dt.date(2026, 12, 4), company="Exemple SA", title="Graphiste", rate="80 %",
+                    result="entretien", interview_date=dt.date(2027, 1, 5), uid="old-tracker-7",
+                    url="https://www.linkedin.com/jobs/view/1234567890/?trk=a"),
+        Application(**twin, uid="a"), Application(company="Sans date", title="X", uid="b")])
+    edit(xlsx, "ID", None, row=3)
+    assert sync_store(xlsx, store).sent == 3
+    first = store.get("li:1234567890")
+    assert (first["status"], first["date_interview"], first["site"]) == (
+        "interview", "2027-01-05", "linkedin.com")
+    assert store.get("b")["status"] == "saved"
+    assert [a.uid for a in rows(xlsx)] == [r["uid"] for r in sorted(
+        store.list(), key=lambda r: ["Exemple SA", "Muster AG", "Sans date"].index(r["company"]))]
+    before = store.list()
+    report = sync_store(xlsx, store)
+    assert (report.sent, report.added, report.updated, report.messages) == (0, 0, 0, [])
+    assert store.list() == before
+
+
+def test_example_row_is_not_sent(store, tmp_path):
+    path = tmp_path / "R.xlsx"
+    workbook.create_workbook(path)
+    assert sync_store(path, store).sent == 0
+
+
+def test_application_deleted_in_the_extension_does_not_come_back(store, xlsx, record):
+    uid = store.upsert(record)["uid"]
+    store.upsert({"url": "https://example.org/2", "title": "Autre", "date_applied": "2026-12-05"})
+    sync_store(xlsx, store)
+    store.delete(uid)
+    assert sync_store(xlsx, store).sent == 0
+    assert store.get(uid) is None and len(rows(xlsx)) == 2
+
+
+def test_new_database_receives_every_application(store, xlsx, record, tmp_path):
+    """The user moved from SQLite to a server, for instance."""
+    store.upsert(record)
+    sync_store(xlsx, store)
+    with SQLiteStore(tmp_path / "other.sqlite3") as other:
+        assert sync_store(xlsx, other).sent == 1
+        assert other.get("li:1234567890")["contact"] == record["contact"]
+
+
+def test_workbook_of_an_earlier_version_and_a_new_database(store, xlsx, record, tmp_path):
+    """Before 1.2 the hidden sheet did not say which store it was about."""
+    store.upsert(record)
+    sync_store(xlsx, store)
+    wb = load_workbook(xlsx)
+    ws = wb[SHEET_STATE]
+    ws.delete_rows(next(c.row for c in ws["A"] if c.value == STORE_LINE))
+    wb.save(xlsx)
+    with SQLiteStore(tmp_path / "other.sqlite3") as other:
+        assert sync_store(xlsx, other).sent == 1
+
+
+def test_letter_row_gives_way_to_the_post(store, xlsx, record):
+    """Sent as a row first, then saved from its page: one application remains."""
+    workbook.merge_into_workbook(xlsx, [Application(
+        date=dt.date(2026, 12, 4), company="Exemple SA", title="Graphic Designer",
+        letter="20261204_Exemple.docx", uid="lettre:20261204_Exemple", notes="Rappeler")])
+    assert sync_store(xlsx, store).sent == 1
+    store.upsert(record)
+    sync_store(xlsx, store)
+    assert [r["uid"] for r in store.list()] == ["li:1234567890"]
+    assert store.list()[0]["notes"] == "Rappeler"
+    assert [(a.uid, a.notes) for a in rows(xlsx)] == [("li:1234567890", "Rappeler")]
+
+
+def test_store_that_refuses_to_write_still_reaches_excel(store, xlsx, record, monkeypatch):
+    store.upsert(record)
+    workbook.merge_into_workbook(xlsx, [Application(company="Muster AG", title="Texter", uid="m")])
+
+    def refuse(_record):
+        raise StoreError("lecture seule")
+    monkeypatch.setattr(store, "upsert", refuse)
+    report = sync_store(xlsx, store)
+    assert report.added == 1 and "lecture seule" in report.messages[0]
+
+
+def test_file_that_is_only_read_is_not_changed(store, xlsx):
+    workbook.merge_into_workbook(xlsx, [Application(company="Muster AG", title="Texter", uid="m")])
+    assert sync_store(xlsx, store, push=False).sent == 0
+    assert store.list() == []
 
 
 def test_deleted_row_does_not_come_back(store, xlsx, record):
@@ -159,6 +261,16 @@ def test_form_is_filled(store, xlsx, record, tmp_path):
     assert fields["entretien_1"]["/V"] == "/Ja"
     assert fields["en suspens_1"]["/V"] == "/Off"
     assert "Ligne 1" in "".join(p.extract_text() for p in reader.pages[2:])
+
+
+def test_same_csv_twice_after_a_synchronisation(store, xlsx):
+    """The row's uid became the address; the tracker still sends its own."""
+    line = Application(date=dt.date(2026, 12, 4), company="Exemple SA", title="Graphiste",
+                       url="https://example.org/jobs/7", uid="at:12")
+    workbook.merge_into_workbook(xlsx, [line])
+    sync_store(xlsx, store)
+    assert rows(xlsx)[0].uid == "url:example.org/jobs/7"
+    assert workbook.merge_into_workbook(xlsx, [line])[0] == 0
 
 
 def write_letter(path):

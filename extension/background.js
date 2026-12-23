@@ -4,7 +4,7 @@
  * Three kinds of entries live in storage.local:
  *
  *   draft:<uid>   edits not saved yet. The popup sends every keystroke here,
- *                 because Firefox destroys the popup as soon as the user
+ *                 because the browser destroys the popup as soon as the user
  *                 clicks elsewhere;
  *   rec:<uid>     saved records the application has not received. In "app"
  *                 mode they are sent as soon as it answers; in "csv" mode they
@@ -12,8 +12,10 @@
  *   settings      { mode: "app" | "csv", autoCsv: boolean }.
  */
 
+import "./lib/browser.js";
 import { findSimilar, toCsv, today } from "./lib/model.js";
 import { call, hello } from "./lib/bridge.js";
+import { serve } from "./lib/messages.js";
 
 const DEFAULTS = { mode: "app", autoCsv: true };
 
@@ -193,14 +195,18 @@ async function remove({ uid }) {
 async function exportCsv() {
   const records = (await entries("rec:"))
     .sort((a, b) => (a.created_at || "").localeCompare(b.created_at || ""));
-  const url = URL.createObjectURL(new Blob([toCsv(records)], { type: "text/csv" }));
+  // The service worker of Chrome has no createObjectURL, and Firefox does not
+  // download "data:" addresses.
+  const blob = typeof URL.createObjectURL === "function";
+  const url = blob ? URL.createObjectURL(new Blob([toCsv(records)], { type: "text/csv" }))
+    : `data:text/csv;charset=utf-8,${encodeURIComponent(toCsv(records))}`;
   try {
     const id = await browser.downloads.download({
       url, filename: CSV_PATH, conflictAction: "overwrite", saveAs: false,
     });
     await finished(id);
   } finally {
-    URL.revokeObjectURL(url);
+    if (blob) URL.revokeObjectURL(url);
   }
   return { count: records.length, path: CSV_PATH };
 }
@@ -260,10 +266,7 @@ const handlers = {
   },
 };
 
-browser.runtime.onMessage.addListener((message) => {
-  const handler = handlers[message?.type];
-  return handler ? handler(message) : undefined;
-});
+serve(handlers);
 
 browser.runtime.onStartup.addListener(() => {
   badge();

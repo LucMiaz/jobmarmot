@@ -235,10 +235,10 @@
     "message": "Enregistré, fichier CSV mis à jour."
   },
   "savedLocal": {
-    "message": "Enregistré dans Firefox."
+    "message": "Enregistré dans le navigateur."
   },
   "savedNoCsv": {
-    "message": "Enregistré dans Firefox, mais le fichier CSV n'a pas pu être écrit: $ERROR$",
+    "message": "Enregistré dans le navigateur, mais le fichier CSV n'a pas pu être écrit: $ERROR$",
     "placeholders": {
       "error": {
         "content": "$1"
@@ -246,7 +246,7 @@
     }
   },
   "savedQueued": {
-    "message": "Gardé dans Firefox. Sera transmis dès que l'application répondra. ($ERROR$)",
+    "message": "Gardé dans le navigateur. Sera transmis dès que l'application répondra. ($ERROR$)",
     "placeholders": {
       "error": {
         "content": "$1"
@@ -299,10 +299,10 @@
     "message": "Aucune entrée."
   },
   "notLinked": {
-    "message": "L'application n'est pas reliée. Vos annonces sont gardées dans Firefox en attendant."
+    "message": "L'application n'est pas reliée. Vos annonces sont gardées dans le navigateur en attendant."
   },
   "notLinkedLong": {
-    "message": "L'application ne répond pas ($ERROR$). Vos annonces sont gardées dans Firefox en attendant.",
+    "message": "L'application ne répond pas ($ERROR$). Vos annonces sont gardées dans le navigateur en attendant.",
     "placeholders": {
       "error": {
         "content": "$1"
@@ -340,15 +340,6 @@
   },
   "optLink": {
     "message": "Lien avec l'application"
-  },
-  "step1": {
-    "message": "Installez et ouvrez l'application JobMarmot."
-  },
-  "step2": {
-    "message": "Cliquez sur « Extension et base de données… », puis sur « Relier Firefox »."
-  },
-  "step3": {
-    "message": "Revenez ici et cliquez sur « Tester »."
   },
   "testLink": {
     "message": "Tester"
@@ -396,7 +387,7 @@
     "message": "Alt+Maj+J ouvre l'extension sur l'annonce affichée."
   },
   "inFrame": {
-    "message": "L'annonce semble venir d'un autre site ($HOST$), affiché dans cette page. Firefox ne permet pas de la lire ici.",
+    "message": "L'annonce semble venir d'un autre site ($HOST$), affiché dans cette page. Le navigateur ne permet pas de la lire ici.",
     "placeholders": {
       "host": {
         "content": "$1"
@@ -511,5 +502,44 @@
   },
   "jr_city": {
     "message": "NPA et localité"
+  },
+  "setUp": {
+    "message": "Installer l'application"
+  },
+  "download_win": {
+    "message": "Télécharger JobMarmot pour Windows"
+  },
+  "download_mac": {
+    "message": "Télécharger JobMarmot pour Mac"
+  },
+  "download_linux": {
+    "message": "Télécharger JobMarmot pour Linux"
+  },
+  "download_other": {
+    "message": "Voir les fichiers à télécharger"
+  },
+  "otherSystems": {
+    "message": "Autres systèmes et versions"
+  },
+  "open_win": {
+    "message": "Ouvrez le fichier téléchargé et suivez les étapes. Si Windows affiche « Windows a protégé votre ordinateur », cliquez sur « Informations complémentaires », puis sur « Exécuter quand même ». Ce message apparaît parce que JobMarmot n'est pas encore signé."
+  },
+  "open_mac": {
+    "message": "Ouvrez le fichier téléchargé, placez JobMarmot dans le dossier Applications, puis ouvrez-le. Si macOS refuse, allez dans Réglages Système, « Confidentialité et sécurité », et cliquez sur « Ouvrir quand même »."
+  },
+  "open_linux": {
+    "message": "Décompressez le fichier téléchargé et lancez JobMarmot."
+  },
+  "open_other": {
+    "message": "Choisissez le fichier de votre système, puis ouvrez-le."
+  },
+  "stepBack": {
+    "message": "Revenez ici. Cette page change toute seule dès que l'application est reliée."
+  },
+  "alreadyInstalled": {
+    "message": "L'application est déjà installée ?"
+  },
+  "stepLink": {
+    "message": "Ouvrez JobMarmot, cliquez sur « Extension et base de données… », puis sur « Relier le navigateur »."
   }
 }

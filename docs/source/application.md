@@ -4,15 +4,17 @@
 
 ## Importing
 
-**Importer de l'extension Firefox** copies the posts to the Excel file. With *À chaque
-ouverture* ticked, this happens each time the window opens. Close the Excel file first.
+**Synchroniser avec l'extension** brings the Excel file and the extension to the same
+state. With *À chaque ouverture* ticked, this happens each time the window opens and after
+an import. Close the Excel file first.
 
-For each cell, the application remembers what the extension said last time:
-
-- if you have not changed the cell, it follows the extension;
-- if you have changed or emptied it in Excel, your version stays, and the log tells you
-  once that the extension says something else;
-- a row you deleted does not come back.
+- Every application of the Excel file appears in the extension, under **My applications**,
+  and every application of the extension in the Excel file.
+- What you change on one side reaches the other. If both sides changed the same value,
+  the one of Excel stays, and the log tells you once.
+- An application deleted on one side stays on the other, and is not created again. Delete
+  it on both.
+- *Activité* only exists in Excel; the extension keeps the rate instead.
 
 Posts without a date of application are counted in the log but not copied, unless a
 cover letter gives the date.
@@ -89,7 +91,7 @@ menu. A scanned form has no fields and cannot be filled; use the plain list with
 
 The Job-Room takes the applications one by one and has no import of a file. **Préparer
 Job-Room** therefore hands the month to the extension, which fills the form of the
-website for you. See [The Firefox extension](extension.md#job-room).
+website for you. See [The extension](extension.md#job-room).
 
 ## Updates
 

@@ -6,7 +6,7 @@
        alt="JobMarmot: a marmot in a tie files a job application in a cabinet">
 </picture>
 
-Track your job applications from Firefox, and fill the Swiss form 716.007 f
+Track your job applications from Firefox or Edge, and fill the Swiss form 716.007 f
 (*Preuves des recherches personnelles effectuées en vue de trouver un emploi*)
 for the ORP/RAV at the end of the month, a form of another country, or the entries of
 the [Job-Room](https://www.job-room.ch).
@@ -21,7 +21,7 @@ the [Job-Room](https://www.job-room.ch).
 ## How it works
 
 ```
-Firefox extension ──► bridge ──► SQLite │ MariaDB │ PostgreSQL │ CSV
+Browser extension ──► bridge ──► SQLite │ MariaDB │ PostgreSQL │ CSV
                                                 │
 cover letters (Word) ───────────────►  application ──► Excel ──► ORP form, other form or list (PDF)
                                                               └──► extension ──► Job-Room
@@ -45,9 +45,12 @@ cover letters (Word) ───────────────►  applicati
    [releases](https://github.com/lucmiaz/jobmarmot/releases). On Windows, open the
    `setup.exe` file.
 2. Open the application and click **Extension et base de données…**, then
-   **Installer l'extension** (Firefox 142 or newer).
-3. Click **Relier Firefox** in the same window. On Windows, the installer has
-   already done it.
+   **Installer dans Firefox** (Firefox 142 or newer).
+
+That is all: the application links itself with the browsers of the computer. If you
+start with the extension instead, its settings page offers the application to download.
+Edge can use the extension once it is
+[published in its store](docs/source/publishing.md).
 
 Details, including the warnings of Windows and macOS for unsigned programs, are
 in the [documentation](https://jobmarmot.readthedocs.io).
@@ -57,13 +60,13 @@ From the sources, with Python 3.10 or newer:
 ```console
 pip install -e ".[all]"
 jobmarmot              # open the window
-jobmarmot register     # link the Firefox extension
+jobmarmot register     # link the browser extension
 ```
 
 ## Command line
 
 ```console
-jobmarmot status       # link with Firefox, storage, number of posts
+jobmarmot status       # link with the browser, storage, number of posts
 jobmarmot sync         # copy the posts to the Excel file
 jobmarmot pdf 2026-12  # make the document of December 2026
 jobmarmot jobroom 2026-12  # hand the month to the extension
@@ -79,6 +82,7 @@ npm install
 npm test                 # extension, without a browser
 npm run lint             # Mozilla's validator
 npm start                # Firefox with the extension loaded
+npm run chromium         # the extension for Edge and Chrome, to load by hand
 ```
 
 To release, set the version in `jobmarmot/__init__.py`,
@@ -100,7 +104,15 @@ result to the application on your computer. It contacts no server. The
 application asks GitHub once a day for the number of the latest version, which can
 be turned off, and reads LinkedIn when you ask for the missing descriptions. Your
 signature, your forms and your applications stay on your computer. Database
-passwords are kept in the password store of the operating system.
+passwords are kept in the password store of the operating system. See the
+[privacy policy](docs/source/privacy.md).
+
+## Code signing policy
+
+Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by
+[SignPath Foundation](https://signpath.org). The application to this programme is under
+way, and the releases are not signed yet. See the
+[code signing policy](docs/source/code_signing.md).
 
 ## Use of generative AI
 

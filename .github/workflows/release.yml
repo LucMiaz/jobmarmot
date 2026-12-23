@@ -49,7 +49,7 @@ jobs:
       # An unsigned one is left out: Firefox would refuse it.
       - uses: actions/download-artifact@v8
         with:
-          name: firefox
+          name: release-extension
           path: packaging/firefox
       - name: Rename the signed extension
         shell: bash
@@ -85,12 +85,13 @@ jobs:
         run: ditto -c -k --keepParent "dist/JobMarmot.app" "$ARCHIVE.zip"
       - uses: actions/upload-artifact@v7
         with:
-          name: ${{ matrix.name }}
+          # The names say what the last job publishes: only "release-…".
+          name: ${{ runner.os == 'Windows' && 'unsigned' || 'release' }}-${{ matrix.name }}
           path: ${{ env.ARCHIVE }}*
           if-no-files-found: error
 
   extension:
-    name: Firefox extension
+    name: Extension
     needs: check
     runs-on: ubuntu-latest
     env:
@@ -115,44 +116,120 @@ jobs:
       - name: Pack without signature
         if: env.AMO_JWT_ISSUER == ''
         run: npx web-ext build --source-dir extension --artifacts-dir out --filename "jobmarmot-$GITHUB_REF_NAME-unsigned.zip"
+      - name: Pack for the store of Edge
+        run: python3 packaging/build_chromium.py && mv dist/*-edge.zip out/
       - uses: actions/upload-artifact@v7
         with:
-          name: firefox
+          name: release-extension
           path: out/*
           if-no-files-found: error
 
-  installer:
-    name: Installer – ${{ matrix.name }}
+  # Signs the programs, packs them, and signs the installers made from them. The
+  # steps of SignPath only run once its variables are set, see
+  # docs/source/publishing.md. Each of the two requests waits for the approval of
+  # the maintainer; if it comes too late, "Re-run failed jobs" asks again.
+  windows:
+    name: Windows installers
     needs: app
     runs-on: ubuntu-24.04
-    strategy:
-      matrix:
-        include:
-          - { name: windows-x64, arch: x64 }
-          - { name: windows-arm64, arch: arm64 }
+    permissions:  # what SignPath needs to check where the files come from
+      actions: read
+      contents: read
+    env:
+      SIGNPATH: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+      SYSTEMS: windows-x64 windows-arm64
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
-          name: ${{ matrix.name }}
-          path: app
+          pattern: unsigned-windows-*
+          path: archives
+          merge-multiple: true
       - run: sudo apt-get update && sudo apt-get install -y nsis
-      - run: unzip -q app/*.zip -d app
-      - run: >-
-          makensis -WX -INPUTCHARSET UTF8 "-DVERSION=${GITHUB_REF_NAME#v}" -DARCH=${{ matrix.arch }}
-          "-DSOURCE=$PWD/app/JobMarmot"
-          "-DOUTFILE=$PWD/jobmarmot-$GITHUB_REF_NAME-${{ matrix.name }}-setup.exe"
-          packaging/installer.nsi
+      - name: Unpack
+        run: |
+          mkdir app
+          for system in $SYSTEMS; do
+            unzip -q "archives/jobmarmot-$GITHUB_REF_NAME-$system-portable.zip" -d "app/$system"
+            mkdir -p "programs/$system"
+            cp "app/$system/JobMarmot/JobMarmot.exe" "app/$system/JobMarmot/jobmarmot-host.exe" "programs/$system/"
+          done
+          echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+
+      - uses: actions/upload-artifact@v7
+        id: programs
+        if: env.SIGNPATH != ''
+        with:
+          name: to-sign-programs
+          path: programs
+          overwrite: true
+      - name: Sign the programs
+        if: env.SIGNPATH != ''
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG }}
+          artifact-configuration-slug: programs
+          github-artifact-id: ${{ steps.programs.outputs.artifact-id }}
+          wait-for-completion-timeout-in-seconds: 9000
+          output-artifact-directory: signed-programs
+          parameters: |
+            version: "${{ env.VERSION }}"
+      - name: Put the signed programs back
+        if: env.SIGNPATH != ''
+        run: for system in $SYSTEMS; do cp signed-programs/$system/*.exe "app/$system/JobMarmot/"; done
+
+      - name: Pack
+        run: |
+          mkdir final installers
+          for system in $SYSTEMS; do
+            (cd "app/$system" && zip -qr "$GITHUB_WORKSPACE/final/jobmarmot-$GITHUB_REF_NAME-$system-portable.zip" JobMarmot)
+            makensis -WX -INPUTCHARSET UTF8 "-DVERSION=$VERSION" "-DARCH=${system#windows-}" \
+              "-DSOURCE=$PWD/app/$system/JobMarmot" \
+              "-DOUTFILE=$PWD/installers/jobmarmot-$GITHUB_REF_NAME-$system-setup.exe" packaging/installer.nsi
+          done
+
+      - uses: actions/upload-artifact@v7
+        id: installers
+        if: env.SIGNPATH != ''
+        with:
+          name: to-sign-installers
+          path: installers
+          overwrite: true
+      - name: Sign the installers
+        if: env.SIGNPATH != ''
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG }}
+          artifact-configuration-slug: installers
+          github-artifact-id: ${{ steps.installers.outputs.artifact-id }}
+          wait-for-completion-timeout-in-seconds: 9000
+          output-artifact-directory: signed-installers
+          parameters: |
+            version: "${{ env.VERSION }}"
+      - name: Take the signed installers
+        if: env.SIGNPATH != ''
+        run: cp signed-installers/*-setup.exe installers/
+
+      - run: mv installers/*-setup.exe final/
       - uses: actions/upload-artifact@v7
         with:
-          name: setup-${{ matrix.name }}
-          path: "*-setup.exe"
+          name: release-windows
+          path: final/*
           if-no-files-found: error
+          overwrite: true
 
   installer-test:
     name: Installer test – ${{ matrix.name }}
-    needs: installer
+    needs: windows
     runs-on: ${{ matrix.os }}
+    env:
+      SIGNPATH: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
     strategy:
       fail-fast: false
       matrix:
@@ -166,7 +243,7 @@ jobs:
           python-version: "3.13"
       - uses: actions/download-artifact@v8
         with:
-          name: setup-${{ matrix.name }}
+          name: release-windows
           path: setup
       - name: Install, check, remove
         shell: pwsh
@@ -175,10 +252,22 @@ jobs:
           $dir = "$env:LOCALAPPDATA\Programs\JobMarmot"
           $key = 'HKCU:\Software\Mozilla\NativeMessagingHosts\io.github.lucmiaz.jobmarmot'
 
-          $p = Start-Process (Get-Item setup\*-setup.exe) -ArgumentList '/S' -Wait -PassThru
+          $setup = Get-Item "setup\*-${{ matrix.name }}-setup.exe"
+          $p = Start-Process $setup -ArgumentList '/S' -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "The installer ended with $($p.ExitCode)" }
           python packaging/smoke_test.py $dir
           if ($LASTEXITCODE -ne 0) { throw 'The installed application does not work' }
+
+          $version = '${{ github.ref_name }}'.TrimStart('v')
+          foreach ($file in $setup, "$dir\JobMarmot.exe", "$dir\jobmarmot-host.exe") {
+            $info = (Get-Item $file).VersionInfo
+            if ("$($info.ProductName)".Trim() -ne 'JobMarmot' -or "$($info.ProductVersion)".Trim() -ne $version) {
+              throw "$file says '$($info.ProductName)' '$($info.ProductVersion)'"
+            }
+            $signature = Get-AuthenticodeSignature $file
+            if ($env:SIGNPATH -and $signature.Status -ne 'Valid') { throw "${file}: $($signature.StatusMessage)" }
+          }
+
           $manifest = (Get-Item $key).GetValue('')
           $program = (Get-Content $manifest -Raw -Encoding utf8 | ConvertFrom-Json).path
           if ($program -ne "$dir\jobmarmot-host.exe") { throw "Firefox is linked to '$program'" }
@@ -198,6 +287,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v8
         with:
+          pattern: release-*
           path: files
           merge-multiple: true
       - run: cd files && sha256sum * > SHA256SUMS.txt
@@ -214,5 +304,6 @@ jobs:
             | Linux | `linux-x64.tar.gz` |
 
             The [installation guide](https://jobmarmot.readthedocs.io/en/latest/installation.html)
-            explains the warnings of Windows and macOS.
+            explains the warnings of Windows and macOS. The Windows programs follow the
+            [Code signing policy](https://jobmarmot.readthedocs.io/en/latest/code_signing.html).
           files: files/*

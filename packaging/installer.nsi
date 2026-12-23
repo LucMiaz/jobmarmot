@@ -61,12 +61,12 @@ LangString OpenApp ${LANG_FRENCH} "Ouvrir JobMarmot"
 LangString OpenApp ${LANG_ENGLISH} "Open JobMarmot"
 LangString AddExtension ${LANG_FRENCH} "Installer l'extension dans Firefox"
 LangString AddExtension ${LANG_ENGLISH} "Install the extension in Firefox"
-LangString InUse ${LANG_FRENCH} "JobMarmot est en cours d'utilisation. Fermez JobMarmot et Firefox, puis réessayez."
-LangString InUse ${LANG_ENGLISH} "JobMarmot is in use. Close JobMarmot and Firefox, then try again."
+LangString InUse ${LANG_FRENCH} "JobMarmot est en cours d'utilisation. Fermez JobMarmot et le navigateur, puis réessayez."
+LangString InUse ${LANG_ENGLISH} "JobMarmot is in use. Close JobMarmot and the browser, then try again."
 LangString WrongPc ${LANG_FRENCH} "Cet installateur est destiné à un autre type de processeur (${ARCH}). Téléchargez l'autre version."
 LangString WrongPc ${LANG_ENGLISH} "This installer is for another type of processor (${ARCH}). Download the other version."
-LangString NotLinked ${LANG_FRENCH} "JobMarmot est installé, mais Firefox n'a pas pu être relié. Dans JobMarmot, ouvrez « Extension et base de données… », puis cliquez sur « Relier Firefox »."
-LangString NotLinked ${LANG_ENGLISH} "JobMarmot is installed, but Firefox could not be linked. In JobMarmot, open 'Extension et base de données…', then click 'Relier Firefox'."
+LangString NotLinked ${LANG_FRENCH} "JobMarmot est installé, mais le navigateur n'a pas pu être relié. Dans JobMarmot, ouvrez « Extension et base de données… », puis cliquez sur « Relier le navigateur »."
+LangString NotLinked ${LANG_ENGLISH} "JobMarmot is installed, but the browser could not be linked. In JobMarmot, open 'Extension et base de données…', then click 'Relier le navigateur'."
 
 Function .onInit
   ; ARM programs do not start on an x64 computer. The reverse works, slowly.
@@ -90,7 +90,7 @@ FunctionEnd
 !endif
 
 ; Remove the programs of a previous version. Windows locks a program that is
-; running, and Firefox keeps the bridge open while it uses it.
+; running, and the browser keeps the bridge open while it uses it.
 !macro RemovePrograms UN
 Function ${UN}RemovePrograms
   retry:
@@ -133,7 +133,7 @@ Section
   IntFmt $0 "0x%08X" $0
   WriteRegDWORD HKCU "${UNINSTALL_KEY}" "EstimatedSize" "$0"
 
-  ; Same as the button "Relier Firefox" of the application.
+  ; Same as the button "Relier le navigateur" of the application.
   ClearErrors
   ExecWait '"$INSTDIR\JobMarmot.exe" register' $0
   ${If} ${Errors}

@@ -66,3 +66,9 @@ Python modules
 
 .. automodule:: jobmarmot.update
    :members:
+
+.. automodule:: jobmarmot.browsers
+   :members:
+
+.. automodule:: jobmarmot.chromium
+   :members:

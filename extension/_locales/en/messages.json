@@ -235,10 +235,10 @@
     "message": "Saved, CSV file updated."
   },
   "savedLocal": {
-    "message": "Saved in Firefox."
+    "message": "Saved in the browser."
   },
   "savedNoCsv": {
-    "message": "Saved in Firefox, but the CSV file could not be written: $ERROR$",
+    "message": "Saved in the browser, but the CSV file could not be written: $ERROR$",
     "placeholders": {
       "error": {
         "content": "$1"
@@ -246,7 +246,7 @@
     }
   },
   "savedQueued": {
-    "message": "Kept in Firefox. It will be sent as soon as the application answers. ($ERROR$)",
+    "message": "Kept in the browser. It will be sent as soon as the application answers. ($ERROR$)",
     "placeholders": {
       "error": {
         "content": "$1"
@@ -299,10 +299,10 @@
     "message": "No entries."
   },
   "notLinked": {
-    "message": "The application is not linked. Your posts are kept in Firefox meanwhile."
+    "message": "The application is not linked. Your posts are kept in the browser meanwhile."
   },
   "notLinkedLong": {
-    "message": "The application does not answer ($ERROR$). Your posts are kept in Firefox meanwhile.",
+    "message": "The application does not answer ($ERROR$). Your posts are kept in the browser meanwhile.",
     "placeholders": {
       "error": {
         "content": "$1"
@@ -340,15 +340,6 @@
   },
   "optLink": {
     "message": "Link with the application"
-  },
-  "step1": {
-    "message": "Install and open the JobMarmot application."
-  },
-  "step2": {
-    "message": "Click “Extension et base de données…”, then “Relier Firefox”."
-  },
-  "step3": {
-    "message": "Come back here and click “Test”."
   },
   "testLink": {
     "message": "Test"
@@ -396,7 +387,7 @@
     "message": "Alt+Shift+J opens the extension on the current post."
   },
   "inFrame": {
-    "message": "The job post seems to come from another site ($HOST$) shown inside this page. Firefox does not allow reading it here.",
+    "message": "The job post seems to come from another site ($HOST$) shown inside this page. The browser does not allow reading it here.",
     "placeholders": {
       "host": {
         "content": "$1"
@@ -511,5 +502,44 @@
   },
   "jr_city": {
     "message": "postcode and town"
+  },
+  "setUp": {
+    "message": "Install the application"
+  },
+  "download_win": {
+    "message": "Download JobMarmot for Windows"
+  },
+  "download_mac": {
+    "message": "Download JobMarmot for Mac"
+  },
+  "download_linux": {
+    "message": "Download JobMarmot for Linux"
+  },
+  "download_other": {
+    "message": "See the files to download"
+  },
+  "otherSystems": {
+    "message": "Other systems and versions"
+  },
+  "open_win": {
+    "message": "Open the downloaded file and follow the steps. If Windows shows “Windows protected your PC”, click “More info”, then “Run anyway”. This message appears because JobMarmot is not signed yet."
+  },
+  "open_mac": {
+    "message": "Open the downloaded file, move JobMarmot to the Applications folder, then open it. If macOS refuses, go to System Settings, “Privacy & Security”, and click “Open Anyway”."
+  },
+  "open_linux": {
+    "message": "Unpack the downloaded file and start JobMarmot."
+  },
+  "open_other": {
+    "message": "Choose the file for your system, then open it."
+  },
+  "stepBack": {
+    "message": "Come back here. This page changes by itself once the application is linked."
+  },
+  "alreadyInstalled": {
+    "message": "Is the application already installed?"
+  },
+  "stepLink": {
+    "message": "Open JobMarmot, click “Extension et base de données…”, then “Relier le navigateur”."
   }
 }

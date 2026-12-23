@@ -1,4 +1,13 @@
-# The Firefox extension
+# The extension
+
+## Getting the application
+
+The settings of the extension open after the installation. As long as the application is
+missing, they offer the file for your computer and say how to open it. The page changes by
+itself once the application is linked. The extension never downloads or starts anything
+without your click.
+
+![The settings before the application is installed](images/setup.png)
 
 ## Saving a job post
 
@@ -39,7 +48,8 @@ place of the page next time.
 The status follows the dates. You can also choose it yourself, for example
 *Withdrawn*. Click the button on the same post again, or find it under **My
 applications**, to add these dates later. *Add by hand* there records an application
-without a web page.
+without a web page. The list also holds the applications of the Excel file, once the
+application on your computer has been opened or has synchronised.
 
 A post saved without a date of application stays out of the ORP form.
 
@@ -50,7 +60,7 @@ If your ORP asks you to report on [job-room.ch](https://www.job-room.ch):
 
 1. In the application, choose the month and click **Préparer Job-Room**. The entries are
    those of the Excel file, so correct them there first.
-2. In Firefox, sign in to the Job-Room, open the month under *Work efforts*, and open the
+2. In the browser, sign in to the Job-Room, open the month under *Work efforts*, and open the
    form of a new entry.
 3. Click the button of the extension. The tab **Job-Room** lists the applications.
 4. Click one. The extension fills the form and lists what it could not fill.
@@ -65,7 +75,7 @@ If fields stay empty, please open an issue.
 
 ## Edits are never lost
 
-Firefox closes the window of an extension when you click anywhere else. Every
+The browser closes the window of an extension when you click anywhere else. Every
 keystroke is therefore kept at once, and comes back when you open the extension on the
 same post. A number on the button counts these drafts, and **My applications** lists
 them. A draft ends when you click **Save** or **Discard changes**.
@@ -85,8 +95,8 @@ To keep the form open while you read the page, click ⧉: it opens in a tab.
 Sites change their pages without notice. When a known part has moved, the general
 rules take over and more values are marked for checking.
 
-Some employers show the post of a recruiting service inside their own page. Firefox
-does not let the extension read it there. The extension then offers to open the post in
+Some employers show the post of a recruiting service inside their own page. The
+browser does not let the extension read it there. The extension then offers to open the post in
 its own tab.
 
 ## The same job twice
@@ -102,7 +112,7 @@ then writes `jobmarmot/postulations.csv` in the download folder after each save,
 replacing the previous version. The application can import this file with *Importer un
 CSV…*, or use it as its storage.
 
-If the application is expected but does not answer, posts wait in Firefox and are sent
+If the application is expected but does not answer, posts wait in the browser and are sent
 the next time the extension is opened.
 
 ## Permissions
@@ -115,5 +125,5 @@ the next time the extension is opened.
 | `downloads` | Write the CSV file |
 
 The extension declares that it handles *website content* and *browsing activity*,
-because the text and address of the posts you save leave Firefox for the application.
+because the text and address of the posts you save leave the browser for the application.
 It contacts no server.

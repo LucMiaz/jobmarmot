@@ -4,18 +4,19 @@
  * The page runs in two places: as the popup of the toolbar button, and in a
  * tab of its own (?tab=1), which stays open when the user clicks elsewhere.
  *
- * Firefox destroys the popup without warning, so nothing may wait for a
+ * The browser destroys the popup without warning, so nothing may wait for a
  * "save" or for the popup to close: every change goes to the background
  * script at once and comes back when the form is opened again.
  */
 
+import "../lib/browser.js";
+import { send } from "../lib/messages.js";
 import { canonicalUid, FIELDS, STATUSES, statusFromDates, today } from "../lib/model.js";
 import { fillPage, isJobRoom, toJobRoom } from "../lib/jobroom.js";
 import { mergeFrames, suggest, SURE } from "../lib/suggest.js";
 import { t, translate } from "../lib/i18n.js";
 
 const $ = (id) => document.getElementById(id);
-const send = (type, args = {}) => browser.runtime.sendMessage({ type, ...args });
 const params = new URLSearchParams(location.search);
 const inTab = params.has("tab");
 
@@ -271,7 +272,7 @@ async function fillFromPage(page) {
   if (!state.stored) state.values.status = statusFromDates(state.values);
 }
 
-/** Read the current page; null when Firefox does not allow it. */
+/** Read the current page; null when the browser does not allow it. */
 async function readPage(tab) {
   if (!/^https?:/.test(tab?.url ?? "")) return null;
   const file = { files: ["/content/extract.js"] };
@@ -282,7 +283,7 @@ async function readPage(tab) {
     try {
       results = await browser.scripting.executeScript({ target: { tabId: tab.id }, ...file });
     } catch {
-      return null; // a page reserved by Firefox, such as addons.mozilla.org
+      return null; // a page reserved by the browser, such as its own store
     }
   }
   const pages = results.sort((a, b) => a.frameId - b.frameId).map((r) => r.result).filter(Boolean);
@@ -516,7 +517,7 @@ async function showLink() {
   $("link").hidden = false;
   $("link").classList.add("warn");
   $("link").textContent = linked ? t("storeDown", error || "") : t("notLinked");
-  if (!linked) $("link").append(" ", button(t("options"), () => browser.runtime.openOptionsPage(), "link"));
+  if (!linked) $("link").append(" ", button(t("setUp"), () => browser.runtime.openOptionsPage(), "link"));
 }
 
 async function start() {

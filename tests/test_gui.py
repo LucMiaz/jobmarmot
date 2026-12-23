@@ -58,6 +58,7 @@ def test_settings_window_tests_and_saves(window, tmp_path):
     settings._show_fields(changed=True)
     settings.vars["csv_path"].set(str(tmp_path / "x" / "p.csv"))
     settings.test(save=True)
+    run_until(window, lambda: "Connexion…" not in settings.result.cget("text"))
     assert "Réglages enregistrés" in settings.result.cget("text")
     assert config.store_settings()["backend"] == "csv"
     window._persist()  # the main window must not undo it
@@ -67,6 +68,7 @@ def test_settings_window_tests_and_saves(window, tmp_path):
     settings.vars["host"].set("127.0.0.1")
     settings.vars["port"].set("1")
     settings.test()
+    run_until(window, lambda: "Connexion…" not in settings.result.cget("text"))
     assert settings.result.cget("text").startswith("Échec")
 
 
@@ -127,3 +129,53 @@ def test_new_version_is_announced_once_a_day(window, monkeypatch):
     window._persist()  # must not forget the date
     window._daily_update_check()
     assert len(asked) == 1
+
+
+@pytest.mark.parametrize("error", [KeyError("x"), UnicodeError("y"), RuntimeError("z")])
+def test_any_connection_error_is_shown(window, monkeypatch, error):
+    """"Connexion…" must never stay, whatever goes wrong."""
+    def fail(*_args):
+        raise error
+    settings = gui.SettingsWindow(window)
+    settings.backend.set(config.BACKENDS["postgresql"])
+    settings._show_fields(changed=True)
+    monkeypatch.setattr(gui, "open_store", fail)
+    settings.test()
+    assert run_until(window, lambda: settings.result.cget("text").startswith("Échec"))
+    assert not settings.test_buttons[0].instate(["disabled"])
+
+
+def test_window_answers_while_the_server_is_silent(window, monkeypatch):
+    monkeypatch.setattr(gui, "open_store", lambda *_args: time.sleep(1) or fail_store())
+    settings = gui.SettingsWindow(window)
+    start = time.time()
+    settings.test()
+    window.update()
+    assert time.time() - start < 0.5
+    settings.destroy()  # closed before the answer: nothing may break
+    assert run_until(window, lambda: "Échec" in window.log.get("1.0", "end"))
+
+
+def fail_store():
+    raise gui.StoreError("muet")
+
+
+def test_an_error_does_not_stop_the_messages(window):
+    window._post(lambda: 1 / 0)
+    window.say("après")
+    assert run_until(window, lambda: "après" in window.log.get("1.0", "end"))
+    assert "Erreur inattendue" in window.log.get("1.0", "end")
+
+
+def test_unprotected_password_needs_consent(window, monkeypatch):
+    """Nothing is stored after "no", and the settings file never holds it."""
+    questions = []
+    monkeypatch.setattr(config, "password_store", lambda: ("fichier", False))
+    monkeypatch.setattr(gui.messagebox, "askyesno", lambda _t, text, **_k: questions.append(text))
+    settings = gui.SettingsWindow(window)
+    settings.backend.set(config.BACKENDS["postgresql"])
+    settings._show_fields(changed=True)
+    settings.password.set("topsecret")
+    settings.test(save=True)
+    assert questions and settings.result.cget("text") == ""
+    assert "topsecret" not in (config.config_dir() / "config.json").read_text(encoding="utf-8")

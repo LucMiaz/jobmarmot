@@ -5,15 +5,28 @@ SQLite and CSV always run. MariaDB and PostgreSQL run when the variables
 as in the CI workflow.
 """
 
+import contextlib
 import os
 import re
+import socket
+import threading
 
 import pytest
 
 from jobmarmot.models import RECORD_FIELDS
-from jobmarmot.storage import StoreError, open_store
+from jobmarmot.storage import StoreError, open_store, sql
 from jobmarmot.storage.csvfile import CSVStore, format_csv, parse_csv
 from jobmarmot.storage.sql import TABLE
+
+
+def server(kind):
+    """Settings and password of the test server *kind*; skips without one."""
+    dsn = os.environ.get(f"TEST_{kind.upper()}")
+    if not dsn:
+        pytest.skip(f"TEST_{kind.upper()} is not set")
+    user, password, host, port, database = re.fullmatch(r"(.+?):(.+)@(.+):(\d+)/(.+)", dsn).groups()
+    return {"backend": kind, "tls": False, "user": user, "host": host, "port": port,
+            "database": database}, password
 
 
 @pytest.fixture(params=["sqlite", "csv", "mariadb", "postgresql"])
@@ -24,12 +37,7 @@ def opener(request, tmp_path):
                 "csv_path": tmp_path / "b" / "é.csv", "tls": False}
     password = None
     if kind in ("mariadb", "postgresql"):
-        dsn = os.environ.get(f"TEST_{kind.upper()}")
-        if not dsn:
-            pytest.skip(f"TEST_{kind.upper()} is not set")
-        user, password, host, port, database = re.fullmatch(
-            r"(.+?):(.+)@(.+):(\d+)/(.+)", dsn).groups()
-        settings.update(user=user, host=host, port=port, database=database)
+        settings, password = server(kind)
         with open_store(settings, password) as store:
             store._run(f"DROP TABLE {TABLE}")
             store._commit()
@@ -117,3 +125,56 @@ def test_unreachable_server_gives_a_store_error():
         with pytest.raises(StoreError, match="127.0.0.1"):
             open_store({"backend": kind, "host": "127.0.0.1", "port": 1, "database": "x",
                         "user": "u", "tls": False}, "secret")
+
+
+@pytest.mark.parametrize("kind, lock", [
+    ("mariadb", f"LOCK TABLES {TABLE} WRITE"),
+    ("postgresql", f"LOCK TABLE {TABLE} IN ACCESS EXCLUSIVE MODE")])
+def test_locked_table_is_named(kind, lock, monkeypatch):
+    """Another program holds the table: an explanation, not an endless wait."""
+    monkeypatch.setattr(sql, "LOCK_TIMEOUT", 1)
+    settings, password = server(kind)
+    with open_store(settings, password) as other:
+        other._run(lock)
+        with pytest.raises(StoreError, match="verrouillée"):
+            open_store(settings, password)
+    with open_store(settings, password) as store:
+        store.list()
+
+
+@pytest.mark.parametrize("kind", ["mariadb", "postgresql"])
+def test_silent_server_gives_a_store_error(kind, monkeypatch):
+    """It accepts the connection and then says nothing."""
+    monkeypatch.setattr(sql, "CONNECT_TIMEOUT", 1)
+    with contextlib.closing(socket.create_server(("127.0.0.1", 0))) as listener:
+        with pytest.raises(StoreError, match="127.0.0.1"):
+            open_store({"backend": kind, "host": "127.0.0.1", "tls": False, "database": "x",
+                        "port": listener.getsockname()[1], "user": "u"}, "secret")
+
+
+@pytest.mark.parametrize("answers", range(1, 12))
+def test_connection_lost_at_any_moment(answers):
+    """The server vanishes after some answers: always a StoreError, or success."""
+    settings, password = server("postgresql")
+    with contextlib.closing(socket.create_server(("127.0.0.1", 0))) as listener:
+        threading.Thread(target=relay, args=(listener, settings, answers), daemon=True).start()
+        with contextlib.suppress(StoreError):
+            open_store({**settings, "host": "127.0.0.1", "port": listener.getsockname()[1]},
+                       password).close()
+
+
+def relay(listener, settings, answers):
+    """Pass one connection on to the server, and cut it after some answers."""
+    client, _ = listener.accept()
+    with client, socket.create_connection((settings["host"], int(settings["port"]))) as upstream:
+        def forward():
+            with contextlib.suppress(OSError):
+                while data := client.recv(65536):
+                    upstream.sendall(data)
+        threading.Thread(target=forward, daemon=True).start()
+        for _ in range(answers):
+            data = upstream.recv(65536)
+            if not data:
+                break
+            client.sendall(data)
+        client.shutdown(socket.SHUT_RDWR)

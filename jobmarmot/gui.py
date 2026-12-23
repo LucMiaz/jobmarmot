@@ -1,14 +1,16 @@
 """
 Window of JobMarmot (Tkinter).
 
-Workflow: bring in the applications recorded by the Firefox extension (or a
+Workflow: bring in the applications recorded by the browser extension (or a
 CSV of another tracker) -> complete them from the cover letters -> check the
 rows in Excel -> generate the PDF of the month, or prepare it for the Job-Room.
 """
 
 from __future__ import annotations
 
+import contextlib
 import datetime as dt
+import os
 import queue
 import subprocess
 import sys
@@ -19,8 +21,9 @@ from pathlib import Path
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
-from . import (__version__, cantons, config, documents, firefox, form, importers, jobroom,
-               linkedin, pdfforms, signature, sync, texts, update, workbook)
+from . import (__version__, browsers, cantons, chromium, config, documents, firefox, form,
+               importers, jobroom, linkedin, pdfforms, signature, sync, texts, update,
+               workbook)
 from .dialogs import MappingWindow, SignatureWindow
 from .models import APP_NAME, EXAMPLE_SOURCE, ROWS_PER_FORM, Application, linkedin_job_id
 from .storage import StoreError, open_store
@@ -29,8 +32,7 @@ from .storage import StoreError, open_store
 def open_path(p: Path) -> None:
     """Open a file or folder with the system's default program."""
     if sys.platform.startswith("win"):
-        import os  # os.startfile exists on Windows only
-        os.startfile(p)  # noqa: S606 - opening the user's own file
+        os.startfile(p)  # noqa: S606 - exists on Windows only; the user's own file
     elif sys.platform == "darwin":
         subprocess.Popen(["open", str(p)])
     else:
@@ -114,7 +116,7 @@ class App(tk.Tk):
         imp.pack(fill="x", padx=10, pady=4)
         line = ttk.Frame(imp)
         line.pack(fill="x")
-        ttk.Button(line, text="Importer de l'extension Firefox",
+        ttk.Button(line, text="Synchroniser avec l'extension",
                    command=self.import_extension).pack(side="left", **pad)
         ttk.Checkbutton(line, text="À chaque ouverture", variable=self.auto_sync,
                         command=self._persist).pack(side="left", **pad)
@@ -195,9 +197,19 @@ class App(tk.Tk):
 
         Tkinter may only be used from the thread that created the window.
         """
-        while not self._calls.empty():
-            self._calls.get()()
-        self.after(50, self._drain)
+        try:
+            while not self._calls.empty():
+                self._calls.get()()
+        finally:
+            # Also after an error: without the next look, no message would
+            # appear any more and the application would seem frozen.
+            with contextlib.suppress(tk.TclError):  # the window was just closed
+                self.after(50, self._drain)
+
+    def report_callback_exception(self, exc, val, tb):
+        """Show an unexpected error; Tkinter would print it where nobody sees it."""
+        self.say(f"Erreur inattendue: {val or exc.__name__}")
+        self.say("".join(traceback.format_exception(exc, val, tb, limit=-3)))
 
     def say(self, msg: str):
         """Add a line to the log; safe from any thread."""
@@ -370,24 +382,28 @@ class App(tk.Tk):
         self.say(f"{origin}: {len(new_apps)} lue(s), {added} ajoutée(s), {updated} complétée(s).")
 
     def _first_load(self):
+        try:
+            browsers.link_at_start()
+        except OSError as exc:
+            self.say(f"Le navigateur n'a pas pu être relié: {exc}")
         self.reload()
         self.refresh_extension()
-        if self.auto_sync.get() and firefox.is_registered():
+        if self.auto_sync.get() and browsers.is_registered():
             self.import_extension()
         self._daily_update_check()
 
     def refresh_extension(self):
-        """Show in the window whether Firefox can reach the application."""
+        """Show in the window whether the browser can reach the application."""
         backend = config.BACKENDS[config.store_settings()["backend"]]
-        self.ext_lbl.configure(text=f"Firefox relié · {backend}" if firefox.is_registered()
-                               else "Firefox n'est pas encore relié")
+        self.ext_lbl.configure(text=f"Navigateur relié · {backend}" if browsers.is_registered()
+                               else "Le navigateur n'est pas encore relié")
 
     def open_settings(self):
-        """Open the settings of the storage and of the link with Firefox."""
+        """Open the settings of the storage and of the link with the browser."""
         SettingsWindow(self)
 
     def import_extension(self):
-        """Copy the extension's records to the workbook."""
+        """Bring the workbook and the extension's records to the same state."""
         path, folder = self.path(), self._letters_folder()
 
         def work():
@@ -399,8 +415,8 @@ class App(tk.Tk):
                 return
             for line in report.messages:
                 self.say(line)
-            self.say(f"Extension Firefox: {report.summary()}.")
-        self._run("Import depuis l'extension", work, lambda _: self.reload())
+            self.say(f"Extension: {report.summary()}.")
+        self._run("Synchronisation avec l'extension", work, lambda _: self.reload())
 
     def _letters_folder(self) -> Path | None:
         d = Path(self.letters_dir.get())
@@ -424,7 +440,7 @@ class App(tk.Tk):
             if importers.is_records_file(Path(f)):
                 # Written by the extension: full records, with every date.
                 from .storage.csvfile import CSVStore
-                report = sync.sync_store(path, CSVStore(Path(f)), folder)
+                report = sync.sync_store(path, CSVStore(Path(f)), folder, push=False)
                 for line in report.messages:
                     self.say(line)
                 self.say(f"CSV de l'extension: {report.summary()}.")
@@ -439,7 +455,14 @@ class App(tk.Tk):
             self._merge(path, apps, "CSV")
             if folder is not None and path.exists():
                 self._report_letters(path, folder)
-        self._run("Import CSV", work, lambda _: self.reload())
+        self._run("Import CSV", work, lambda _: self._changed())
+
+    def _changed(self):
+        """Show the new rows, and send them to the extension."""
+        self.reload()
+        if self.auto_sync.get() and browsers.is_registered():
+            # Not at once: the step that changed the workbook is still running.
+            self.after(200, self.import_extension)
 
     def scan_letters(self):
         """Complete the workbook from the cover letters."""
@@ -450,7 +473,7 @@ class App(tk.Tk):
             self.say(f"Dossier des lettres introuvable: {self.letters_dir.get()}")
             return
         self._run("Lettres de motivation", lambda: self._report_letters(path, folder),
-                  lambda _: self.reload())
+                  lambda _: self._changed())
 
     def fetch_descriptions(self):
         """Fetch the missing descriptions from LinkedIn."""
@@ -627,11 +650,12 @@ class App(tk.Tk):
         except (ValueError, OSError) as exc:
             messagebox.showwarning(APP_NAME, str(exc))
             return
-        self.say(f"{n} postulation(s) de {self.month.get()} prêtes pour Job-Room. Dans Firefox, "
+        self.say(f"{n} postulation(s) de {self.month.get()} prêtes pour Job-Room. Dans le navigateur, "
                  "ouvrez job-room.ch, « Recherches d'emploi », le mois, puis « Saisir », et cliquez "
                  "sur le bouton JobMarmot.")
-        if not firefox.is_registered():
-            self.say("Attention: Firefox n'est pas encore relié (« Extension et base de données… »).")
+        if not browsers.is_registered():
+            self.say("Attention: le navigateur n'est pas encore relié "
+                     "(« Extension et base de données… »).")
 
     # ------------------------------------------------------------- updates
     def _daily_update_check(self):
@@ -674,7 +698,7 @@ class App(tk.Tk):
                                        f"la {__version__}).\n\nOuvrir la page de téléchargement ?"):
                     webbrowser.open(found.page)
             elif messagebox.askyesno(APP_NAME, f"La version {found.version} est disponible (vous avez "
-                                     f"la {__version__}).\n\nFermez Firefox, puis répondez Oui: "
+                                     f"la {__version__}).\n\nFermez le navigateur, puis répondez Oui: "
                                      "JobMarmot télécharge l'installateur, le vérifie et se ferme."):
                 self._install(found)
         self._run("Recherche d'une nouvelle version", work, done)
@@ -702,8 +726,13 @@ class App(tk.Tk):
         self.after(200, lambda: self._run(f"Téléchargement de la version {release.version}", work, done))
 
 
+def _is_local(host: str) -> bool:
+    """Whether *host* is this computer, so that nothing crosses a network."""
+    return host.lower() in ("localhost", "::1") or host.startswith("127.")
+
+
 class SettingsWindow(tk.Toplevel):
-    """Choice of the storage back end, and link with Firefox."""
+    """Choice of the storage back end, and link with the browser."""
 
     #: Fields shown for each kind of back end, as (key, label, is a path).
     FIELDS = {
@@ -716,7 +745,7 @@ class SettingsWindow(tk.Toplevel):
     def __init__(self, app: App):
         super().__init__(app)
         self.app = app
-        self.title("Extension Firefox et base de données")
+        self.title("Extension et base de données")
         self.transient(app)
         self.resizable(False, False)
         self.settings = config.store_settings()
@@ -743,22 +772,29 @@ class SettingsWindow(tk.Toplevel):
         self.result.grid(row=2, column=0, columnspan=2, sticky="w", **pad)
         buttons = ttk.Frame(db)
         buttons.grid(row=3, column=0, columnspan=2, sticky="e")
-        ttk.Button(buttons, text="Tester", command=self.test).pack(side="left", **pad)
-        ttk.Button(buttons, text="Tester et enregistrer",
-                   command=lambda: self.test(save=True)).pack(side="left", **pad)
+        self.test_buttons = [
+            ttk.Button(buttons, text="Tester", command=self.test),
+            ttk.Button(buttons, text="Tester et enregistrer", command=lambda: self.test(save=True))]
+        for button in self.test_buttons:
+            button.pack(side="left", **pad)
 
-        fx = ttk.LabelFrame(self, text="2 · Firefox")
+        fx = ttk.LabelFrame(self, text="2 · Navigateur")
         fx.pack(fill="x", padx=10, pady=8)
         ttk.Label(fx, justify="left", wraplength=520, text=(
             "Autorise l'extension « JobMarmot » à transmettre les annonces à cette application. "
             "À refaire si vous déplacez l'application.")).pack(anchor="w", **pad)
         row = ttk.Frame(fx)
         row.pack(fill="x")
-        ttk.Button(row, text="Relier Firefox", command=self.link).pack(side="left", **pad)
+        ttk.Button(row, text="Relier le navigateur", command=self.link).pack(side="left", **pad)
         ttk.Button(row, text="Supprimer le lien", command=self.unlink).pack(side="left", **pad)
         if firefox.EXTENSION_FILE.exists():
-            ttk.Button(row, text="Installer l'extension",
+            ttk.Button(row, text="Installer dans Firefox",
                        command=self.add_extension).pack(side="left", **pad)
+        for browser in chromium.BROWSERS:
+            if browser.page:
+                ttk.Button(row, text=f"Installer dans {browser.name}",
+                           command=lambda page=browser.page: webbrowser.open(page)).pack(
+                               side="left", **pad)
         self.link_lbl = ttk.Label(row)
         self.link_lbl.pack(side="left", **pad)
         self._show_link()
@@ -804,8 +840,23 @@ class SettingsWindow(tk.Toplevel):
             ttk.Checkbutton(self.fields, text="Connexion chiffrée (TLS) — recommandée si le "
                             "serveur n'est pas sur cet ordinateur",
                             variable=self.tls).grid(row=r + 1, column=1, sticky="w", **pad)
-            ttk.Label(self.fields, text="Laissez le mot de passe vide pour garder celui déjà "
-                      "enregistré.").grid(row=r + 2, column=1, sticky="w", **pad)
+            ttk.Label(self.fields, text=self._password_notice(), wraplength=420,
+                      justify="left").grid(row=r + 2, column=1, sticky="w", **pad)
+
+    @staticmethod
+    def _password_notice() -> str:
+        """Tell the user who else could read the password."""
+        if config.PASSWORD_ENV in os.environ:
+            return (f"Le mot de passe est lu dans la variable {config.PASSWORD_ENV}. Tous les "
+                    "programmes lancés dans votre session peuvent la lire.")
+        name, protected = config.password_store()
+        keep = "Laissez le champ vide pour garder le mot de passe déjà enregistré. "
+        if protected:
+            return keep + (
+                f"Il est gardé dans le {name}, pas dans les réglages de JobMarmot. Les autres "
+                "utilisateurs de l'ordinateur ne peuvent pas le lire, mais un programme lancé dans "
+                "votre session le peut. Utilisez donc un compte réservé à cette base.")
+        return keep + "Attention: cet ordinateur n'a pas de gestionnaire de mots de passe protégé."
 
     def _pick(self, var: tk.StringVar, kind: str):
         ext, name = (".csv", "CSV") if kind == "csv" else (".sqlite3", "SQLite")
@@ -825,42 +876,86 @@ class SettingsWindow(tk.Toplevel):
         return s
 
     def test(self, save: bool = False):
-        """Open the store with the typed settings; keep them if *save*."""
+        """Open the store with the typed settings; keep them if *save*.
+
+        The connection is made in a thread: a server that does not answer
+        must not block the windows.
+        """
         try:
             s = self._collect()
         except ValueError:
             self.result.configure(text="Le port doit être un nombre.")
             return
+        # A password typed before the type was changed is not for a file.
+        password = self.password.get() if s["backend"] in config.DEFAULT_PORTS else ""
+        if save and password:
+            name, protected = config.password_store()
+            if not protected and not messagebox.askyesno(APP_NAME, (
+                    "Cet ordinateur n'a pas de gestionnaire de mots de passe protégé "
+                    f"({name}). D'autres programmes ou utilisateurs pourraient lire le mot de "
+                    "passe.\n\nL'enregistrer quand même ?"), parent=self):
+                return
         self.result.configure(text="Connexion…")
-        self.update_idletasks()
-        try:
-            with open_store(s, self.password.get() or None) as store:
-                text = f"Connexion réussie. {store.label} · {len(store.list())} annonce(s)."
-            if save:
-                if self.password.get():
-                    config.set_password(s, self.password.get())
-                cfg = config.load_config()
-                cfg["store"] = {k: s[k] for k in ("backend", "sqlite_path", "csv_path", "host",
-                                                  "port", "database", "user", "tls")}
+        for button in self.test_buttons:
+            button.state(["disabled"])
+
+        def work():
+            saved = False
+            try:
+                with open_store(s, password or None) as store:
+                    text = f"Connexion réussie. {store.label} · {len(store.list())} annonce(s)."
+                if save:
+                    if password:
+                        config.set_password(s, password)
+                    saved = True
+            except (StoreError, RuntimeError) as exc:
+                text = f"Échec. {exc}"
+            except Exception as exc:  # noqa: BLE001 - whatever it is, the user must see it
+                text = f"Échec. {type(exc).__name__}: {exc}"
+                self.app.say(traceback.format_exc(limit=-3))
+            self.app._post(lambda: self._tested(s, text, saved))
+        threading.Thread(target=work, daemon=True).start()
+
+    def _tested(self, s: dict, text: str, save: bool):
+        """Show the result of :meth:`test`, and keep the settings if asked to."""
+        if save:
+            cfg = config.load_config()
+            cfg["store"] = {k: s[k] for k in ("backend", "sqlite_path", "csv_path", "host",
+                                              "port", "database", "user", "tls")}
+            try:
                 config.save_config(cfg)
-                self.settings = s
+            except OSError as exc:
+                text = f"Échec. {exc}"
+            else:
                 text += " Réglages enregistrés."
                 self.app.refresh_extension()
-        except (StoreError, RuntimeError, OSError) as exc:
-            text = f"Échec. {exc}"
+                # The applications already in the workbook go to the new storage.
+                self.app.import_extension()
+        if not self.winfo_exists():
+            self.app.say(text)  # the window was closed meanwhile
+            return
+        if text.startswith("Connexion") and s["backend"] in config.DEFAULT_PORTS \
+                and not s["tls"] and not _is_local(s["host"]):
+            text += (" Attention: sans TLS, l'identité du serveur n'est pas vérifiée et la "
+                     "connexion peut ne pas être chiffrée. Quelqu'un sur le réseau pourrait lire "
+                     "les données ou le mot de passe.")
+        if save and text.startswith("Connexion"):
+            self.settings = s
         self.result.configure(text=text)
+        for button in self.test_buttons:
+            button.state(["!disabled"])
 
     def _show_link(self):
-        self.link_lbl.configure(text="Firefox est relié." if firefox.is_registered()
-                                else "Firefox n'est pas relié.")
+        self.link_lbl.configure(text="Le navigateur est relié." if browsers.is_registered()
+                                else "Le navigateur n'est pas relié.")
         self.app.refresh_extension()
 
     def link(self):
-        """Register the application with Firefox."""
+        """Register the application with the browsers."""
         try:
-            firefox.register()
+            browsers.register()
         except OSError as exc:
-            messagebox.showerror(APP_NAME, f"Impossible de relier Firefox: {exc}", parent=self)
+            messagebox.showerror(APP_NAME, f"Impossible de relier le navigateur: {exc}", parent=self)
         self._show_link()
 
     def add_extension(self):
@@ -873,7 +968,7 @@ class SettingsWindow(tk.Toplevel):
 
     def unlink(self):
         """Remove the registration."""
-        firefox.unregister()
+        browsers.unregister()
         self._show_link()
 
 

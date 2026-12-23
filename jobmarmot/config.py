@@ -161,6 +161,36 @@ def get_password(settings: dict) -> str:
         return ""
 
 
+def password_store() -> tuple[str, bool]:
+    """Where :func:`set_password` puts the password, and whether it is protected.
+
+    Returns
+    -------
+    name : str
+        The store, for messages in French.
+    protected : bool
+        True for the stores of the operating systems, which encrypt the
+        password for the user's session. Any other back end of ``keyring`` is
+        reported as unprotected, because some write a plain file.
+    """
+    names = {"Windows": "Gestionnaire d'identification de Windows",
+             "macOS": "trousseau d'accès de macOS",
+             "SecretService": "trousseau de la session (Secret Service)",
+             "libsecret": "trousseau de la session (libsecret)",
+             "kwallet": "portefeuille KWallet"}
+    try:
+        import keyring  # optional: only the server back ends need it
+        backend = keyring.get_keyring()
+        if type(backend).__module__ == "keyring.backends.chainer":
+            backend = backend.backends[0]  # the first one of the chain receives the password
+    except Exception:  # noqa: BLE001 - set_password will explain what is wrong
+        return "aucun", False
+    package, _, module = type(backend).__module__.rpartition(".")
+    if package == "keyring.backends" and module in names:
+        return names[module], True
+    return type(backend).__module__, False
+
+
 def set_password(settings: dict, password: str) -> None:
     """File the database password in the system's password store.
 
@@ -179,6 +209,8 @@ def set_password(settings: dict, password: str) -> None:
     try:
         import keyring  # optional: only the server back ends need it
         keyring.set_password(KEYRING_SERVICE, _account(settings), password)
+        if keyring.get_password(KEYRING_SERVICE, _account(settings)) != password:
+            raise RuntimeError("le mot de passe relu est différent")  # e.g. the "null" back end
     except Exception as exc:  # noqa: BLE001 - keyring back ends raise their own types
         raise RuntimeError(
             "Le mot de passe n'a pas pu être enregistré dans le gestionnaire de mots de passe "

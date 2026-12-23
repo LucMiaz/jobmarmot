@@ -1,7 +1,7 @@
 """
-Bridge between the Firefox extension and the storage back ends.
+Bridge between the browser extension and the storage back ends.
 
-Firefox starts this program and exchanges messages with it over the standard
+The browser starts this program and exchanges messages with it over the standard
 streams. Each message is UTF-8 JSON preceded by its length as a 32-bit
 unsigned integer in native byte order. A request and its answer look like
 
@@ -24,7 +24,7 @@ Commands
 ``jobroom``
     The month prepared for the Job-Room, see :mod:`jobmarmot.jobroom`.
 
-The program ends when Firefox closes the stream. It never writes anything else
+The program ends when the browser closes the stream. It never writes anything else
 to standard output, since one stray character would break the protocol.
 """
 
@@ -46,7 +46,7 @@ logger = logging.getLogger(__name__)
 #: Version of the messages. The extension refuses to talk to another one.
 PROTOCOL = 1
 
-#: Largest answer in bytes. Firefox closes the connection above 1 MB.
+#: Largest answer in bytes. Browsers close the connection above 1 MB.
 MAX_ANSWER = 1_000_000
 
 #: Largest request accepted, in bytes. A record with a full description is
@@ -95,7 +95,7 @@ def write_message(stream: BinaryIO, message: dict) -> None:
 
 
 def _summaries() -> dict:
-    """The answer to ``list``, shortened if it would exceed Firefox's limit."""
+    """The answer to ``list``, shortened if it would exceed the browser's limit."""
     with open_store() as store:
         records = [{k: v for k, v in r.items() if k not in LONG_FIELDS} for r in store.list()]
     total = len(records)
@@ -174,7 +174,8 @@ def serve(inp: BinaryIO, out: BinaryIO) -> None:
 
 
 def main() -> int:
-    """Entry point of ``jobmarmot-host``, started by Firefox.
+    """Entry point of ``jobmarmot-host``, started by the browser. Its arguments are ignored:
+    Chromium passes the origin of the extension, Firefox the path of the manifest.
 
     Returns
     -------
