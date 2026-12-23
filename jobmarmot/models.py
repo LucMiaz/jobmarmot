@@ -58,6 +58,9 @@ STATUSES: dict[str, tuple[str, str]] = {
     "withdrawn": ("retirée", "négatif"),
 }
 
+#: Reason written on the form for a withdrawn application, unless there is another.
+WITHDRAWN_REASON = "Candidature retirée"
+
 #: Longest value kept per field, in characters. The description is capped by
 #: Excel (32 767 characters per cell); the others are far above real values
 #: and only stop a broken page from filling the database.
@@ -397,7 +400,7 @@ def record_to_application(rec: dict, source: str = "Extension Firefox") -> Appli
         activity_from_rate, rate_only = guess_activity(get("rate").rstrip(" %") + " %")
         activity, rate = activity_from_rate or activity, rate_only or get("rate")
     label, result = STATUSES.get(get("status"), STATUSES["applied"])
-    reason = get("reason") or ("Candidature retirée" if get("status") == "withdrawn" else "")
+    reason = get("reason") or (WITHDRAWN_REASON if get("status") == "withdrawn" else "")
     location = get("location")
     return Application(
         date=parse_date(get("date_applied")), company=get("company"),
@@ -426,6 +429,61 @@ ATTR_TO_FIELD: dict[str, str] = {
 }
 
 
+def status_of(app: Application) -> str:
+    """The status of a workbook row, one of the keys of :data:`STATUSES`.
+
+    The box "négatif" stands for two statuses. The column "Statut" tells them
+    apart, or the reason when the row was typed by hand.
+
+    Examples
+    --------
+    >>> status_of(Application(result="négatif", reason="Candidature retirée"))
+    'withdrawn'
+    """
+    if app.result == "négatif":
+        if app.at_status == STATUSES["rejected"][0]:
+            return "rejected"
+        withdrawn = "retirée" in (app.at_status, app.reason.rpartition(" ")[2])
+        return "withdrawn" if withdrawn else "rejected"
+    return {"entretien": "interview", "engagement": "hired"}.get(
+        app.result, "applied" if app.date else "saved")
+
+
+def change_status(app: Application, status: str, day: dt.date | None = None) -> dict[str, object]:
+    """What changes in a row when the user gives it another status.
+
+    Parameters
+    ----------
+    app : Application
+        The row; it is not modified.
+    status : str
+        Key of :data:`STATUSES`.
+    day : datetime.date, optional
+        Date of a refusal or of a contract that has none yet; today by default.
+        An interview gets no date, since it is usually ahead.
+
+    Returns
+    -------
+    dict of str to object
+        New values by attribute. The date of a refusal or of a contract is None
+        when it contradicts the new status.
+
+    Examples
+    --------
+    >>> change_status(Application(), "rejected", dt.date(2026, 12, 8))["rejected_date"]
+    datetime.date(2026, 12, 8)
+    """
+    label, result = STATUSES[status]
+    new: dict[str, object] = {"result": result, "at_status": label}
+    for key, owner in (("rejected_date", "rejected"), ("hired_date", "hired")):
+        new[key] = (getattr(app, key) or day or dt.date.today()) if status == owner else None
+    if status == "withdrawn":
+        new["reason"] = app.reason or WITHDRAWN_REASON
+    elif app.reason == WITHDRAWN_REASON:
+        new["reason"] = ""
+    return {key: value for key, value in new.items() if value != getattr(app, key)}
+
+
 def application_to_record(app: Application) -> dict[str, str]:
     """Convert a workbook row into a record the extension can show.
 
@@ -450,11 +508,6 @@ def application_to_record(app: Application) -> dict[str, str]:
     for attr, key in ATTR_TO_FIELD.items():
         value = getattr(app, attr)
         rec[key] = value.isoformat() if isinstance(value, dt.date) else value or ""
-    if app.result == "négatif":
-        withdrawn = "retirée" in (app.at_status, app.reason.rpartition(" ")[2])
-        rec["status"] = "withdrawn" if withdrawn else "rejected"
-    else:
-        rec["status"] = {"entretien": "interview", "engagement": "hired"}.get(
-            app.result, "applied" if app.date else "saved")
+    rec["status"] = status_of(app)
     rec["site"] = (urlsplit(app.url).hostname or "").removeprefix("www.") if app.url else ""
     return rec

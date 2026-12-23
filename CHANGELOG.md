@@ -3,9 +3,14 @@
 All notable changes to JobMarmot are listed here, newest first. Versions
 follow [semantic versioning](https://semver.org/).
 
-## 1.2 (2026-12-22)
+## 1.3 (2026-12-23)
+
+Version 1.2 was not published, because the test of its Windows installer failed.
 
 ### Added
+- Applications can be changed in the window, without opening Excel. **Modifier…** or a
+  double-click shows every value, with the description and the notes. The buttons above the
+  table, or a right-click, change the status of one or several applications at once.
 - The extension lists every application of the Excel file, also those typed by hand, read
   from a cover letter or imported from another tracker. What you change in Excel is sent
   to the extension too. **Importer de l'extension Firefox** is now **Synchroniser avec
@@ -23,7 +28,12 @@ follow [semantic versioning](https://semver.org/).
   before it uses a password store that is not protected, and warns about a server on the
   network without TLS.
 
+### Changed
+- A double-click opens the application instead of the job post, which has its own button.
+
 ### Fixed
+- A change between refused and withdrawn, which share the box *négatif*, reaches the
+  extension.
 - The window stayed on "Connexion…" when a PostgreSQL connection broke after the login, for
   instance because another program had locked the table. Every failure is now explained,
   and the window stays usable meanwhile.

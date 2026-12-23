@@ -268,6 +268,11 @@ def _edits(ws, row: Application, cols: dict[str, int], record: dict[str, str],
         if edited:
             field_name = ATTR_TO_FIELD.get(key, "status")
             patch[field_name] = wanted[field_name]
+    # Refused and withdrawn share the box "négatif": only the status differs.
+    if "at_status" in cols and seen is not None and {record["status"], wanted["status"]} == \
+            {"rejected", "withdrawn"} and _text(app.at_status) == seen.get("at_status") \
+            and _text(row.at_status) != seen.get("at_status"):
+        patch["status"] = wanted["status"]
     if patch.get("date_applied") and record["status"] == "saved":
         patch.setdefault("status", wanted["status"])
     # Some values change when they are read back ("80 %" becomes "80"): what

@@ -39,7 +39,9 @@ def main() -> int:
             error = ask(host, home, {"id": 1, "cmd": "hello"})["store_error"]
             # No server listens there; a missing driver would say "Pilote … absent".
             assert "127.0.0.1" in error, error
-        (home / "config.json").unlink()
+        # The window links the browsers when it opens. On Windows that would send the
+        # registry of this computer to the temporary folder, which is deleted below.
+        (home / "config.json").write_text('{"unlinked": true}', encoding="utf-8")
         window = subprocess.Popen([gui], env={**os.environ, "JOBMARMOT_HOME": str(home),
                                               "HOME": tmp, "USERPROFILE": tmp})
         time.sleep(10)
@@ -47,6 +49,8 @@ def main() -> int:
         window.kill()
         window.wait()
         assert alive, f"the window closed with status {window.returncode}"
+        assert not list(home.rglob("io.github.lucmiaz.jobmarmot*.json")), \
+            "the window linked the browsers to a temporary folder"
     print("ok")
     return 0
 

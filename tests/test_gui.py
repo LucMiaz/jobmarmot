@@ -179,3 +179,88 @@ def test_unprotected_password_needs_consent(window, monkeypatch):
     settings.test(save=True)
     assert questions and settings.result.cget("text") == ""
     assert "topsecret" not in (config.config_dir() / "config.json").read_text(encoding="utf-8")
+
+
+def choose_first(app):
+    """Wait for the first import, then choose its row."""
+    assert run_until(app, lambda: app.tree.get_children() and not app._busy)
+    app.tree.selection_set(app.tree.get_children()[0])
+    app.update()
+    return app.selected()[0]
+
+
+def stored():
+    with open_store() as store:
+        return store.list()[0]
+
+
+def test_status_is_changed_with_one_click(window):
+    choose_first(window)
+    assert window.status_btns["applied"].instate(["disabled"])  # its status now
+    window.status_btns["rejected"].invoke()
+    assert run_until(window, lambda: stored()["status"] == "rejected" and not window._busy)
+    assert window.tree.item(window.tree.selection()[0], "values")[4] == "négatif"  # still chosen
+    assert stored()["date_rejected"]
+    window.set_status("withdrawn")
+    assert run_until(window, lambda: stored()["status"] == "withdrawn" and not window._busy)
+
+
+def test_change_waits_for_a_running_step(window):
+    app = choose_first(window)
+    window._run("Lent", lambda: time.sleep(0.5))
+    window.save_edits([(app, {"notes": "attendu"})])
+    assert run_until(window, lambda: stored()["notes"] == "attendu")
+
+
+def test_application_is_edited_in_its_window(window):
+    choose_first(window)
+    window.edit_selected()
+    window.edit_selected()  # does not open a second one
+    editor, = window._editors.values()
+    assert editor.changes() == {}
+    editor.vars["date"].set("31.2.2027")
+    editor.save()
+    assert "n'est pas une date" in editor.message.cget("text")
+    editor.vars["date"].set("5.1.2027")
+    editor.vars["company"].set("Muster AG")
+    editor.texts["description"].insert("end", "\nPlus de texte")
+    editor.status.set("Engagement")
+    editor.status_chosen()
+    assert editor.vars["hired_date"].get()
+    editor.save()
+    assert run_until(window, lambda: not editor.winfo_exists())
+    assert run_until(window, lambda: stored()["status"] == "hired" and not window._busy)
+    assert stored()["company"] == "Muster AG" and stored()["description"].endswith("Plus de texte")
+    assert window.month.get() == "2027-01"  # follows the application
+    assert window.selected()[0].company == "Muster AG"
+
+
+def test_edits_stay_when_excel_is_open(window, monkeypatch):
+    warnings = []
+    monkeypatch.setattr(gui.messagebox, "showwarning", lambda *a, **_k: warnings.append(a))
+    choose_first(window)
+    window.edit_selected()
+    editor, = window._editors.values()
+    editor.vars["contact"].set("Frau Beispiel")
+
+    def locked(*_args):
+        raise PermissionError
+    with monkeypatch.context() as m:
+        m.setattr(gui.workbook, "save_edits", locked)
+        editor.save()
+        assert run_until(window, lambda: "Rien" in editor.message.cget("text") and warnings)
+    assert run_until(window, lambda: not window._busy)
+    editor.save()
+    assert run_until(window, lambda: stored()["contact"] == "Frau Beispiel")
+
+
+def test_closing_asks_about_unsaved_changes(window, monkeypatch):
+    choose_first(window)
+    window.edit_selected()
+    editor, = window._editors.values()
+    editor.texts["notes"].insert("end", "x")
+    monkeypatch.setattr(gui.messagebox, "askyesnocancel", lambda *_a, **_k: None)
+    window.close()
+    assert window.winfo_exists() and editor.winfo_exists()
+    monkeypatch.setattr(gui.messagebox, "askyesnocancel", lambda *_a, **_k: False)
+    assert window._close_editors() and not editor.winfo_exists()

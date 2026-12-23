@@ -4,7 +4,8 @@ The Excel workbook that holds the applications.
 The workbook is where the user checks and completes the data, and what the
 form is filled from. Columns are found by their header, so they may be moved
 and the user may add others. No function here overwrites a cell the user has
-filled; :mod:`jobmarmot.sync` handles changes coming from the extension.
+filled, except :func:`save_edits`, which writes what the user typed in the window;
+:mod:`jobmarmot.sync` handles changes coming from the extension.
 """
 
 from __future__ import annotations
@@ -332,6 +333,66 @@ def update_rows(path: Path, apps: list[Application], keys: tuple[str, ...]) -> N
                 cell.value = getattr(a, k) or None
                 if k in APP_DATES and cell.value:
                     cell.number_format = "DD.MM.YYYY"
+    save_workbook(wb, path)
+
+
+class RowNotFound(Exception):
+    """An application is no longer in the workbook; the message is for the user."""
+
+
+def _find_row(rows: list[Application], app: Application) -> Application:
+    """The row that holds *app* now, although rows may have moved in Excel.
+
+    Raises
+    ------
+    RowNotFound
+        If no row, or more than one, can be the application.
+    """
+    def content(a: Application) -> tuple:
+        return a.company, a.title, a.date, a.url
+    found = [a for a in rows if app.uid and a.uid == app.uid]
+    # The synchronisation can give a row its uid, or another one.
+    found = found or [a for a in rows if content(a) == content(app)]
+    # Two identical rows are told apart by their place.
+    found = [a for a in found if a.row == app.row] or found
+    if len(found) != 1:
+        raise RowNotFound(f"« {app.company} — {app.title} » a changé dans l'Excel entre-temps. "
+                          "Cliquez sur Actualiser, puis recommencez.")
+    return found[0]
+
+
+def save_edits(path: Path, edits: list[tuple[Application, dict[str, object]]]) -> None:
+    """Write what the user changed in the window; all of it or nothing.
+
+    Parameters
+    ----------
+    path : pathlib.Path
+        The workbook.
+    edits : list of (Application, dict)
+        Each application as it was read, and its new values by attribute. Only these
+        cells are written, so that other changes made in Excel meanwhile stay.
+
+    Raises
+    ------
+    RowNotFound
+        If an application is no longer in the workbook.
+    PermissionError
+        If the workbook is open in Excel.
+    """
+    from openpyxl import load_workbook
+    from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
+    rows, _ = load_workbook_data(path)
+    wb = load_workbook(path)
+    ws = wb[SHEET_APPS]
+    ensure_columns(ws)
+    cols = header_map(ws)
+    for app, changes in edits:
+        row = _find_row(rows, app).row
+        for key, value in changes.items():
+            if isinstance(value, str):
+                # Texts pasted from a PDF may hold characters Excel refuses.
+                value = ILLEGAL_CHARACTERS_RE.sub("", value)
+            set_cell(ws.cell(row=row, column=cols[key]), key, value)
     save_workbook(wb, path)
 
 

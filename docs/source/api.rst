@@ -40,6 +40,9 @@ Python modules
 .. automodule:: jobmarmot.workbook
    :members:
 
+.. automodule:: jobmarmot.editor
+   :members:
+
 .. automodule:: jobmarmot.form
    :members:
 

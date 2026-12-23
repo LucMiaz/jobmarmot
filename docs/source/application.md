@@ -30,6 +30,28 @@ the letters `YYYYMMDD_Employer_reference.docx`.
 **Récupérer les descriptions LinkedIn** completes rows that have a LinkedIn address but
 no description.
 
+## Changing an application
+
+Choose a row of the table.
+
+- The buttons **En suspens**, **Entretien**, **Engagement**, **Négatif** and **Retirée**
+  change its status at once. Several rows can be chosen with Ctrl or Shift.
+- **Modifier…** or a double-click opens a window with every value, the notes and the
+  description. **Ctrl+S** saves.
+- **Ouvrir l'annonce** opens the job post.
+
+A right-click on a row offers the same.
+
+![The window of an application](images/editor.png)
+
+A refusal or a contract without date gets the one of today. If you then choose another
+status, that date is erased, and the log shows what it was. Add the date of an interview
+yourself.
+
+Changes are written in the Excel file, which must be closed, and then sent to the
+extension if *À chaque ouverture* is ticked. Applications without a date are not in the
+table; change them in the extension or in Excel.
+
 ## The document of the month
 
 Choose the month, your canton and the document, then click **Générer le PDF**. The annex

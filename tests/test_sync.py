@@ -6,7 +6,7 @@ import pytest
 from openpyxl import load_workbook
 
 from jobmarmot import form, workbook
-from jobmarmot.models import SHEET_APPS, Application
+from jobmarmot.models import SHEET_APPS, Application, change_status, status_of
 from jobmarmot.storage import StoreError
 from jobmarmot.storage.sql import SQLiteStore
 from jobmarmot.sync import SHEET_STATE, STORE_LINE, sync_store
@@ -283,3 +283,21 @@ def write_letter(path):
                    + "</w:p>" for l in lines)
     with zipfile.ZipFile(path, "w") as z:
         z.writestr("word/document.xml", f"<w:document><w:body>{body}</w:body></w:document>")
+
+
+def test_changes_made_in_the_window_reach_the_extension(store, xlsx, record):
+    """Each status in turn; refused and withdrawn share the box "négatif"."""
+    uid = store.upsert(record)["uid"]
+    sync_store(xlsx, store)
+    day = dt.date(2026, 12, 20)
+    for status in ("rejected", "withdrawn", "rejected", "applied", "hired", "withdrawn", "interview"):
+        row = rows(xlsx)[0]
+        workbook.save_edits(xlsx, [(row, change_status(row, status, day))])
+        assert status_of(rows(xlsx)[0]) == status
+        report = sync_store(xlsx, store)
+        assert not report.messages and store.get(uid)["status"] == status
+        assert status_of(rows(xlsx)[0]) == status
+        assert store.get(uid)["date_rejected"] == ("2026-12-20" if status == "rejected" else "")
+        assert store.get(uid)["date_hired"] == ("2026-12-20" if status == "hired" else "")
+        assert (store.get(uid)["reason"] == "Candidature retirée") == (status == "withdrawn")
+        assert sync_store(xlsx, store).sent == 0

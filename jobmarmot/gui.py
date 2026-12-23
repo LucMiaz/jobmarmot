@@ -25,7 +25,9 @@ from . import (__version__, browsers, cantons, chromium, config, documents, fire
                importers, jobroom, linkedin, pdfforms, signature, sync, texts, update,
                workbook)
 from .dialogs import MappingWindow, SignatureWindow
-from .models import APP_NAME, EXAMPLE_SOURCE, ROWS_PER_FORM, Application, linkedin_job_id
+from .editor import STATUS_LABELS, EditWindow
+from .models import (APP_NAME, EXAMPLE_SOURCE, KEY_TO_HEADER, ROWS_PER_FORM, Application,
+                     change_status, linkedin_job_id, status_of)
 from .storage import StoreError, open_store
 
 
@@ -74,10 +76,13 @@ class App(tk.Tk):
         self.document = tk.StringVar()
         self.sign = tk.BooleanVar(value=self.cfg.get("sign", False))
         self.apps: list[Application] = []
+        self._row_apps: dict[str, Application] = {}  # by line of the table
+        self._editors: dict[int, EditWindow] = {}  # by row of the workbook
         self._busy = False
         self._calls: queue.SimpleQueue = queue.SimpleQueue()
         self._build()
         self._drain()
+        self.protocol("WM_DELETE_WINDOW", self.close)
         self.after(100, self._first_load)
 
     # ------------------------------------------------------------------ UI
@@ -168,6 +173,20 @@ class App(tk.Tk):
         self.count_lbl = ttk.Label(gen, text="")
         self.count_lbl.pack(side="right", **pad)
 
+        line = ttk.Frame(self)
+        line.pack(fill="x", padx=10, pady=(4, 0))
+        ttk.Label(line, text="Postulation choisie").pack(side="left", padx=6)
+        self.edit_btn = ttk.Button(line, text="Modifier…", command=self.edit_selected)
+        self.edit_btn.pack(side="left", padx=2)
+        self.open_btn = ttk.Button(line, text="Ouvrir l'annonce", command=self.open_link)
+        self.open_btn.pack(side="left", padx=2)
+        ttk.Label(line, text="Statut").pack(side="left", padx=(16, 4))
+        self.status_btns = {}
+        for status, label in STATUS_LABELS.items():
+            self.status_btns[status] = ttk.Button(
+                line, text=label, command=lambda s=status: self.set_status(s))
+            self.status_btns[status].pack(side="left", padx=2)
+
         mid = ttk.Frame(self)
         mid.pack(fill="both", expand=True, padx=10, pady=4)
         cols = ("date", "company", "title", "activity", "result", "desc")
@@ -181,7 +200,12 @@ class App(tk.Tk):
         self.tree.configure(yscrollcommand=sb.set)
         self.tree.pack(side="left", fill="both", expand=True)
         sb.pack(side="right", fill="y")
-        self.tree.bind("<Double-1>", self.open_link)
+        self.tree.bind("<<TreeviewSelect>>", lambda _e: self._show_choice())
+        self.tree.bind("<Double-1>", lambda e: self.tree.identify_row(e.y) and self.edit_selected())
+        self.tree.bind("<Return>", lambda _e: self.edit_selected())
+        self.row_menu = tk.Menu(self, tearoff=False)
+        # The right button is number 2 on macOS and 3 elsewhere.
+        self.tree.bind("<Button-2>" if sys.platform == "darwin" else "<Button-3>", self._open_row_menu)
 
         self.log = tk.Text(self, height=7, wrap="word", state="disabled", font=("Consolas", 9))
         self.log.pack(fill="x", padx=10, pady=(4, 10))
@@ -248,24 +272,39 @@ class App(tk.Tk):
         self.say(f"Fichier créé: {p}")
         return True
 
-    def _run(self, label: str, work, done=None):
-        """Run work() in a thread so the window stays responsive."""
+    def _run(self, label: str, work, done=None, failed=None):
+        """Run work() in a thread so the window stays responsive.
+
+        Then call done(result), or failed() after an error, in the window's thread.
+        Nothing happens while another step is running.
+        """
         if self._busy:
             return
         self._busy = True
         self.config(cursor="watch")
         self.say(f"— {label}…")
 
+        def error():
+            if failed:
+                self._post(failed)
+
         def target():
             try:
                 res = work()
                 if done:
                     self._post(lambda: done(res))
+            except workbook.RowNotFound as exc:
+                message = str(exc)  # exc itself is gone when the window shows it
+                self.say(message)
+                self._post(lambda: messagebox.showwarning(APP_NAME, message))
+                error()
             except PermissionError:
+                error()
                 self.say("Le fichier Excel est ouvert ailleurs: fermez-le puis recommencez.")
                 self._post(lambda: messagebox.showwarning(
                     APP_NAME, "Fermez le fichier Excel puis recommencez."))
             except Exception as exc:  # show everything to the user
+                error()
                 self.say(f"Erreur: {exc}")
                 self.say(traceback.format_exc(limit=3))
             finally:
@@ -311,14 +350,114 @@ class App(tk.Tk):
         if self._ensure_workbook():
             open_path(self.path())
 
-    def open_link(self, _event):
-        """Open the job post of the row that was double-clicked."""
-        sel = self.tree.selection()
-        if not sel:
+    def selected(self) -> list[Application]:
+        """The applications chosen in the table."""
+        return [self._row_apps[i] for i in self.tree.selection()]
+
+    def _show_choice(self):
+        """Enable the buttons that make sense for the chosen rows."""
+        chosen = self.selected()
+        one = len(chosen) == 1
+        self.edit_btn.state(["!disabled" if one else "disabled"])
+        self.open_btn.state(["!disabled" if one and chosen[0].url else "disabled"])
+        for status, button in self.status_btns.items():
+            useful = any(status_of(a) != status for a in chosen)
+            button.state(["!disabled" if useful else "disabled"])
+
+    def _open_row_menu(self, event):
+        """Offer the same actions at the row under the pointer."""
+        row = self.tree.identify_row(event.y)
+        if not row:
             return
-        a = self._row_apps.get(sel[0])
-        if a and a.url:
-            webbrowser.open(a.url)
+        if row not in self.tree.selection():
+            self.tree.selection_set(row)
+            self._show_choice()  # the event of Tk only comes later
+        menu = self.row_menu
+        menu.delete(0, "end")
+
+        def add(label, button, command):
+            menu.add_command(label=label, command=command, state="disabled"
+                             if button.instate(["disabled"]) else "normal")
+        add("Modifier…", self.edit_btn, self.edit_selected)
+        add("Ouvrir l'annonce", self.open_btn, self.open_link)
+        menu.add_separator()
+        for status, label in STATUS_LABELS.items():
+            add(label, self.status_btns[status], lambda s=status: self.set_status(s))
+        menu.tk_popup(event.x_root, event.y_root)
+
+    def open_link(self):
+        """Open the job post of the chosen row."""
+        chosen = self.selected()
+        if chosen and chosen[0].url:
+            webbrowser.open(chosen[0].url)
+
+    def edit_selected(self):
+        """Open the chosen application in a window of its own."""
+        chosen = self.selected()
+        if len(chosen) != 1:
+            return
+        a = chosen[0]
+        window = self._editors.get(a.row)
+        if window and window.winfo_exists():
+            window.lift()
+            window.focus_set()
+            return
+        self._editors[a.row] = EditWindow(
+            self, a, lambda changes, done, failed: self.save_edits([(a, changes)], done, failed))
+
+    def set_status(self, status: str):
+        """Give the chosen applications another status."""
+        edits = [(a, change_status(a, status)) for a in self.selected() if status_of(a) != status]
+        if any(w.winfo_exists() for a, _ in edits if (w := self._editors.get(a.row))):
+            messagebox.showinfo(APP_NAME, "Cette postulation est ouverte dans une autre fenêtre. "
+                                "Changez son statut là-bas, ou fermez-la d'abord.")
+        elif edits:
+            self.save_edits(edits)
+
+    def save_edits(self, edits, done=None, failed=None):
+        """Write changes in the workbook, then send them to the extension.
+
+        Parameters
+        ----------
+        edits : list of (Application, dict)
+            As for :func:`jobmarmot.workbook.save_edits`.
+        done, failed : callable, optional
+            Called without argument at the end.
+        """
+        if self._busy:
+            # A synchronisation may be running: the change waits for its end.
+            self.after(100, lambda: self.save_edits(edits, done, failed))
+            return
+        path = self.path()
+
+        def finish(_result):
+            for a, changes in edits:
+                # A date that is erased or a status that is changed can be
+                # restored from this line of the log.
+                parts = [f"{KEY_TO_HEADER[k]} « {self._short(getattr(a, k))} » → « {self._short(v)} »"
+                         for k, v in changes.items() if k != "at_status"]
+                self.say(f"{a.company}: {', '.join(parts) or changes.get('at_status', '')}")
+                if changes.get("date"):
+                    self.month.set(changes["date"].strftime("%Y-%m"))
+            if done:
+                done()
+            self._changed()
+        self._run("Modification", lambda: workbook.save_edits(path, edits), finish, failed)
+
+    @staticmethod
+    def _short(value) -> str:
+        text = value.strftime("%d.%m.%Y") if isinstance(value, dt.date) else str(value or "")
+        text = " ".join(text.split())
+        return text if len(text) <= 40 else text[:39] + "…"
+
+    def _close_editors(self) -> bool:
+        """Close the windows of applications; False if one holds changes to keep."""
+        return all(window.close() for window in self._editors.values() if window.winfo_exists())
+
+    def close(self):
+        """Close the application, unless a window holds changes to keep."""
+        if self._close_editors():
+            self.destroy()
 
     def save_identity(self):
         """Store the name and AVS number in the workbook."""
@@ -356,7 +495,8 @@ class App(tk.Tk):
         self.refresh_table()
 
     def refresh_table(self):
-        """Show the applications of the selected month."""
+        """Show the applications of the selected month; the choice is kept."""
+        chosen = {a.row for a in self.selected()}
         self.tree.delete(*self.tree.get_children())
         self._row_apps = {}
         rows = workbook.apps_for_month(self.apps, self.month.get()) if self.month.get() else []
@@ -364,8 +504,13 @@ class App(tk.Tk):
             iid = self.tree.insert("", "end", values=(
                 a.date.strftime("%d.%m.%Y"), a.company, a.title,
                 (a.activity + (f" {a.rate}%" if a.rate else "")).strip(),
-                a.result, "oui" if a.description else "—"))
+                "retirée" if status_of(a) == "withdrawn" else a.result,
+                "oui" if a.description else "—"))
             self._row_apps[iid] = a
+        self.tree.selection_set([i for i, a in self._row_apps.items() if a.row in chosen])
+        if self.tree.selection():
+            self.tree.see(self.tree.selection()[0])
+        self._show_choice()
         n = len(rows)
         size = {"orp": ROWS_PER_FORM, "list": n}.get(self.chosen().kind) or next(
             (f.rows for f in pdfforms.saved_forms() if f.title == self.chosen().name), 0) or n
@@ -705,6 +850,8 @@ class App(tk.Tk):
 
     def _install(self, release: update.Release):
         """Download the new version, start its installer and close."""
+        if not self._close_editors():
+            return
         def work():
             try:
                 return update.download(release)

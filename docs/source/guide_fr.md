@@ -38,8 +38,10 @@ l'application, et la page change toute seule dès que tout est relié.
 2. Cliquez sur **Compléter depuis les lettres** pour ajouter les personnes de contact,
    les adresses et les références lues dans vos lettres de motivation, nommées
    `AAAAMMJJ_Employeur_reference.docx`.
-3. Contrôlez l'Excel. Ce que vous y modifiez arrive aussi dans l'extension à la
-   synchronisation suivante.
+3. Contrôlez les postulations. Choisissez une ligne et cliquez sur son nouveau statut, par
+   exemple **Entretien** ou **Négatif**. Un double-clic ouvre toutes les données, avec la
+   description et les notes. Vous pouvez aussi les modifier dans l'Excel. Tout arrive dans
+   l'extension à la synchronisation suivante.
 4. Choisissez le mois et cliquez sur **Générer le PDF**.
 5. Vérifiez le PDF et envoyez-le au plus tard le 5 du mois suivant.
 

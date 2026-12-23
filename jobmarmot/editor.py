@@ -1,0 +1,227 @@
+"""Window in which one application is corrected, without opening Excel."""
+
+from __future__ import annotations
+
+import dataclasses
+import datetime as dt
+import tkinter as tk
+import webbrowser
+from tkinter import messagebox, ttk
+
+from .models import (ACTIVITIES, APP_DATES, APP_NAME, KEY_TO_HEADER, MAX_LENGTH, MODES, YESNO,
+                     Application, change_status, parse_date, status_of)
+
+#: Statuses offered, with the words of the form 716.007. A post that is only
+#: saved has no date and is not listed in the main window.
+STATUS_LABELS: dict[str, str] = {
+    "applied": "En suspens", "interview": "Entretien", "hired": "Engagement",
+    "rejected": "Négatif", "withdrawn": "Retirée",
+}
+
+#: Lines of entries: attributes of :class:`~jobmarmot.models.Application`, two on a line.
+JOB_FIELDS = (("title",), ("company", "address"), ("contact", "phone"), ("ref", "url"),
+              ("activity", "rate"), ("mode", "assigned"))
+FOLLOW_UP_FIELDS = (("date", "interview_date"), ("rejected_date", "hired_date"))
+
+#: Entries with a list of values; the others are free text.
+CHOICES = {"activity": ["", *ACTIVITIES], "mode": MODES, "assigned": YESNO}
+
+
+def as_text(value) -> str:
+    """A value as the window shows it; dates as ``dd.mm.yyyy``."""
+    return value.strftime("%d.%m.%Y") if isinstance(value, dt.date) else str(value or "")
+
+
+class EditWindow(tk.Toplevel):
+    """Every value of one application, with a button to save them.
+
+    Parameters
+    ----------
+    parent : tkinter.Misc
+        The main window.
+    app : Application
+        The application to show. It is not changed.
+    save : callable
+        Called with the changed attributes (dict), then with a function to call
+        once they are written, and with another one to call if that fails. The window
+        stays open until then, so that nothing typed is lost.
+    """
+
+    def __init__(self, parent, app: Application, save):
+        super().__init__(parent)
+        self.app, self._save = app, save
+        self.title(f"{app.company or 'Postulation'} — {app.title}"[:90])
+        self.geometry("820x640")
+        self.minsize(680, 520)
+        self.transient(parent)
+        self.vars: dict[str, tk.StringVar] = {}
+        self.texts: dict[str, tk.Text] = {}
+        self.status = tk.StringVar(
+            value=STATUS_LABELS.get(status_of(app), STATUS_LABELS["applied"]))
+        self._build()
+        self._initial, self._first_status = self.values(), self.status.get()
+        self.protocol("WM_DELETE_WINDOW", self.close)
+        self.bind("<Escape>", lambda _e: self.close())
+        self.bind("<Control-s>", lambda _e: self.save())
+
+    # ------------------------------------------------------------------ UI
+    def _build(self):
+        # The buttons are placed first, so that the texts never push them out.
+        foot = ttk.Frame(self)
+        foot.pack(side="bottom", fill="x", padx=10, pady=8)
+        self.save_btn = ttk.Button(foot, text="Enregistrer", command=self.save)
+        self.save_btn.pack(side="right", padx=6)
+        ttk.Button(foot, text="Annuler", command=self.close).pack(side="right", padx=6)
+        self.message = ttk.Label(foot, foreground="#b3261e", wraplength=540, justify="left")
+        self.message.pack(side="left", padx=6)
+
+        follow = ttk.LabelFrame(self, text="Suivi")
+        follow.pack(fill="x", padx=10, pady=(10, 4))
+        ttk.Label(follow, text="Statut").grid(row=0, column=0, sticky="w", padx=6, pady=3)
+        box = ttk.Combobox(follow, textvariable=self.status, state="readonly", width=16,
+                           values=list(STATUS_LABELS.values()))
+        box.grid(row=0, column=1, sticky="w", padx=6, pady=3)
+        box.bind("<<ComboboxSelected>>", lambda _e: self.status_chosen())
+        self._entry(follow, "reason", 0, 2)
+        self._lines(follow, FOLLOW_UP_FIELDS, 1)
+
+        job = ttk.LabelFrame(self, text="Poste")
+        job.pack(fill="x", padx=10, pady=4)
+        self._lines(job, JOB_FIELDS, 0)
+        ttk.Button(job, text="Ouvrir", command=self.open_link).grid(
+            row=[("url" in line) for line in JOB_FIELDS].index(True), column=4, padx=(0, 6))
+
+        self._text("notes", 3, expand=False)
+        self._text("description", 8, expand=True)
+
+    def _lines(self, frame, lines, first: int):
+        for r, keys in enumerate(lines, start=first):
+            for i, key in enumerate(keys):
+                self._entry(frame, key, r, 2 * i, span=3 if len(keys) == 1 else 1)
+        frame.columnconfigure(1, weight=1)
+        frame.columnconfigure(3, weight=1)
+
+    def _entry(self, frame, key: str, row: int, column: int, span: int = 1):
+        var = self.vars[key] = tk.StringVar(value=as_text(getattr(self.app, key)))
+        ttk.Label(frame, text="Postulée le" if key == "date" else KEY_TO_HEADER[key]).grid(
+            row=row, column=column, sticky="w", padx=6, pady=3)
+        if key in CHOICES:
+            widget = ttk.Combobox(frame, textvariable=var, state="readonly", width=16,
+                                  values=CHOICES[key])
+        else:
+            widget = ttk.Entry(frame, textvariable=var, width=12 if key in APP_DATES else 30)
+        short = key in CHOICES or key in APP_DATES
+        widget.grid(row=row, column=column + 1, columnspan=span, padx=6, pady=3,
+                    sticky="w" if short else "ew")
+
+    def _text(self, key: str, height: int, expand: bool):
+        frame = ttk.LabelFrame(self, text=KEY_TO_HEADER[key])
+        frame.pack(fill="both" if expand else "x", expand=expand, padx=10, pady=4)
+        text = self.texts[key] = tk.Text(frame, height=height, wrap="word", undo=True,
+                                         font="TkDefaultFont")
+        bar = ttk.Scrollbar(frame, orient="vertical", command=text.yview)
+        text.configure(yscrollcommand=bar.set)
+        bar.pack(side="right", fill="y")
+        text.pack(side="left", fill="both", expand=True)
+        text.insert("1.0", getattr(self.app, key))
+        text.edit_reset()  # Ctrl+Z must not empty the text that was there
+
+    # ------------------------------------------------------------- content
+    def values(self) -> dict[str, str]:
+        """What the window shows now, by attribute."""
+        shown = {key: var.get().strip() for key, var in self.vars.items()}
+        shown.update({key: t.get("1.0", "end").strip() for key, t in self.texts.items()})
+        return shown
+
+    def _status(self) -> str:
+        return next(k for k, label in STATUS_LABELS.items() if label == self.status.get())
+
+    def status_chosen(self):
+        """Fill in what the new status implies, where the user sees it."""
+        shown = self.values()
+        now = dataclasses.replace(self.app, reason=shown["reason"], **{
+            key: parse_date(shown[key]) for key in ("rejected_date", "hired_date")})
+        for key, value in change_status(now, self._status()).items():
+            if key in self.vars:
+                self.vars[key].set(as_text(value))
+
+    def changes(self) -> dict[str, object]:
+        """The attributes the user changed, with their new values.
+
+        Raises
+        ------
+        ValueError
+            If a value is not usable; the message is for the user.
+        """
+        out: dict[str, object] = {}
+        for key, text in self.values().items():
+            if text == self._initial[key]:
+                continue
+            value: object = text
+            if key in APP_DATES:
+                value = parse_date(text)
+                if text and value is None:
+                    raise ValueError(f"« {text} » n'est pas une date (jj.mm.aaaa).")
+                if key == "date" and value is None:
+                    raise ValueError("La date de la postulation est nécessaire au formulaire.")
+            elif key == "rate":
+                value = text.rstrip(" %")
+            elif key == "url" and text and not text.startswith(("http://", "https://")):
+                value = "https://" + text
+            elif len(text) > MAX_LENGTH.get(key, len(text)):
+                raise ValueError(f"{KEY_TO_HEADER[key]}: {len(text)} caractères, au plus "
+                                 f"{MAX_LENGTH[key]} sont possibles dans Excel.")
+            out[key] = value
+        if not self.vars["company"].get().strip() and not self.vars["title"].get().strip():
+            raise ValueError("Indiquez au moins l'entreprise ou le poste.")
+        if self.status.get() != self._first_status:
+            new = change_status(self.app, self._status())
+            out.update({key: new[key] for key in ("result", "at_status") if key in new})
+        return out
+
+    # ------------------------------------------------------------- actions
+    def open_link(self):
+        """Open the address shown, even before it is saved."""
+        url = self.vars["url"].get().strip()
+        if url:
+            webbrowser.open(url if url.startswith(("http://", "https://")) else "https://" + url)
+
+    def save(self):
+        """Have the changes written; the window closes once they are."""
+        if self.save_btn.instate(["disabled"]):
+            return  # Ctrl+S while the previous request is still running
+        try:
+            changes = self.changes()
+        except ValueError as exc:
+            self.message.configure(text=str(exc))
+            return
+        if not changes:
+            self.destroy()
+            return
+        self.message.configure(text="")
+        self.save_btn.state(["disabled"])
+        self._save(changes, self.destroy, self._failed)
+
+    def _failed(self):
+        if self.winfo_exists():
+            self.save_btn.state(["!disabled"])
+            self.message.configure(
+                text="Rien n'a été enregistré. Vos modifications sont encore ici.")
+
+    def close(self) -> bool:
+        """Close the window, asking first if something was changed.
+
+        Returns
+        -------
+        bool
+            Whether the window is closed.
+        """
+        if self.values() != self._initial or self.status.get() != self._first_status:
+            answer = messagebox.askyesnocancel(APP_NAME, "Enregistrer les modifications ?",
+                                               parent=self)
+            if answer:
+                self.save()
+            if answer is not False:
+                return False
+        self.destroy()
+        return True
