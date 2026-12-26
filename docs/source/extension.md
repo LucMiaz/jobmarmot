@@ -51,7 +51,8 @@ applications**, to add these dates later. *Add by hand* there records an applica
 without a web page. The list also holds the applications of the Excel file, once the
 application on your computer has been opened or has synchronised.
 
-A post saved without a date of application stays out of the ORP form.
+A post saved without a date of application stays out of the ORP form. The application lists it
+among the posts kept, under **Job posts → Posts found…**, see [New job posts](search.md).
 
 (job-room)=
 ## Job-Room
@@ -89,6 +90,7 @@ To keep the form open while you read the page, click ⧉: it opens in a tab.
 | Site | What is read |
 | --- | --- |
 | Sites with schema.org *JobPosting* data, as published for search engines | All fields, reliably |
+| job-room.ch, jobs.sbb.ch | All fields the page shows |
 | LinkedIn, Indeed, jobs.ch, jobup.ch | Title, employer, place and description from known parts of the page |
 | Any other site | Headings, "Label: value" lines, contact section, Swiss postcodes, federal references (`JRQ$…`) |
 

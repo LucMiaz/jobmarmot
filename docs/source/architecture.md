@@ -49,6 +49,15 @@ that agrees, and decides:
 
 Two different values within 0.1 of each other are marked as well.
 
+## New posts
+
+`sources.py` reads the sites, one class for each kind, and returns posts of one form
+(`posts.Post`) with all their languages. `posts.py` compares them with the words of the user on
+this computer, and `postwindow.py` shows them. `webpage.py` reads the pages the user adds in
+`searchpages.py`, by guessing which links are posts. To add a site, first check that its `robots.txt`
+and its terms allow it. Then add a class with a method `read`, or a `Feed`, to `SOURCES`, and a
+test with an answer of the same form that holds invented posts.
+
 ## Drafts
 
 Browsers destroy the popup without telling it. The popup therefore sends the whole form

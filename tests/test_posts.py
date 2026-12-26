@@ -1,0 +1,163 @@
+"""Which posts fit, and what is remembered about them."""
+
+import datetime as dt
+
+import pytest
+
+from jobmarmot import posts
+from jobmarmot.models import Application
+from jobmarmot.posts import Post, PostBox, Search, Version, match
+
+TODAY = dt.date(2027, 1, 4)
+
+
+def library_post(**changes) -> Post:
+    """A post in two languages, as the federal portal has them."""
+    values = {"closes": "2027-01-20", "cantons": ["BE", "JU"], "low": 80, "high": 100,
+              "published": "2027-01-02", "ref": "JRQ$540-99999", **changes}
+    return Post("jobs.admin.ch:99999", "jobs.admin.ch", {
+        "de": Version("Fachperson RFID-Technik", "Bundesamt für Beispiele BFB", "Ittigen",
+                      "https://jobs.example/de/1", "Technik für Bibliotheken"),
+        "fr": Version("Spécialiste en étiquettes RFID", "Office fédéral des exemples OFEX",
+                      "Ittigen", "https://jobs.example/fr/1", "Fonds anciens et prêts",
+                      "Gérer les fonds anciens.")}, **values)
+
+
+@pytest.mark.parametrize("word, text, found", [
+    ("RFID", "Lesegeräte RFIA", False),  # one letter differs
+    ("RFID", "RFID-Etiketten", True),
+    ("rfid", "Lecteurs RFID.", True),
+    ("fonds anciéns", "des Fonds\nanciens", True),
+    ("Biblioth", "Bibliotheken", False),
+    ("Biblioth*", "die Bibliotheken", True),
+    ("*schutz", "Kulturschutz", True),
+    ("data scientist", "Data-Scientist (80 %)", True),
+    ("R", "Mitarbeiter", False),
+    ("C++", "Kenntnisse in C++", True),
+    ("Bücher", "sachbearbeiter buecher", True),  # from the address of a post
+])
+def test_words_are_exact(word, text, found):
+    assert bool(posts.found_in([word], text)) is found
+
+
+def test_a_word_without_letters_finds_nothing():
+    assert posts.pattern("*") is None and posts.found_in(["*", "-"], "tout") == []
+
+
+def test_places_to_colour_fit_the_original_text():
+    text = "Straße, Œuvre: Böden und BÖDEN"
+    assert [text[a:b] for a, b in posts.spans(["böden"], text)] == ["Böden", "BÖDEN"]
+
+
+def test_the_title_counts_more_and_the_language_is_chosen():
+    hit = match(library_post(), Search(words=["RFID", "Biblioth*", "anciens"]), "fr", TODAY)
+    # "Biblioth*" is only in the German version, "anciens" only in the French one.
+    assert (hit.in_title, hit.in_text) == (["RFID"], ["Biblioth*", "anciens"])
+    assert hit.score == 5 and hit.language == "fr"
+    # A word of one version only shows that version, whatever the language of the user.
+    assert match(library_post(), Search(words=["Biblioth*"]), "fr", TODAY).language == "de"
+
+
+@pytest.mark.parametrize("post, search", [
+    ({"closes": "2027-01-03"}, {}),
+    ({}, {"cantons": ["GE"]}),
+    ({"low": 100}, {"high": 90}),
+    ({"abroad": True, "cantons": []}, {"abroad": False}),
+    ({}, {"exclude": ["Fachperson"]}),  # in one of the versions is enough
+])
+def test_filters_hide_a_post(post, search):
+    assert match(library_post(**post), Search(words=["RFID"], **search), today=TODAY) is None
+
+
+def test_what_a_post_does_not_say_never_hides_it():
+    post = library_post(closes="", cantons=[], low=0, high=0)
+    assert match(post, Search(words=["RFID"], cantons=["GE"], low=50, high=60), today=TODAY)
+
+
+@pytest.mark.parametrize("app, known", [
+    ({"url": "https://jobs.example/de/1?utm_source=mail"}, True),
+    ({"ref": "JRQ-540-99999"}, True),
+    ({"company": "office federal des exemples OFEX", "title": "spécialiste en étiquettes RFID"},
+     True),
+    ({"ref": "JRQ$540-999991"}, False),
+    ({"company": "Office fédéral des exemples OFEX", "title": "Autre poste"}, False),
+])
+def test_applications_already_made_are_recognised(app, known):
+    assert posts.is_applied(library_post(), [Application(**app)]) is known
+
+
+def test_decisions_are_remembered(home):
+    search, box = Search(words=["RFID"]), PostBox.load()
+    post = library_post(closes="")
+    box.replace({post.key: post}, TODAY)
+    assert [m.post.key for m in box.matches(search, [])] == [post.key]
+    box.keep(post)
+    box.save()
+    box = PostBox.load()
+    assert box.matches(search, []) == [] and box.last == TODAY.isoformat()
+    # The site removes a closed post, the user still wants it.
+    box.replace({}, TODAY)
+    assert [m.post for m in box.chosen("kept", search, [])] == [post]
+    assert box.chosen("kept", search, [Application(ref="JRQ$540-99999")]) == []
+    box.dismiss(post)
+    assert box.chosen("kept", search, []) == [] and box.chosen("dismissed", search, []) == []
+    box.replace({post.key: post}, TODAY)
+    assert box.matches(search, []) == [] and len(box.chosen("dismissed", search, [])) == 1
+    box.put_back(post)
+    assert len(box.matches(search, [])) == 1
+    (home / "posts.json").write_text('{"kept": {"x": {"nothing": 1}}}')
+    assert PostBox.load().kept == {}  # damaged: better empty than no window
+
+
+def test_a_vacancy_on_two_sites_is_listed_once():
+    box, first = PostBox(), library_post(closes="")
+    copy = Post("feed:1", "feed", {"": Version(
+        first.versions["fr"].title, first.versions["fr"].company, url="https://b.example")})
+    box.posts = {first.key: first, copy.key: copy}
+    assert [m.post.key for m in box.matches(Search(words=["RFID"]), [])] == [first.key]
+
+
+def test_a_post_saved_in_the_browser_counts_as_kept(record):
+    saved = posts.from_record({"uid": "url:job-room.ch/job-search/1", **{
+        **record, "url": "https://www.job-room.ch/job-search/1", "status": "saved"}})
+    box = PostBox()
+    box.saved = {saved.key: saved}
+    (hit,) = box.chosen("kept", Search(), [])
+    app = posts.as_application(hit.post, hit.version, TODAY)
+    assert (app.company, app.rate, app.url) == (
+        "Exemple SA", "80-100", "https://www.job-room.ch/job-search/1")
+    # The same post read from its site is not proposed again.
+    twin = Post("x:1", "x", {"": Version("RFID", url="https://job-room.ch/job-search/1")})
+    box.posts = {"x:1": twin}
+    assert box.matches(Search(words=["RFID"]), []) == []
+    box.dismiss(saved)
+    assert box.chosen("kept", Search(), []) == []
+    assert len(box.chosen("dismissed", Search(), [])) == 1
+
+
+def test_application_from_a_post():
+    app = posts.as_application(library_post(), library_post().version("fr"), TODAY)
+    assert (app.date, app.activity, app.rate, app.ref) == (
+        TODAY, "plein temps", "80-100", "JRQ$540-99999")
+    assert app.description == "Gérer les fonds anciens."
+
+
+def test_only_real_closing_dates_are_shown():
+    assert posts.shown_deadline(library_post(), TODAY) == dt.date(2027, 1, 20)
+    assert posts.shown_deadline(library_post(closes="2028-12-20"), TODAY) is None
+
+
+def test_cantons_are_checked():
+    with pytest.raises(ValueError, match="XY"):
+        posts.canton_codes("BE, XY")
+
+
+def test_sites_of_the_settings():
+    """An entry edited by hand is dropped, and feeds of the first form are kept."""
+    whole = {"url": "https://muster.example/jobs", "name": "Muster", "kind": "page"}
+    search = Search.from_config({"search": {
+        "words": ["RFID"], "sites": [whole, {"url": "https://x.example"}],
+        "feeds": ["https://muster.example/rss"], "unknown": 1}})
+    assert search.words == ["RFID"]
+    assert search.sites == [whole, {"url": "https://muster.example/rss", "kind": "feed",
+                                    "name": "https://muster.example/rss"}]

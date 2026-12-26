@@ -70,7 +70,8 @@ def _class_text(page: str, css: str) -> str:
     return p.text()
 
 
-def _html_to_text(fragment: str) -> str:
+def html_to_text(fragment: str) -> str:
+    """The text of a piece of HTML, with its paragraphs and lists."""
     p = _ClassText("__root__")
     p.feed(f'<div class="__root__">{fragment}</div>')
     return p.text()
@@ -107,7 +108,7 @@ def fetch_linkedin_job(url: str, timeout: int = 20) -> dict:
                 continue
             if isinstance(ld, dict) and ld.get("@type") == "JobPosting":
                 out.setdefault("title", ld.get("title", ""))
-                out.setdefault("description", _html_to_text(html.unescape(ld.get("description", ""))))
+                out.setdefault("description", html_to_text(html.unescape(ld.get("description", ""))))
                 org = ld.get("hiringOrganization") or {}
                 out.setdefault("company", org.get("name", "") if isinstance(org, dict) else "")
                 loc = ld.get("jobLocation") or {}

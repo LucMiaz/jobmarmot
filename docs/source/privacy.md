@@ -19,13 +19,17 @@ It keeps your applications, name, AVS number, signature and forms in files on yo
 computer. If you choose a MariaDB or PostgreSQL server, the applications go to that server,
 which you name yourself; see [Who can read the password](storage.md#password).
 
-It connects to the Internet in two cases only:
+It connects to the Internet in three cases only:
 
 - **github.com**, once a day, to read the number of the latest version, and to download an
   update when you ask for it. GitHub sees your IP address, as for any visit. The menu
   **Settings** turns the daily check off.
 - **linkedin.com**, when you click **Fetch the LinkedIn descriptions**, to read the
   public pages of the posts you saved.
+- **The job sites you have ticked or added** under **Sites and RSS feeds…**, once a day, to read their
+  posts. This only starts once you have given words to look for. The words never leave your
+  computer: JobMarmot reads the whole lists and compares them itself. The sites see your IP
+  address and the name JobMarmot.
 
 ## Removing your data
 

@@ -184,6 +184,29 @@
         description: [0.85, '[data-cy="vacancy-description"]'],
       },
     },
+    {
+      // The page is built by a script: it has no schema.org data, and its title is
+      // "Search job" whatever the post.
+      host: /(^|\.)job-room\.ch$/,
+      root: "alv-job-detail",
+      fields: {
+        title: [0.95, '[data-test="jobAdHeader"]', ".job-title"],
+        company: [0.95, "alv-job-content .job-company", ".address-name"],
+        rate: [0.95, ".badge-workload"],
+        description: [0.95, "alv-job-content .job-description"],
+      },
+      extra: readJobRoom,
+    },
+    {
+      host: /^jobs\.admin\.ch$/,
+      fields: {},
+      extra: readConfederation,
+    },
+    {
+      host: /^jobs\.sbb\.ch$/,
+      fields: {},
+      extra: readRailways,
+    },
   ];
 
   /** What LinkedIn shows outside of stable class names. */
@@ -207,6 +230,64 @@
       const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
       // Weeks and months are rounded by LinkedIn, so the day is uncertain.
       add("date_applied", iso, n > 1 ? 0.4 : 0.7, "site:applied");
+    }
+  }
+
+  /** What the Job-Room of the unemployment insurance shows beside the text. */
+  function readJobRoom(root) {
+    const town = (s) => line(s).replace(/\s*\([A-Z]{2}\)$/, ""); // "2942 Alle (JU)"
+    add("location", town(root.querySelector(".badge-job-workplace")?.textContent), 0.95, "site");
+    // The employer may have its address elsewhere; the form 716.007 asks for that one.
+    const address = root.querySelector("alv-post-address address");
+    if (address) {
+      const name = line(address.querySelector(".address-name")?.textContent);
+      add("location", blockText(address).split("\n").map(line).filter((t) => t && t !== name)
+        .join(", "), 0.55, "site:employer");
+    }
+    // Panels under the text: application by post or phone, contact person, reference.
+    for (const item of root.querySelectorAll("alv-list-item-content")) {
+      const label = line(item.querySelector("strong")?.textContent);
+      const value = blockText(item).split("\n").map(line).filter((t) => t && t !== label);
+      if (!value.length) continue;
+      if (/kontakt|contact|contatto/i.test(label)) add("contact", value[0], 0.85, "site");
+      if (/referen|r[ée]f[ée]ren|nummer|num[ée]ro|numero|number/i.test(label)) {
+        add("ref", value.join(" "), 0.85, "site");
+      }
+    }
+    // "mailto:?body=…" is the button that sends the address of the page to a friend.
+    const links = [...root.querySelectorAll('a[href^="tel:"], a[href^="mailto:"]')]
+      .map((a) => decodeURIComponent(a.getAttribute("href").replace(/^\w+:/, "").split("?")[0]).trim());
+    add("contact_info", [...new Set(links.filter(Boolean))].join(", "), 0.9, "site");
+  }
+
+  /** The federal portal: "Spécialiste en … - Office fédéral de l'environnement OFEV". */
+  function readConfederation() {
+    const at = document.title.lastIndexOf(" - ");
+    if (at > 0) add("company", document.title.slice(at + 3), 0.95, "site");
+    // "Ittigen, Suisse | 80-80% |"
+    const m = document.body.innerText.match(/\b(\d{2,3})\s*-\s*(\d{2,3})\s*%/);
+    if (m) add("rate", m[1] === m[2] ? `${m[1]}%` : `${m[1]}-${m[2]}%`, 0.9, "site");
+  }
+
+  /** The SBB give Bern, their seat, as the place of every post in the schema.org data. */
+  function readRailways() {
+    const lines = (document.body.innerText || "").split("\n").map(line);
+    // "Olten / Work Smart, 01.03.2027 oder nach Vereinbarung, 60-100%"
+    const head = lines.find((t) => /^\p{Lu}[^,]{1,60},.*\d{2,3}\s*%$/u.test(t));
+    if (head) {
+      delete found.location;
+      add("location", head.split(/,|\s\/\s/)[0], 0.95, "site");
+      add("rate", head.match(/\d{2,3}(?:\s*[-–]\s*\d{2,3})?\s*%$/)?.[0], 0.95, "site");
+    }
+    if (found.company) found.company = [];
+    add("company", "SBB CFF FFS", 0.95, "site");
+    add("ref", document.body.innerText.match(/\bJob ID:? (\d{4,})/)?.[1], 0.95, "site");
+    // The person stands right below the number, before the recruiting service.
+    const at = lines.findIndex((t) => /^Job ID:? \d/.test(t));
+    const near = lines.slice(at + 1, at + 5).filter(Boolean);
+    if (at >= 0 && /^\p{Lu}[\p{L}'’.-]+ \p{Lu}/u.test(near[0] ?? "")) {
+      add("contact", near[0].split(",")[0], 0.9, "site");
+      add("contact_info", near[1]?.match(/\+?\s?\d[\d\s]{8,}\d/)?.[0], 0.9, "site");
     }
   }
 

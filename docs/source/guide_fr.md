@@ -13,11 +13,39 @@
      formulaire 716.007, qui est le même dans toute la Suisse. Pour l'allemand et l'italien,
      JobMarmot vous demande une fois le fichier officiel.
    - La **base de données**. SQLite convient sans réglage.
+   - Les **mots à trouver** dans les nouvelles annonces, et les **sites** à lire. Quatre sites
+     sont proposés et cochés. Laissez les mots vides si vous ne cherchez pas d'annonces.
    - Le **navigateur**. Cliquez sur **Installer dans Firefox** pour ajouter l'extension.
 3. Choisissez **Réglages → Signature…** si vous voulez signer les PDF. L'image reste sur votre
    ordinateur.
 
 ![L'assistant](images/assistant_fr.png)
+
+## Trouver des annonces
+
+Choisissez **Annonces → Annonces trouvées…** et indiquez vos mots. JobMarmot lit une fois par
+jour les annonces de la Confédération, des CFF, de publicjobs.ch (cantons, communes et
+institutions) et de myScience (hautes écoles et recherche), puis montre celles qui contiennent
+au moins un de vos mots. Elles sont dans l'onglet **Annonces trouvées** de la fenêtre
+principale, dont le titre donne leur nombre.
+
+![Annonces trouvées](images/posts_fr.png)
+
+- Un mot doit être exact: « OFEV » ne trouve pas « OFEN ». Une étoile remplace la fin d'un mot,
+  « Biblioth* » trouve « Bibliothekar ».
+- Donnez les mots dans toutes les langues que vous lisez. Les annonces d'un canton n'existent
+  souvent que dans une langue.
+- Les annonces auxquelles vous avez déjà postulé ne sont plus montrées. La ligne au bas de
+  l'onglet les compte avec celles que vous avez gardées ou écartées.
+- **Garder** met une annonce de côté, **Écarter** la cache pour toujours.
+- **Annonces → Sites et flux RSS…** ajoute la page des offres d'un employeur ou un flux RSS.
+  **Tester** montre les annonces trouvées. Une page construite par un script ne peut pas être
+  lue.
+- **J'ai postulé…** ouvre une postulation déjà remplie. Vérifiez-la et enregistrez.
+- Le site des CFF peut refuser les programmes (réponse 403). Enregistrez alors ses annonces avec
+  l'extension.
+- Job-Room, LinkedIn et Indeed ne veulent pas être lus par un programme. Cherchez-y vous-même
+  et enregistrez l'annonce ouverte avec l'extension: elle apparaît parmi les annonces gardées.
 
 ## Pour chaque annonce
 
@@ -49,7 +77,8 @@ l'application, et la page change toute seule dès que tout est relié.
    exemple **Entretien** ou **Négatif**. Un double-clic ouvre toutes les données, avec la
    description et les notes. Vous pouvez aussi les modifier dans l'Excel. Tout arrive dans
    l'extension à la synchronisation suivante.
-4. Choisissez le mois et cliquez sur **Générer le PDF**.
+4. Choisissez le mois et cliquez sur **Générer le PDF**. Le bouton **Ouvrir le dossier**, à
+   côté, devient alors bleu et montre où est le document.
 5. Vérifiez le PDF et envoyez-le au plus tard le 5 du mois suivant.
 
 ### Sur Job-Room
@@ -101,6 +130,17 @@ Fermez l'Excel avant d'utiliser ce menu, car JobMarmot y écrit.
   référence et la date trouvés dans vos lettres.
 - **Récupérer les descriptions LinkedIn**: lit la page publique des annonces LinkedIn encore
   sans description. Une annonce fermée peut rester sans description.
+
+### Annonces
+
+- **Annonces trouvées…** (Ctrl+J): ouvre l'onglet des annonces qui contiennent un de vos mots. La
+  première fois, JobMarmot demande ce que vous cherchez.
+- **Chercher maintenant**: relit les sites sans attendre le lendemain.
+- **Critères de recherche…**: les mots, les cantons et le taux.
+- **Sites et flux RSS…**: les sites qui sont lus. Décochez un site, ou ajoutez, modifiez et
+  supprimez vos propres pages web et flux RSS.
+- **Chercher chaque jour**: si la case est cochée, lit les sites à la première ouverture de la
+  journée. Rien n'est lu tant que vous n'avez pas indiqué de mots.
 
 ### Réglages
 

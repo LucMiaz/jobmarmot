@@ -36,7 +36,9 @@ cover letters (Word) ───────────────►  applicati
    completes them from your cover letters, and fills the form of your canton, signed
    if you wish, with an annex holding the job descriptions. Outside Switzerland, it
    fills your own PDF form or makes a plain list.
-4. **Job-Room.** If you report online, the extension fills the form of the website for
+4. **New posts.** Once a day, the application reads several Swiss job sites and shows the
+   posts that hold one of your words, exactly as you wrote them.
+5. **Job-Room.** If you report online, the extension fills the form of the website for
    each application. You check it and save it.
 
 ## Installation
@@ -123,4 +125,5 @@ the direction of the author.
 ## Licence
 
 [MIT](LICENSE). The form 716.007 f in `jobmarmot/data` is an official
-document of the Swiss Confederation.
+document of the Swiss Confederation. The font Inter is under the
+[SIL Open Font License](jobmarmot/data/fonts/OFL.txt).

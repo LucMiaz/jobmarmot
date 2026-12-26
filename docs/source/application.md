@@ -2,13 +2,15 @@
 
 ![The main window](images/window.png)
 
-This page follows the work of a month. [The menus](menus.md) lists every entry of the menu
+The window has two tabs: **My applications**, and **Posts found** with the
+[new job posts](search.md). This page follows the work of a month. [The menus](menus.md) lists every entry of the menu
 bar.
 
 ## The first start
 
 An assistant asks for the language, the files, your name, AVS number and canton, the database,
-and the browser. Each page is saved when you click **Next**. **Later** closes the assistant;
+the [job posts](search.md) to look for, the sites to read, and the browser. Without words to
+find, no site is read. Each page is saved when you click **Next**. **Later** closes the assistant;
 the values it proposes work.
 
 ![The assistant](images/assistant.png)
@@ -82,6 +84,9 @@ a date are not in the table; change them in the extension or in Excel.
 
 Choose the month and the document, then click **Create the PDF**. The annex
 holds the full descriptions. Check the PDF before sending it.
+
+**Open the folder**, next to it, is grey as long as the month has no PDF. Once there is one, this
+button is the blue one, and the date of the PDF is shown beside the month.
 
 | Document | For |
 | --- | --- |

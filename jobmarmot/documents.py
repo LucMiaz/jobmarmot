@@ -8,6 +8,7 @@ language, or a form of the user's own (:mod:`jobmarmot.pdfforms`).
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -73,6 +74,23 @@ def for_canton(code: str, preferred: str = "en") -> Document:
     """
     lang = cantons.language(code, preferred)
     return Document("orp", lang) if lang else Document("list", preferred)
+
+
+def existing(out_dir: Path, month: str) -> list[Path]:
+    """The documents of a month that were already generated, of any kind.
+
+    Parameters
+    ----------
+    out_dir : pathlib.Path
+        Folder that receives them.
+    month : str
+        Month as ``"YYYY-MM"``; without one there is no document.
+    """
+    if not month or not out_dir.is_dir():
+        return []
+    # A month with many applications gives several files, "..._2026-12_2.pdf".
+    return sorted(p for p in out_dir.iterdir()
+                  if re.search(rf"_{re.escape(month)}(?:_\d+)?\.pdf$", p.name))
 
 
 def generate(document: Document, apps: list[Application], params: dict, month: str,

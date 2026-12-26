@@ -3,6 +3,28 @@
 All notable changes to JobMarmot are listed here, newest first. Versions
 follow [semantic versioning](https://semver.org/).
 
+## 1.5 (2026-12-25)
+
+### Added
+- JobMarmot looks for new job posts. It reads the federal portal, the SBB, publicjobs.ch
+  (cantons, towns and institutions) and myScience (universities and research) once a day, and
+  shows the posts that hold one of your words. Words are exact, so
+  that *OFEV* no longer brings posts of the *OFEN*. Posts are kept or dismissed, and an
+  application is recorded without typing. See the tab **Posts found** and the menu **Job posts**.
+- **Open the folder**, next to **Create the PDF**, opens the folder of the documents. It is blue
+  once the month has a PDF, and grey before.
+- **Job posts → Sites and RSS feeds…** adds, changes and removes web pages and RSS feeds. A page
+  is tested before it is added.
+- The assistant of the first start also asks for the words to find and the sites to read.
+- Posts saved with the extension and not applied to yet are shown there too, among those kept.
+- The windows, the generated PDF pages and the extension use the fonts Inter, for text, and
+  Georgia, for titles. Inter comes with JobMarmot; nothing is installed on the computer.
+- The extension reads the posts of Job-Room and the SBB completely, and the employer on the
+  federal portal.
+
+### Changed
+- The main window has two tabs, **My applications** and **Posts found**.
+
 ## 1.4.1 (2026-12-23)
 
 ### Added

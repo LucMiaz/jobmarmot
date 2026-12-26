@@ -40,10 +40,28 @@ Python modules
 .. automodule:: jobmarmot.workbook
    :members:
 
+.. automodule:: jobmarmot.posts
+   :members:
+
+.. automodule:: jobmarmot.sources
+   :members:
+
+.. automodule:: jobmarmot.webpage
+   :members:
+
+.. automodule:: jobmarmot.searchpages
+   :members:
+
+.. automodule:: jobmarmot.postwindow
+   :members:
+
 .. automodule:: jobmarmot.settings
    :members:
 
 .. automodule:: jobmarmot.i18n
+   :members:
+
+.. automodule:: jobmarmot.fonts
    :members:
 
 .. automodule:: jobmarmot.theme

@@ -54,7 +54,7 @@ jobmarmot-host = "jobmarmot.native_host:main"
 include = ["jobmarmot*"]
 
 [tool.setuptools.package-data]
-jobmarmot = ["data/*.pdf", "data/*.png", "data/locale/*.json"]
+jobmarmot = ["data/*.pdf", "data/*.png", "data/locale/*.json", "data/fonts/*"]
 
 [tool.setuptools.dynamic]
 version = { attr = "jobmarmot.__version__" }

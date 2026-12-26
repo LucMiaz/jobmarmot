@@ -13,6 +13,7 @@ import threading
 import tkinter as tk
 import traceback
 import webbrowser
+from collections.abc import Sequence
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
@@ -490,12 +491,18 @@ class Assistant(_PageWindow):
 
     Each page is saved before the next one is shown, so nothing is lost if the
     window is closed half-way.
+
+    Parameters
+    ----------
+    app : jobmarmot.gui.App
+        The main window.
+    pages : sequence of type
+        The pages, in the order in which they are asked.
     """
 
-    PAGES = (LanguagePage, FilesPage, PersonPage, StoragePage, BrowserPage)
-
-    def __init__(self, app):
+    def __init__(self, app, pages: Sequence[type[Page]]):
         super().__init__(app)
+        self.pages = pages
         self.step = 0
         self.geometry(f"{theme.px(self, 720)}x{theme.px(self, 620)}")
         self.minsize(theme.px(self, 660), theme.px(self, 480))
@@ -504,8 +511,8 @@ class Assistant(_PageWindow):
 
     def show(self):
         """Show the page of the current step, in the current language."""
-        self._show(self.PAGES[self.step])
-        last = self.step == len(self.PAGES) - 1
+        self._show(self.pages[self.step])
+        last = self.step == len(self.pages) - 1
         self.save_btn = ttk.Button(self.foot, style="Accent.TButton", command=self.save,
                                    text=tr("Terminer") if last else tr("Suivant"))
         self.save_btn.pack(side="right", padx=4)
@@ -517,7 +524,7 @@ class Assistant(_PageWindow):
                 side="left", padx=4
             )
         ttk.Label(self.foot, text=tr("Étape {n} sur {total}").format(
-            n=self.step + 1, total=len(self.PAGES))).pack(side="left", padx=12)
+            n=self.step + 1, total=len(self.pages))).pack(side="left", padx=12)
 
     def back(self):
         """Return to the previous page; what was typed on this one is dropped."""
@@ -525,7 +532,7 @@ class Assistant(_PageWindow):
         self.show()
 
     def saved(self):
-        if self.step == len(self.PAGES) - 1:
+        if self.step == len(self.pages) - 1:
             self.finish()
         else:
             self.step += 1

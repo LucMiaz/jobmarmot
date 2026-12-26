@@ -198,3 +198,12 @@ def test_empty_signature_is_refused(tmp_path):
     (tmp_path / "text.png").write_bytes(io.BytesIO(b"not a picture").read())
     with pytest.raises((ValueError, OSError)):
         signature.from_picture(Path(tmp_path / "text.png"))
+
+
+def test_documents_of_a_month_are_found(tmp_path):
+    for name in ("ORP_preuves_2026-12.pdf", "ORP_preuves_2026-12_2.pdf", "ORP_preuves_2026-11.pdf",
+                 "Notes 2026-12.pdf", "ORP_preuves_2026-12.docx"):
+        (tmp_path / name).touch()
+    assert [p.name for p in documents.existing(tmp_path, "2026-12")] == [
+        "ORP_preuves_2026-12.pdf", "ORP_preuves_2026-12_2.pdf"]
+    assert documents.existing(tmp_path, "") == documents.existing(tmp_path / "x", "2026-12") == []

@@ -16,12 +16,11 @@ from __future__ import annotations
 import datetime as dt
 import html
 import json
-import os
 import re
 import shutil
 from pathlib import Path
 
-from . import pdfforms, signature, texts
+from . import fonts, pdfforms, signature, texts
 from .i18n import tr
 from .models import ROWS_PER_FORM, Application
 from .workbook import apps_for_month
@@ -212,29 +211,6 @@ def fill_form(template: Path, values: dict[str, str], names: dict | None = None)
     return w
 
 
-def register_fonts() -> tuple[str, str]:
-    """Fonts of the generated pages: names of the regular and the bold one.
-
-    Arial or DejaVu is embedded when present, since the built-in Helvetica
-    lacks many letters. Helvetica is the fallback.
-    """
-    from reportlab.pdfbase import pdfmetrics
-    from reportlab.pdfbase.ttfonts import TTFError, TTFont
-    for reg, bld in ((r"C:\Windows\Fonts\arial.ttf", r"C:\Windows\Fonts\arialbd.ttf"),
-                     ("/System/Library/Fonts/Supplemental/Arial.ttf",
-                      "/System/Library/Fonts/Supplemental/Arial Bold.ttf"),
-                     ("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-                      "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf")):
-        if os.path.exists(reg) and os.path.exists(bld):
-            try:
-                pdfmetrics.registerFont(TTFont("Body", reg))
-                pdfmetrics.registerFont(TTFont("BodyB", bld))
-                return "Body", "BodyB"
-            except (TTFError, OSError):
-                continue  # a damaged font file: try the next one
-    return "Helvetica", "Helvetica-Bold"
-
-
 def build_annex(rows: list[Application], month: str, params: dict, lang: str = "fr") -> bytes:
     """PDF annex with the full description of every listed job."""
     from io import BytesIO
@@ -245,12 +221,12 @@ def build_annex(rows: list[Application], month: str, params: dict, lang: str = "
     from reportlab.platypus import (HRFlowable, KeepTogether, Paragraph,
                                     SimpleDocTemplate, Spacer)
 
-    font, bold = register_fonts()
+    font, _bold, title = fonts.register_for_pdf()
     ss = getSampleStyleSheet()
     body = ParagraphStyle("b", parent=ss["Normal"], fontName=font, fontSize=9.5, leading=12.5, alignment=TA_LEFT)
     small = ParagraphStyle("s", parent=body, fontSize=8.5, leading=11, textColor="#444444")
-    h1 = ParagraphStyle("h1", parent=body, fontName=bold, fontSize=14, leading=18, spaceAfter=4)
-    h2 = ParagraphStyle("h2", parent=body, fontName=bold, fontSize=11, leading=14, spaceBefore=6)
+    h1 = ParagraphStyle("h1", parent=body, fontName=title, fontSize=14, leading=18, spaceAfter=4)
+    h2 = ParagraphStyle("h2", parent=body, fontName=title, fontSize=11, leading=14, spaceBefore=6)
 
     def esc(s):
         return html.escape(s or "").replace("\n", "<br/>")

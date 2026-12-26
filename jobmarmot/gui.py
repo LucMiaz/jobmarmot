@@ -22,8 +22,9 @@ from pathlib import Path
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
-from . import (__version__, browsers, config, documents, form, i18n, importers, jobroom,
-               linkedin, pdfforms, settings, signature, sync, texts, theme, update, workbook)
+from . import (__version__, browsers, config, documents, fonts, form, i18n, importers, jobroom,
+               linkedin, pdfforms, posts, settings, signature, sources, sync, texts, theme,
+               update, workbook)
 from .dialogs import MappingWindow, SignatureWindow
 from .editor import STATUS_LABELS, EditWindow
 from .i18n import mark, tr
@@ -38,6 +39,8 @@ from .models import (
     linkedin_job_id,
     status_of,
 )
+from .postwindow import PostsPanel
+from .searchpages import SearchPage, SitesPage
 from .storage import StoreError, open_store
 
 
@@ -60,11 +63,17 @@ def default_workbook() -> Path:
 ICON_FILE = Path(__file__).resolve().parent / "data" / "icon.png"
 
 
+#: What the assistant asks at the first start, in this order.
+ASSISTANT_PAGES = (settings.LanguagePage, settings.FilesPage, settings.PersonPage,
+                   settings.StoragePage, SearchPage, SitesPage, settings.BrowserPage)
+
+
 class App(tk.Tk):
     """Main window."""
 
     def __init__(self):
         theme.sharpen()
+        fonts.load()
         super().__init__()
         self.title(f"{APP_NAME} {__version__}")
         # The image is kept in an attribute: Tk shows nothing once Python has
@@ -93,6 +102,11 @@ class App(tk.Tk):
         shown = self.cfg.get("theme")
         self.theme = tk.StringVar(value=shown if shown in theme.CHOICES else "system")
         self.check_updates = tk.BooleanVar(value=self.cfg.get("check_updates", True))
+        self.daily_search = tk.BooleanVar(value=self.cfg.get("daily_search", True))
+        self.search = posts.Search.from_config(self.cfg)
+        self.box = posts.PostBox.load()
+        self.searching = False
+        self._search_due = False  # the criteria were changed in the assistant
         self.apps: list[Application] = []
         self._row_apps: dict[str, Application] = {}  # by line of the table
         self._editors: dict[int, EditWindow] = {}  # by row of the workbook
@@ -146,7 +160,7 @@ class App(tk.Tk):
         files.add_separator()
         shortcut(files, tr("Ouvrir l'Excel"), "O", self.open_xlsx)
         files.add_command(label=tr("Ouvrir le dossier des PDF"),
-                          command=lambda: self._open_dir(self.outdir.get()))
+                          command=self.open_documents)
         files.add_command(label=tr("Ouvrir le dossier des lettres"),
                           command=lambda: self._open_dir(self.letters_dir.get()))
         files.add_command(label=tr("Actualiser"), command=self.reload, accelerator="F5")
@@ -163,6 +177,17 @@ class App(tk.Tk):
         entries.add_command(label=tr("Compléter depuis les lettres"), command=self.scan_letters)
         entries.add_command(label=tr("Récupérer les descriptions LinkedIn"),
                             command=self.fetch_descriptions)
+
+        entries = menu(mark("Annonces"))
+        shortcut(entries, tr("Annonces trouvées…"), "J", self.open_posts)
+        entries.add_command(label=tr("Chercher maintenant"), command=self.search_posts)
+        entries.add_separator()
+        entries.add_command(label=tr(SearchPage.TITLE) + "…",
+                            command=lambda: self.open_settings(SearchPage))
+        entries.add_command(label=tr(SitesPage.TITLE) + "…",
+                            command=lambda: self.open_settings(SitesPage))
+        entries.add_checkbutton(label=tr("Chercher chaque jour"), variable=self.daily_search,
+                                command=self._persist)
 
         entries = menu(mark("Réglages"))
         for page in (settings.PersonPage, settings.FilesPage, settings.StoragePage,
@@ -212,22 +237,50 @@ class App(tk.Tk):
         self.update_lbl = ttk.Label(self.update_bar)
         self.update_lbl.pack(side="right", **pad)
 
-        self.document_frame = box = ttk.LabelFrame(self, text=tr("Document du mois"))
-        box.pack(fill="x", padx=10, pady=(8, 4))
+        # Only shown when posts were found that the user has not seen.
+        self.posts_bar = ttk.Frame(self)
+        ttk.Button(self.posts_bar, text=tr("Voir…"), style="Accent.TButton",
+                   command=self.open_posts).pack(side="right", **pad)
+        self.posts_lbl = ttk.Label(self.posts_bar)
+        self.posts_lbl.pack(side="right", **pad)
+
+        # The bottom is placed before the tabs, which take the free space.
+        status = ttk.Frame(self)
+        status.pack(side="bottom", fill="x", padx=10, pady=(0, 6))
+        self.ext_lbl = ttk.Label(status, font="SunValleyCaptionFont")
+        self.ext_lbl.pack(side="right", padx=6)
+        ttk.Label(status, font="SunValleyCaptionFont",
+                  textvariable=self.xlsx).pack(side="left", padx=6)
+        self.log = tk.Text(self, height=6, wrap="word", state="disabled", relief="flat",
+                           font="SunValleyCaptionFont", padx=8, pady=4)
+        self.log.pack(side="bottom", fill="x", padx=10, pady=4)
+
+        self.tabs = ttk.Notebook(self)
+        self.tabs.pack(fill="both", expand=True, padx=10, pady=(8, 4))
+        mine = ttk.Frame(self.tabs)
+        self.tabs.add(mine, text=tr("Mes postulations"))
+        self.posts_panel = PostsPanel(self.tabs, self)
+        self.tabs.add(self.posts_panel, text=tr("Annonces trouvées"))
+        self.tabs.bind("<<NotebookTabChanged>>", lambda _e: self._tab_changed())
+
+        box = ttk.LabelFrame(mine, text=tr("Document du mois"))
+        box.pack(fill="x", padx=6, pady=(6, 4))
         gen = ttk.Frame(box)
         gen.pack(fill="x")
+        forms = ttk.Menubutton(gen, text=tr("Mes formulaires") + "   ")  # room for the arrow
+        forms.pack(side="right", **pad)
+        self.forms_menu = tk.Menu(forms, tearoff=False, postcommand=self._fill_forms_menu)
+        forms.configure(menu=self.forms_menu)
         ttk.Label(gen, text=tr("Mois")).pack(side="left", **pad)
         self.month_box = ttk.Combobox(gen, textvariable=self.month, width=10, state="readonly")
         self.month_box.pack(side="left", **pad)
         self.month_box.bind("<<ComboboxSelected>>", lambda e: self.refresh_table())
+        self.count_lbl = ttk.Label(gen, text="")
+        self.count_lbl.pack(side="left", **pad)
         ttk.Label(gen, text=tr("Document")).pack(side="left", **pad)
         self.document_box = ttk.Combobox(gen, textvariable=self.document, state="readonly")
         self.document_box.pack(side="left", fill="x", expand=True, **pad)
         self.document_box.bind("<<ComboboxSelected>>", lambda _e: self._document_changed())
-        forms = ttk.Menubutton(gen, text=tr("Mes formulaires") + "   ")  # room for the arrow
-        forms.pack(side="left", **pad)
-        self.forms_menu = tk.Menu(forms, tearoff=False, postcommand=self._fill_forms_menu)
-        forms.configure(menu=self.forms_menu)
 
         gen = ttk.Frame(box)
         gen.pack(fill="x")
@@ -235,16 +288,17 @@ class App(tk.Tk):
                         command=self._persist).pack(side="left", **pad)
         ttk.Checkbutton(gen, text=tr("Signer"), variable=self.sign,
                         command=self._sign_changed).pack(side="left", **pad)
-        ttk.Button(gen, text=tr("Générer le PDF"), style="Accent.TButton",
-                   command=self.generate).pack(side="left", **pad)
+        self.generate_btn = ttk.Button(gen, text=tr("Générer le PDF"), command=self.generate)
+        self.generate_btn.pack(side="left", **pad)
+        self.folder_btn = ttk.Button(gen, text=tr("Ouvrir le dossier"),
+                                     command=self.open_documents)
+        self.folder_btn.pack(side="left", **pad)
         ttk.Button(gen, text=tr("Préparer Job-Room"), command=self.prepare_jobroom).pack(
             side="left", **pad
         )
-        self.count_lbl = ttk.Label(gen, text="")
-        self.count_lbl.pack(side="right", **pad)
 
-        line = ttk.Frame(self)
-        line.pack(fill="x", padx=10, pady=(4, 0))
+        line = ttk.Frame(mine)
+        line.pack(fill="x", padx=6, pady=(4, 0))
         ttk.Button(line, text=tr("Ajouter…"), command=self.add_application).pack(
             side="left", padx=2
         )
@@ -259,8 +313,8 @@ class App(tk.Tk):
                 line, text=tr(label), command=lambda s=status: self.set_status(s))
             self.status_btns[status].pack(side="left", padx=2)
 
-        mid = ttk.Frame(self)
-        mid.pack(fill="both", expand=True, padx=10, pady=4)
+        mid = ttk.Frame(mine)
+        mid.pack(fill="both", expand=True, padx=6, pady=4)
         cols = ("date", "company", "title", "activity", "result", "desc")
         heads = (
             tr("Date"),
@@ -287,15 +341,6 @@ class App(tk.Tk):
         # The right button is number 2 on macOS and 3 elsewhere.
         self.tree.bind("<Button-2>" if sys.platform == "darwin" else "<Button-3>", self._open_row_menu)
 
-        self.log = tk.Text(self, height=6, wrap="word", state="disabled", relief="flat",
-                           font="SunValleyCaptionFont", padx=8, pady=4)
-        self.log.pack(fill="x", padx=10, pady=4)
-        status = ttk.Frame(self)
-        status.pack(fill="x", padx=10, pady=(0, 6))
-        self.ext_lbl = ttk.Label(status, font="SunValleyCaptionFont")
-        self.ext_lbl.pack(side="right", padx=6)
-        ttk.Label(status, font="SunValleyCaptionFont",
-                  textvariable=self.xlsx).pack(side="left", padx=6)
         for entries in (*self.menus.values(), self.forms_menu, self.row_menu):
             theme.colour_menu(entries)
         self.refresh_documents(self.cfg.get("document", "orp:fr"))
@@ -342,7 +387,9 @@ class App(tk.Tk):
                         letters_dir=self.letters_dir.get(), auto_sync=self.auto_sync.get(),
                         canton=self.canton.get(), sign=self.sign.get(),
                         document=self.chosen().key, theme=self.theme.get(),
-                        check_updates=self.check_updates.get(), language=i18n.current())
+                        check_updates=self.check_updates.get(), language=i18n.current(),
+                        daily_search=self.daily_search.get(),
+                        search=dataclasses.asdict(self.search))
         # Written elsewhere: by the settings window and by the search for updates.
         saved = config.load_config()
         self.cfg["store"] = saved.get("store", {})
@@ -406,6 +453,10 @@ class App(tk.Tk):
         Path(d).mkdir(parents=True, exist_ok=True)
         open_path(Path(d))
 
+    def open_documents(self):
+        """Open the folder that receives the documents of the month."""
+        self._open_dir(self.outdir.get())
+
     def open_xlsx(self):
         """Open the workbook in Excel, creating it if needed."""
         if self._ensure_workbook():
@@ -466,9 +517,15 @@ class App(tk.Tk):
         self._editors[a.row] = EditWindow(
             self, a, lambda changes, done, failed: self.save_edits([(a, changes)], done, failed))
 
-    def add_application(self):
-        """Open an empty window for an application typed by hand."""
-        blank = Application(date=dt.date.today(), assigned="non", mode="électronique",
+    def add_application(self, blank: Application | None = None):
+        """Open the window for an application that is not in the workbook yet.
+
+        Parameters
+        ----------
+        blank : Application, optional
+            What is known already, from a post; empty by default.
+        """
+        blank = blank or Application(date=dt.date.today(), assigned="non", mode="électronique",
                             result="en suspens", source=MANUAL_SOURCE, added=dt.date.today())
 
         def save(changes, done, failed):
@@ -556,6 +613,7 @@ class App(tk.Tk):
     def close(self):
         """Close the application, unless a window holds changes to keep."""
         if self._close_editors():
+            self.posts_panel.leave()
             self.destroy()
 
     def open_settings(self, page: type[settings.Page]):
@@ -572,14 +630,20 @@ class App(tk.Tk):
 
     def open_assistant(self):
         """Ask the questions of the first start, with the present answers."""
-        if not any(isinstance(w, settings.Assistant) for w in self.winfo_children()):
+        if not self._assistant_open():
             self._remember_assistant("open")  # asked again if the application is closed
-            settings.Assistant(self)
+            settings.Assistant(self, ASSISTANT_PAGES)
+
+    def _assistant_open(self) -> bool:
+        return any(isinstance(w, settings.Assistant) for w in self.winfo_children())
 
     def assistant_done(self):
         """Start the work once the assistant is closed."""
         self._remember_assistant("done")
         self._start()
+        if self._search_due:
+            self._search_due = False
+            self.search_posts(asked=False)
 
     def _remember_assistant(self, state: str):
         self.cfg["assistant"] = state
@@ -592,7 +656,7 @@ class App(tk.Tk):
             self.language.set(i18n.current())
             messagebox.showinfo(APP_NAME, tr("Fermez d'abord les autres fenêtres de JobMarmot."))
             return
-        document = self.chosen().key
+        document, posts_shown = self.chosen().key, self.posts_shown()
         i18n.use(self.language.get())
         log = self.log.get("1.0", "end-1c")
         assistant = None
@@ -611,6 +675,8 @@ class App(tk.Tk):
         self.refresh_extension()
         if self._newer:
             self._announce(self._newer)
+        if posts_shown:
+            self.tabs.select(self.posts_panel)
         self._persist()
         if assistant:
             assistant.show()
@@ -689,12 +755,13 @@ class App(tk.Tk):
         self.refresh_months()
 
     def refresh_months(self):
-        """Update the list of months."""
+        """Update the list of months, and what depends on the applications."""
         months = workbook.months_available(self.apps)
         self.month_box["values"] = months
         if months and self.month.get() not in months:
             self.month.set(months[0])
         self.refresh_table()
+        self._refresh_posts()
 
     def refresh_table(self):
         """Show the applications of the selected month; the choice is kept."""
@@ -713,13 +780,26 @@ class App(tk.Tk):
         if self.tree.selection():
             self.tree.see(self.tree.selection()[0])
         self._show_choice()
-        n = len(rows)
+        self._show_count(len(rows))
+
+    def _show_count(self, n: int):
+        """Show how far the document of the month is; its next step is the blue button."""
+        files = documents.existing(Path(self.outdir.get()), self.month.get())
+        self.generate_btn.configure(style="TButton" if files else "Accent.TButton")
+        self.folder_btn.configure(style="Accent.TButton" if files else "TButton")
+        self.folder_btn.state(["!disabled" if files else "disabled"])
+        if files:
+            day = dt.date.fromtimestamp(max(f.stat().st_mtime for f in files))
+            self.count_lbl.configure(text=tr("{n} postulation(s) · PDF généré le {date}").format(
+                n=n, date=day.strftime("%d.%m.")))
+            return
         size = {"orp": ROWS_PER_FORM, "list": n}.get(self.chosen().kind) or next(
             (f.rows for f in pdfforms.saved_forms() if f.title == self.chosen().name), 0) or n
         forms = (n + size - 1) // size if n else 0
         self.count_lbl.configure(
             text=(
-                tr("{n} postulation(s) · {forms} document(s)").format(n=n, forms=forms) if n else ""
+                tr("{n} postulation(s) · {forms} PDF à générer").format(n=n, forms=forms)
+                if n else ""
             )
         )
 
@@ -754,6 +834,9 @@ class App(tk.Tk):
         if self.auto_sync.get() and browsers.is_registered():
             self.import_extension()
         self._daily_update_check()
+        self.show_posts_bar()
+        if self.daily_search.get() and self.box.last != dt.date.today().isoformat():
+            self.search_posts(asked=False)
 
     def refresh_extension(self):
         """Show in the window whether the browser can reach the application."""
@@ -779,12 +862,15 @@ class App(tk.Tk):
             try:
                 with open_store() as store:
                     report = sync.sync_store(path, store, folder)
+                    saved = {r["uid"]: posts.from_record(r) for r in store.list()
+                             if r["status"] == "saved" and not r["date_applied"]}
             except StoreError as exc:
                 self.say(tr("Base de données inaccessible. {error}").format(error=exc))
                 return
             for line in report.messages:
                 self.say(line)
             self.say(tr("Extension: {summary}.").format(summary=report.summary()))
+            self.post(lambda: setattr(self.box, "saved", saved))
         self._run(tr("Synchronisation avec l'extension"), work, lambda _: self.reload())
 
     def _letters_folder(self) -> Path | None:
@@ -882,6 +968,113 @@ class App(tk.Tk):
                                                  "activity", "rate"))
             self.say(tr("{n} description(s) enregistrée(s).").format(n=len(done)))
         self._run(tr("Descriptions LinkedIn"), work, lambda _: self.reload())
+
+    # ----------------------------------------------------------- new posts
+    def matches(self) -> list[posts.Match]:
+        """The posts that fit and wait for a decision, the best first."""
+        return self.box.matches(self.search, self.apps, i18n.current())
+
+    def settled_posts(self) -> int:
+        """See :meth:`jobmarmot.posts.PostBox.settled`."""
+        return self.box.settled(self.search, self.apps, i18n.current())
+
+    def chosen_posts(self, which: str) -> list[posts.Match]:
+        """The posts kept or dismissed; see :meth:`jobmarmot.posts.PostBox.chosen`."""
+        return self.box.chosen(which, self.search, self.apps, i18n.current())
+
+    def posts_shown(self) -> bool:
+        """Whether the tab with the posts found is open."""
+        return self.tabs.select() == str(self.posts_panel)
+
+    def open_posts(self):
+        """Show the posts found; the first time, ask what to look for."""
+        self.tabs.select(self.posts_panel)
+        if not self.search.words:
+            self.open_settings(SearchPage)
+
+    def _tab_changed(self):
+        if not self.posts_shown():
+            self.posts_panel.leave()
+        self._refresh_posts()
+
+    def _refresh_posts(self):
+        self.posts_panel.refresh()
+        self.show_posts_bar()
+
+    def show_posts_bar(self):
+        """Tell how many posts wait: on the tab, and those never seen at the top."""
+        found = self.matches()
+        self.tabs.tab(self.posts_panel, text=tr("Annonces trouvées")
+                      + (f" ({len(found)})" if found else ""))
+        n = 0 if self.posts_shown() else len(self.box.unseen(found))
+        if n:
+            self.posts_lbl.configure(text=tr("{n} nouvelle(s) annonce(s) pour vous.").format(n=n))
+            self.posts_bar.pack(fill="x", padx=10, pady=(6, 0), before=self.tabs)
+        else:
+            self.posts_bar.pack_forget()
+
+    def search_changed(self, search: posts.Search):
+        """Use other criteria, and search with them unless only the filters changed."""
+        def sites(criteria):
+            own = {site["url"] for site in criteria.sites}
+            return (sources.SOURCES.keys() | own) - set(criteria.off)
+        before, self.search = self.search, search
+        self._persist()
+        self.box.forget({s["url"] for s in before.sites} - {s["url"] for s in search.sites})
+        self._refresh_posts()
+        if search.words and (search.words != before.words or sites(search) - sites(before)):
+            if self._assistant_open():
+                self._search_due = True  # its next page may change the sites
+            else:
+                self.search_posts()
+
+    def search_posts(self, asked: bool = True):
+        """Read the sites in the background; the window can be used meanwhile.
+
+        Parameters
+        ----------
+        asked : bool, default True
+            Whether the user has asked for it. The tab with the posts is then opened, or the
+            criteria if there are none yet. Otherwise the search runs unnoticed.
+        """
+        if self.searching:
+            return
+        if not self.search.words:
+            if asked:
+                self.open_settings(SearchPage)
+            return
+        self.searching = True
+        if asked:
+            self.tabs.select(self.posts_panel)
+        self._refresh_posts()
+        self.say("— " + tr("Recherche d'annonces") + "…")
+        search, known = self.search, dict(self.box.posts)
+
+        def work():
+            found, problem = None, ""
+            try:
+                found = sources.read_all(known, search, self.say)
+            except Exception as exc:  # noqa: BLE001 - shown; the search can be tried again
+                problem = tr("Erreur: {error}").format(error=exc)
+            self.post(lambda: finish(found, problem))
+
+        def finish(found, problem):
+            self.searching = False
+            if problem:
+                self.say(problem)
+            if found is not None:
+                self.box.replace(found)
+                self.say(tr("{n} annonce(s) à voir dans l'onglet « Annonces trouvées ».").format(
+                    n=len(self.matches())))
+                settled = self.settled_posts()
+                if settled:
+                    self.say(tr("{n} annonce(s) correspondent, mais vous y avez déjà postulé, ou "
+                                "vous les avez gardées ou écartées.").format(n=settled))
+            self._refresh_posts()
+            if found is not None and (self.search.words, self.search.sites, self.search.off) != (
+                    search.words, search.sites, search.off):
+                self.search_posts(asked=False)  # changed meanwhile
+        threading.Thread(target=work, daemon=True).start()
 
     # ----------------------------------------------------------- documents
     def chosen(self) -> documents.Document:
@@ -1047,6 +1240,7 @@ class App(tk.Tk):
         def done(files):
             for f in files:
                 self.say(tr("PDF créé: {path}").format(path=f))
+            self.refresh_table()
             if files:
                 open_path(files[0])
         self._run(f"{document.label}, {m}", work, done)
@@ -1103,7 +1297,7 @@ class App(tk.Tk):
             text=tr("{app} {version} est disponible.").format(app=APP_NAME, version=release.version)
         )
         self.update_btn.configure(text=tr("Mettre à jour…"))
-        self.update_bar.pack(fill="x", padx=10, pady=(6, 0), before=self.document_frame)
+        self.update_bar.pack(fill="x", padx=10, pady=(6, 0), before=self.tabs)
 
     def look_for_update(self):
         """Look for a new version and offer to install it."""

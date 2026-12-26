@@ -71,7 +71,7 @@ class Browser:
         for name, value in {
             # Pages of job sites are played by the local server.
             "network.dns.localDomains": "www.linkedin.com,jobs.example.org,other.example.org,"
-                                        "www.job-room.ch",
+                                        "www.job-room.ch,jobs.sbb.ch,jobs.admin.ch",
             "network.stricttransportsecurity.preloadlist": False,
             "dom.security.https_first": False,
             "dom.security.https_first_schemeless": False,
@@ -247,18 +247,30 @@ def test_progress_is_added_to_a_saved_post(ff, record):
 EXTRACT = (ROOT / "extension" / "content" / "extract.js").read_text(encoding="utf-8")
 
 
-@pytest.mark.parametrize("page, expected", [
-    ("jsonld.html", {"title": "Buchhändler/in 60 %", "company": "Muster AG", "ref": "MU-117",
+@pytest.mark.parametrize("host, page, expected", [
+    ("jobs.example.org", "jsonld.html", {"title": "Buchhändler/in 60 %", "company": "Muster AG", "ref": "MU-117",
                      "location": "Beispielweg 3, 7000 Chur", "contact": "Frau Anna Beispiel",
                      "contact_info": "jobs@muster.example", "rate": "60 %"}),
-    ("federal.html", {"title": "Conducteur ou conductrice de travaux",
+    ("jobs.admin.ch", "federal.html", {
+                      "title": "Conducteur ou conductrice de travaux",
+                      "company": "Office fédéral des exemples OFEX",
                       "location": "Espace de l’Exemple 10, 3003 Berne",
-                      "rate": "80 - 100 %", "ref": "JRQ$540-99999",
+                      "rate": "80-100%", "ref": "JRQ$540-99999",
                       "contact": "Mme Claire Dupont-Exemple",
                       "contact_info": "+41 58 000 00 00, claire@exemple.example"}),
+    # Their title is "Search job", and they have no data for search engines.
+    ("www.job-room.ch", "job-room.html", {
+        "title": "Bibliothécaire documentaliste", "company": "Bibliothèque Exemple SA",
+        "location": "2942 Alle", "rate": "80% - 100%", "contact": "Mme Claire Dupont-Exemple",
+        "contact_info": "claire@exemple.example"}),
+    # Its data for search engines name the seat of the railways as the place.
+    ("jobs.sbb.ch", "sbb.html", {
+        "title": "Fachperson Archiv", "company": "SBB CFF FFS", "location": "Olten",
+        "rate": "60-80%", "ref": "199999", "contact": "Anna Beispiel",
+        "contact_info": "+41 79 000 00 00"}),
 ])
-def test_reading_of_other_sites(ff, page, expected):
-    ff.visit(page)
+def test_reading_of_other_sites(ff, host, page, expected):
+    ff.visit(page, host)
     # The file is one expression; "return" must be on its first line.
     result = ff.driver.execute_script("return " + EXTRACT[EXTRACT.index("(() => {"):])
     assert result["errors"] == []

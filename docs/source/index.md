@@ -21,6 +21,7 @@ installation
 extension
 storage
 application
+search
 menus
 guide_fr
 privacy

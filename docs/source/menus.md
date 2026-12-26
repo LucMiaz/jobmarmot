@@ -35,6 +35,17 @@ Close the Excel file before you use this menu, because JobMarmot writes in it.
 [Importing](application.md#importing) explains what happens to values changed on both
 sides, and how to name the letters.
 
+## Job posts
+
+- **Posts found…** (Ctrl+J): opens the tab with the job posts that match your words, see
+  [New job posts](search.md). The first time, it asks what you are looking for.
+- **Search now**: reads the sites again, without waiting for the next day.
+- **Search criteria…**: the words, cantons and workload.
+- **Sites and RSS feeds…**: the sites that are read. Untick one, or add, change and remove web
+  pages and RSS feeds of your own, see [Sites](search.md#sites).
+- **Search every day**: when ticked, reads the sites the first time JobMarmot opens each day.
+  Nothing is read as long as you have given no words.
+
 ## Settings
 
 Everything the assistant asks at the first start can be changed here.

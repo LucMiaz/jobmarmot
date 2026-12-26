@@ -15,7 +15,8 @@ from io import BytesIO
 from pathlib import Path
 
 from . import signature, texts
-from .form import add_annex, register_fonts
+from .fonts import register_for_pdf
+from .form import add_annex
 from .i18n import tr
 from .models import Application
 from .workbook import apps_for_month
@@ -80,10 +81,10 @@ def build(rows: list[Application], params: dict, month: str, lang: str = "fr",
     from reportlab.platypus import (Image, KeepTogether, Paragraph, SimpleDocTemplate, Spacer,
                                     Table, TableStyle)
 
-    font, bold = register_fonts()
+    font, _bold, heading = register_for_pdf()
     cell = ParagraphStyle("cell", fontName=font, fontSize=8.5, leading=10.5)
     head = ParagraphStyle("head", parent=cell, fontSize=8, leading=9.5)
-    title = ParagraphStyle("title", parent=cell, fontName=bold, fontSize=15, leading=19)
+    title = ParagraphStyle("title", parent=cell, fontName=heading, fontSize=15, leading=19)
 
     def say(key):
         return texts.word(key, lang)

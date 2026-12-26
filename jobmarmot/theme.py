@@ -3,10 +3,11 @@ Look of the windows: the Sun Valley theme, light or dark.
 
 Tk draws its windows as in the nineties unless it gets a theme. Sun Valley
 (``sv-ttk``, MIT licence) follows the design of Windows 11 on every system. It knows
-two things too little, which are added here:
+some things too little, which are added here:
 
 - its sizes are pixels, so everything is multiplied by :func:`scale` on screens that
   Windows enlarges (125 %, 150 %, ...);
+- its fonts only come with Windows 11, so those of :mod:`jobmarmot.fonts` are used;
 - the title bar belongs to the system and stays light unless Windows is told.
 """
 
@@ -18,6 +19,8 @@ from tkinter import font, ttk
 
 import darkdetect
 import sv_ttk
+
+from . import fonts
 
 #: Choices of the user, by the value kept in the settings.
 CHOICES: dict[str, str] = {"system": "Comme le système", "light": "Claire", "dark": "Sombre"}
@@ -83,20 +86,23 @@ def _system_is_dark() -> bool:
         return False
 
 
-def _enlarge_fonts(root: tk.Tk) -> None:
-    """Adapt the fonts of the theme to the screen, once."""
-    if getattr(root, "_fonts_enlarged", False):
+def _set_fonts(root: tk.Tk) -> None:
+    """Give the theme its fonts, in the size of the screen, once."""
+    if getattr(root, "_fonts_set", False):
         return
-    root._fonts_enlarged = True
-    installed = set(font.families(root))
+    root._fonts_set = True
+    sans, serif = fonts.families(root)
+    # Negative sizes are pixels, as in the theme. Tk forgets a font without a reference.
+    root._frame_title = font.Font(root, name="FrameTitleFont", family=serif, weight="bold",
+                                  size=round(-14 * scale(root)))
     for name in font.names(root):
+        f = font.nametofont(name, root=root)
         if name.startswith("SunValley"):
-            f = font.nametofont(name, root=root)
-            f.configure(size=round(f.cget("size") * scale(root)))
-            if f.cget("family") not in installed:
-                # "Segoe UI Variable" only comes with Windows 11. Elsewhere Tk
-                # would take any font instead of the one of the system.
-                f.configure(family=font.nametofont("TkDefaultFont", root=root).actual("family"))
+            title = any(word in name for word in ("Subtitle", "Title", "Display"))
+            f.configure(size=round(f.cget("size") * scale(root)), family=serif if title else sans,
+                        weight="bold" if title or "Strong" in name else "normal")
+        elif name.startswith("Tk") and name != "TkFixedFont":
+            f.configure(family=sans)  # the messages that Tk draws itself
 
 
 def colour_menu(menu: tk.Menu | str) -> None:
@@ -138,13 +144,14 @@ def apply(root: tk.Tk, choice: str = "system") -> None:
     """
     dark = choice == "dark" or (choice != "light" and _system_is_dark())
     sv_ttk.get_theme(root)  # loads the theme and its fonts
-    _enlarge_fonts(root)
+    _set_fonts(root)
     sv_ttk.set_theme("dark" if dark else "light", root)
     style = ttk.Style(root)
     body = font.nametofont("SunValleyBodyFont", root=root)
     style.configure("Treeview", rowheight=body.metrics("linespace") + px(root, 8))
     style.map("Treeview", background=[("selected", colour(root, "selection"))],
               foreground=[("selected", colour(root, "text"))])
+    style.configure("TLabelframe.Label", font="FrameTitleFont")
     # Without a margin, what a frame holds covers its border.
     style.configure("TLabelframe", padding=px(root, 6))
     # The list a combobox opens is a plain Tk widget.

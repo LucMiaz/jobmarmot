@@ -1,5 +1,8 @@
-/* Shared by the popup, the full tab and the options page. System fonts and
-   colours that keep at least 4.5:1 contrast in both themes. */
+/* Shared by the popup, the full tab and the options page. The colours keep at least
+   4.5:1 contrast in both themes. Inter comes with the extension (fonts/OFL.txt);
+   Georgia is on Windows and macOS. */
+@font-face { font-family: Inter; font-weight: 400; src: url("../fonts/Inter-Regular.woff2") format("woff2"); }
+@font-face { font-family: Inter; font-weight: 600; src: url("../fonts/Inter-SemiBold.woff2") format("woff2"); }
 :root {
   color-scheme: light dark;
   --bg: #ffffff; --fg: #1c2328; --muted: #55616a; --line: #c3ccd3; --field: #ffffff;
@@ -17,7 +20,8 @@
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-body { margin: 0; background: var(--bg); color: var(--fg); font: 14px/1.4 system-ui, sans-serif; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 14px/1.4 Inter, system-ui, sans-serif; }
+h1, h2, legend { font-family: Georgia, Gelasio, serif; font-weight: 700; }
 /* Browsers limit a popup to 800 x 600 px; the footer must stay reachable. */
 body.editor { width: 440px; height: 590px; display: flex; flex-direction: column; }
 body.editor.in-tab { width: auto; max-width: 760px; height: 100vh; margin: 0 auto; }
@@ -53,7 +57,7 @@ textarea { resize: vertical; min-height: 54px; }
 textarea[name="description"] { min-height: 130px; }
 [data-field] { margin-bottom: 9px; }
 fieldset { min-width: 0; border: 1px solid var(--line); border-radius: 6px; margin: 12px 0; padding: 8px 12px 4px; }
-legend, summary { font-weight: 600; }
+summary { font-weight: 600; }
 summary { cursor: pointer; margin: 4px 0 8px; }
 /* minmax(0, …): a date input is otherwise too wide for half of the popup. */
 .dates, .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 14px; }

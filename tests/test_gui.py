@@ -16,7 +16,7 @@ if sys.platform.startswith("linux") and not os.environ.get("DISPLAY"):
     pytest.skip("no display", allow_module_level=True)
 
 from jobmarmot import (config, dialogs, firefox, form, gui, i18n, jobroom,  # noqa: E402
-                       settings, signature, theme, update)
+                       posts, searchpages, settings, signature, sources, theme, update, webpage)
 from jobmarmot.storage import open_store  # noqa: E402
 
 
@@ -110,7 +110,7 @@ def test_canton_chooses_the_document(window):
         assert saved["document"] == document and saved["canton"] == code
 
 
-def test_month_is_generated_signed_and_prepared(window, tmp_path):
+def test_month_is_generated_signed_and_prepared(window, tmp_path, monkeypatch):
     """The path a user follows each month, with the plain list."""
     run_until(window, lambda: window.month.get() and not window._busy)
     signature.from_strokes([[(0, 0), (120, 60)]])
@@ -121,7 +121,17 @@ def test_month_is_generated_signed_and_prepared(window, tmp_path):
     window.refresh_documents("list:de")
     window.generate()
     out = tmp_path / "PDF" / "Postulations_2026-12.pdf"
-    assert run_until(window, out.exists)
+    assert window.folder_btn.instate(["disabled"])
+    assert window.generate_btn.cget("style") == "Accent.TButton"
+    assert run_until(window, lambda: out.exists() and not window._busy)
+    # Now the folder is the next step.
+    assert window.folder_btn.instate(["!disabled"])
+    assert window.folder_btn.cget("style") == "Accent.TButton" != window.generate_btn.cget("style")
+    assert "PDF généré le" in window.count_lbl.cget("text")
+    opened = []
+    monkeypatch.setattr(gui, "open_path", opened.append)
+    window.folder_btn.invoke()
+    assert opened == [tmp_path / "PDF"]
     window.prepare_jobroom()
     assert jobroom.prepared()["month"] == "2026-12"
 
@@ -436,7 +446,7 @@ def assistant_of(app):
     return find()
 
 
-def test_assistant_asks_everything_at_the_first_start(first_start, tmp_path, record):
+def test_assistant_asks_everything_at_the_first_start(first_start, tmp_path, record, monkeypatch):
     app = first_start
     with open_store() as store:
         store.upsert(record)
@@ -459,12 +469,25 @@ def test_assistant_asks_everything_at_the_first_start(first_start, tmp_path, rec
     assert assistant.page.vars["name"].get() == "Muster Anna"
     go_on(3)
     go_on(4)
+    assistant.page.words.insert("1.0", "Buchhändler*")
+    searched = []
+    monkeypatch.setattr(sources, "read_all", lambda known, search, say: searched.append(search)
+                        or {})
+    go_on(5)
+    assert isinstance(assistant.page, searchpages.SitesPage) and not searched
+    # The proposed sites are ticked; one of them is not wanted.
+    assert all(assistant.page.tree.set(key, "on") == "✓" for key in sources.SOURCES)
+    assistant.page.tree.selection_set("jobs.sbb.ch")
+    assistant.page.toggle()
+    go_on(6)
     assistant.save()
     assert run_until(app, lambda: app.apps and not app._busy)
     assert not assistant.winfo_exists()
     saved = config.load_config()
     assert (saved["language"], saved["canton"], saved["assistant"]) == ("de", "BE", "done")
     assert app.chosen().key == "orp:de" and app.name.get() == "Muster Anna"
+    assert run_until(app, lambda: searched and not app.searching)
+    assert [(s.words, s.off) for s in searched] == [(["Buchhändler*"], ["jobs.sbb.ch"])]
 
 
 def test_assistant_comes_back_until_it_is_finished(first_start):
@@ -484,7 +507,7 @@ def test_window_in_every_language(window, language):
     assert config.load_config()["language"] == language
     assert window.menus["Réglages"].entrycget(0, "label") == i18n.tr("Nom, No AVS et canton") + "…"
     for page in (settings.PersonPage, settings.FilesPage, settings.StoragePage,
-                 settings.BrowserPage):
+                 settings.BrowserPage, searchpages.SearchPage, searchpages.SitesPage):
         window.open_settings(page)
     window.open_signature()
     assert window.tree.item(window.tree.get_children()[0], "values")[4] == i18n.tr("en suspens")
@@ -521,3 +544,249 @@ def test_every_menu_entry_is_documented(window, page, language):
         for i in range(menu.index("end") + 1):
             if menu.type(i) != "separator":
                 assert f"**{menu.entrycget(i, 'label')}**" in text
+
+
+# ── New posts ─────────────────────────────────────────────────────────
+
+def found_posts():
+    """What the sites would answer."""
+    def post(n, title, text="", **values):
+        return posts.Post(f"jobs.admin.ch:{n}", "jobs.admin.ch", {"fr": posts.Version(
+            title, "Office des exemples", "Berne", f"https://jobs.example/{n}", text, text)},
+            published=f"2026-12-{n:02d}", **values)
+    return {p.key: p for p in (
+        post(1, "Juriste", "Droit des assurances, RFIA"),
+        post(2, "Documentaliste", "Étiquettes RFID et catalogues", low=80, high=100),
+        post(3, "Spécialiste RFID", "Conseil aux cantons", low=50, high=50, cantons=["BE"]))}
+
+
+@pytest.fixture
+def searching(window, monkeypatch):
+    """The main window, with sites that answer at once; returns it and the calls."""
+    calls = []
+
+    def read_all(known, search, say):
+        calls.append(search)
+        say("lu")
+        return found_posts()
+    monkeypatch.setattr(sources, "read_all", read_all)
+    run_until(window, lambda: window.tree.get_children() and not window._busy)
+    return window, calls
+
+
+def titles(dialog):
+    return [dialog.tree.item(row, "values")[0] for row in dialog.tree.get_children()]
+
+
+def criteria_page(window):
+    return next(w for w in window.winfo_children() if isinstance(w, settings.SettingsWindow)
+                and isinstance(w.page, searchpages.SearchPage))
+
+
+def search_for(window, words):
+    """Open the tab of the posts as at the first time, and give the words."""
+    window.menus["Annonces"].invoke("Annonces trouvées…")
+    dialog = window.posts_panel
+    page = criteria_page(window)  # asked for, since there are no criteria yet
+    page.page.words.insert("1.0", words)
+    page.save()
+    assert run_until(window, lambda: not page.winfo_exists() and not window.searching)
+    return dialog
+
+
+def test_posts_are_searched_kept_and_applied_to(searching, monkeypatch):
+    window, calls = searching
+    window.search_posts()
+    criteria_page(window).destroy()  # without words nothing is read
+    assert not calls
+    dialog = search_for(window, "RFID, Archiv*")
+    assert calls[0].words == ["RFID", "Archiv*"] and len(calls) == 1
+    # The word in the title comes first; "RFIA" is not "RFID".
+    assert titles(dialog) == ["Spécialiste RFID", "Documentaliste"]
+    assert "RFID" in dialog.text.get(*dialog.text.tag_ranges("found")[:2])
+    dialog.buttons["dismiss"].invoke()
+    assert titles(dialog) == ["Documentaliste"]
+    dialog.buttons["keep"].invoke()
+    assert titles(dialog) == [] and "(1)" in dialog.tabs["kept"].cget("text")
+    dialog.tabs["dismissed"].invoke()
+    assert titles(dialog) == ["Spécialiste RFID"]
+    dialog.buttons["back"].invoke()
+    dialog.tabs["kept"].invoke()
+    assert titles(dialog) == ["Documentaliste"]
+    opened = []
+    monkeypatch.setattr(gui.webbrowser, "open", opened.append)
+    dialog.buttons["open"].invoke()
+    assert opened == ["https://jobs.example/2"]
+    # Everything is filled in, so it can be saved as it is.
+    dialog.buttons["applied"].invoke()
+    editor, = (w for w in window._editors.values() if w.winfo_exists())
+    assert editor.vars["rate"].get() == "80-100"
+    editor.save()
+    assert closed(window, editor)
+    assert any(a.title == "Documentaliste" and a.source == "jobs.admin.ch" for a in window.apps)
+    assert run_until(window, lambda: titles(dialog) == [])  # no longer to be done
+    window.tabs.select(0)
+    window.update()
+    assert posts.PostBox.load().seen
+
+
+def test_new_posts_are_announced_once(searching):
+    window, calls = searching
+    window.search = posts.Search(words=["RFID"])
+    window.search_posts(asked=False)  # as each day
+    assert run_until(window, lambda: calls and not window.searching)
+    assert not window.posts_shown() and "(2)" in window.tabs.tab(window.posts_panel, "text")
+    assert window.posts_bar.winfo_manager() and "2" in window.posts_lbl.cget("text")
+    window.open_posts()
+    window.update()
+    assert not window.posts_bar.winfo_manager()
+    window.tabs.select(0)
+    window.update()
+    assert not window.posts_bar.winfo_manager()  # they were seen, but still wait
+    assert "(2)" in window.tabs.tab(window.posts_panel, "text")
+    # Once a day is enough, and other filters alone do not read the sites again.
+    window._start()
+    window.search_changed(posts.Search(words=["RFID"], cantons=["GE"]))
+    run_until(window, lambda: not window._busy)
+    assert len(calls) == 1
+    assert [m.version.title for m in window.matches()] == ["Documentaliste"]
+    assert posts.Search.from_config(config.load_config()).cantons == ["GE"]
+
+
+def test_an_empty_list_says_why(searching):
+    """The only post that fits was applied to: this must not look like a failure."""
+    window, _calls = searching
+    window.apps.append(gui.Application(company="Office des exemples", title="Juriste"))
+    window.search_changed(posts.Search(words=["RFIA"]))
+    assert window.posts_shown()  # who asks for a search sees its result
+    assert run_until(window, lambda: "0 annonce(s) à voir" in window.log.get("1.0", "end"))
+    assert "1 annonce(s) correspondent" in window.log.get("1.0", "end")
+    text = window.posts_panel.text.get("1.0", "end")
+    assert "RFIA" in text and "déjà postulé" in text
+    assert "1 déjà" in window.posts_panel.status.cget("text")
+
+
+def test_criteria_are_checked(searching):
+    window, _calls = searching
+    window.open_settings(searchpages.SearchPage)
+    dialog = criteria_page(window)
+    page = dialog.page
+    for change, message in ((lambda: page.words.insert("1.0", "*"), "ni lettre"),
+                            (lambda: page.cantons.set("BE, XY"), "XY"),
+                            (lambda: page.low.set("x"), "de 0 à 100"),
+                            (lambda: page.low.set("90") or page.high.set("80"), "de 0 à 100")):
+        page.words.delete("1.0", "end")
+        page.cantons.set("")
+        page.low.set("0")
+        page.high.set("100")
+        change()
+        dialog.save()
+        assert message in dialog.message.cget("text")
+    assert not window.search.words  # nothing was kept
+
+
+def test_a_search_that_fails_can_be_repeated(searching, monkeypatch):
+    window, _calls = searching
+
+    def crash(*_args):
+        raise RuntimeError("panne")
+    monkeypatch.setattr(sources, "read_all", crash)
+    window.search_changed(posts.Search(words=["RFID"]))
+    assert run_until(window, lambda: "panne" in window.log.get("1.0", "end"))
+    assert not window.searching and window.box.last == ""
+
+
+def test_a_post_saved_in_the_browser_is_among_those_kept(searching, record):
+    """From the Job-Room, for example, which only the extension may read."""
+    window, _calls = searching
+    url = "https://www.job-room.ch/job-search/1"
+    with open_store() as store:
+        store.upsert({**record, "uid": "", "url": url, "title": "Fonds anciens",
+                      "company": "Muster AG", "status": "saved", "date_applied": "", "ref": ""})
+    window.import_extension()
+    run_until(window, lambda: window.box.saved)
+    window.open_posts()
+    criteria_page(window).destroy()
+    dialog = window.posts_panel
+    dialog.tabs["kept"].invoke()
+    assert titles(dialog) == ["Fonds anciens"]
+    dialog.buttons["applied"].invoke()
+    editor, = (w for w in window._editors.values() if w.winfo_exists())
+    editor.save()
+    assert closed(window, editor)
+    # The record of the extension is completed, not doubled.
+
+    def dated():
+        with open_store() as store:
+            found = [r for r in store.list() if r["url"] == url]
+        return len(found) == 1 and found[0]["date_applied"] and found[0]["status"] == "applied"
+    assert run_until(window, dated)
+    assert run_until(window, lambda: titles(dialog) == [])
+
+
+# ── Sites of the user ─────────────────────────────────────────────────
+
+def test_sites_are_added_changed_and_removed(searching, monkeypatch):
+    window, calls = searching
+    window.search_changed(posts.Search(words=["RFID"]))
+    assert run_until(window, lambda: calls and not window.searching)
+
+    def probe(url):
+        if "exemple" not in url:
+            raise sources.SourceError("aucune annonce")
+        return webpage.Found(url, "page", "Exemple, offres", ["Libraire 80%", "Relieuse"])
+    monkeypatch.setattr(webpage, "probe", probe)
+
+    def page():
+        window.menus["Annonces"].invoke("Sites et flux RSS…")
+        dialog = next(w for w in window.winfo_children() if isinstance(w, settings.SettingsWindow))
+        return dialog, dialog.page
+    dialog, sites = page()
+    sites.tree.selection_set("jobs.sbb.ch")
+    window.update()
+    assert sites.edit_btn.instate(["disabled"])  # proposed: only ticked or not
+
+    sites.add()
+    site = sites.dialog
+    for typed, message in (("", "complète"), ("autre.ch/jobs", "aucune annonce")):
+        site.url.set(typed)
+        site.save()
+        assert run_until(window, lambda m=message: m in site.message.cget("text"))
+    assert site.winfo_exists() and not sites.sites
+    dialog.save()  # not while something is being added
+    assert dialog.winfo_exists() and "Terminez" in dialog.message.cget("text")
+    site.url.set("www.exemple.ch/jobs")
+    site.test()
+    assert run_until(window, lambda: "Libraire 80%" in site.message.cget("text"))
+    site.save()
+    assert run_until(window, lambda: not site.winfo_exists())
+    url = "https://www.exemple.ch/jobs"
+    assert sites.tree.item(url, "values")[:2] == ("✓", "Exemple, offres")
+    sites.add()
+    sites.dialog.url.set(url)
+    sites.dialog.save()
+    assert run_until(window, lambda: "déjà" in sites.dialog.message.cget("text"))
+    sites.dialog.destroy()
+    dialog.save()
+    assert run_until(window, lambda: len(calls) == 2 and not window.searching)
+    assert calls[1].sites == [{"url": url, "kind": "page", "name": "Exemple, offres"}]
+
+    window.box.posts["x"] = posts.Post("x", url, {"": posts.Version("RFID")})
+    dialog, sites = page()
+    sites.tree.selection_set(url)
+
+    def offline(_url):
+        raise sources.SourceError("offline")
+    monkeypatch.setattr(webpage, "probe", offline)
+    sites.edit()  # a new name does not need the site
+    sites.dialog.name.set("Exemple SA")
+    sites.dialog.save()
+    assert run_until(window, lambda: not sites.dialog.winfo_exists())
+    assert sites.sites[0]["name"] == "Exemple SA"
+    sites.remove()
+    dialog.save()
+    assert closed(window, dialog)
+    saved = posts.Search.from_config(config.load_config())
+    assert saved.sites == [] and saved.words == ["RFID"]
+    # Its posts go with it, and nothing has to be read again.
+    assert "x" not in window.box.posts and len(calls) == 2

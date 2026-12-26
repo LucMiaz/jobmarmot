@@ -53,7 +53,7 @@ class EditWindow(tk.Toplevel):
 
     def __init__(self, parent, app: Application, save, new: bool = False):
         super().__init__(parent)
-        self.app, self._save = app, save
+        self.app, self._save, self._new = app, save, new
         self.title(tr("Nouvelle postulation") if new else f"{app.company} — {app.title}"[:90])
         height = min(theme.px(self, 760), self.winfo_screenheight() - theme.px(self, 90))
         self.geometry(f"{theme.px(self, 860)}x{height}")
@@ -212,7 +212,7 @@ class EditWindow(tk.Toplevel):
         except ValueError as exc:
             self.message.configure(text=str(exc))
             return
-        if not changes:
+        if not changes and not self._new:  # a new one may be right as it was proposed
             self.destroy()
             return
         self.message.configure(text="")
