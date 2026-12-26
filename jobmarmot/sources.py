@@ -15,6 +15,7 @@ forbid it, so they are left out on purpose.
 - :class:`Feed`, any RSS or Atom feed: myScience, which covers universities and the ETH
   Domain (Eawag, Empa, WSL, PSI), and those added by the user.
 - Any page with a list of posts added by the user, see :mod:`jobmarmot.webpage`.
+- Sites for some fields only, which the user ticks, see :mod:`jobmarmot.moresites`.
 
 These services are not documented and may change. A site that cannot be read is reported,
 its posts of the last time are kept, and the others go on.
@@ -44,7 +45,8 @@ from .cantons import CANTONS
 from .i18n import mark, tr
 from .linkedin import html_to_text
 from .models import MAX_LENGTH, canonical_uid, guess_activity, parse_date
-from .posts import Post, Search, Version, found_in
+from .places import CANTON_NAMES, COUNTRIES, country_of
+from .posts import HEADINGS, Post, Search, Version, found_in
 
 #: How the application presents itself, with an address to complain to.
 USER_AGENT = f"JobMarmot/{__version__} (+https://github.com/lucmiaz/jobmarmot)"
@@ -54,6 +56,9 @@ TIMEOUT = 40
 
 #: Seconds between two pages of the same site.
 PAUSE = 0.5
+
+#: Seconds spent at most on waiting between the pages of a site that asks for longer pauses.
+LONGEST = 120
 
 #: Largest answer accepted, in bytes. The longest list today has 2 MB.
 MAX_SIZE = 40_000_000
@@ -113,7 +118,8 @@ def follow(url: str) -> tuple[bytes, str]:
     return data, url
 
 
-def _json(url: str):
+def read_json(url: str):
+    """Read an address that answers with JSON; see :func:`follow`."""
     try:
         return json.loads(fetch(url))
     except ValueError as exc:
@@ -206,7 +212,7 @@ class Confederation:
     def _items(self, lang: str) -> list[dict]:
         found: list[dict] = []
         while True:
-            answer = _json(self.LIST.format(medium=self.MEDIA[lang], lang=lang,
+            answer = read_json(self.LIST.format(medium=self.MEDIA[lang], lang=lang,
                                             offset=len(found)))
             try:
                 batch, total = answer["jobs"], int(answer["total"])
@@ -231,8 +237,7 @@ class Confederation:
             title=item.get("title", ""), company=units[0] if units else "",
             location=parts.get("sza_location.city") or ", ".join(attributes.get("arbeitsort", [])),
             url=(item.get("links") or {}).get("directlink", ""), text=text,
-            description="\n\n".join(filter(None, (_plain(parts.get("sza_company_profil")), text)))
-            [:MAX_LENGTH["description"]]))
+            description=described(parts, lang, "sza_company_profil")))
         if len(post.versions) > 1:
             return
         regions = [(region, _codes(region)) for region in attributes.get("region", [])]
@@ -247,6 +252,27 @@ class Confederation:
         name = re.search(r"<b>(.*?)</b>", contact, re.S)
         post.contact = _plain(name[1]) if name else ""
         post.contact_info = _phone_or_mail(_plain(contact))
+
+
+def described(parts: dict, lang: str, first: str) -> str:
+    """The whole text of a post of Prospective, with a heading before each part.
+
+    Parameters
+    ----------
+    parts : dict
+        The texts of the post, in HTML.
+    lang : str
+        Language of the headings.
+    first : str
+        Name of the text that comes before the tasks.
+    """
+    tasks, profile = HEADINGS.get(lang, HEADINGS["en"])
+    out = [_plain(parts.get(first))]
+    for heading, name in ((tasks, "sza_tasks"), (profile, "sza_requirements")):
+        text = _plain(parts.get(name))
+        if text:
+            out.append(f"{heading}\n{text}")
+    return "\n\n".join(filter(None, out))[:MAX_LENGTH["description"]]
 
 
 def _request_number(item: dict) -> str:
@@ -312,8 +338,17 @@ def fill_from_posting(post: Post, version: Version, data: dict) -> None:
     version.location = ", ".join(filter(None, (
         address.get("streetAddress"),
         " ".join(filter(None, (address.get("postalCode"), address.get("addressLocality")))))))
-    if address.get("addressRegion") in CANTONS:
-        post.cantons = [address["addressRegion"]]
+    region = str(address.get("addressRegion") or "")
+    country = address.get("addressCountry")
+    country = str((country.get("name") if isinstance(country, dict) else country) or "")
+    post.country = country_of(country)
+    if post.country not in ("", "CH"):
+        # The region is no canton, although "BE" may be written there.
+        post.abroad, post.cantons = True, []
+        version.location = ", ".join(filter(None, (
+            version.location, region, COUNTRIES[post.country][0])))
+    elif region in CANTONS:
+        post.cantons = [region]
     if workload(version.title)[1]:
         post.low, post.high = workload(version.title)
     post.published = _day(data.get("datePosted")) or post.published
@@ -333,6 +368,10 @@ class Pages:
     #: Pages opened at most in one search because of their title, and in total.
     MOST_WANTED = 150
     MOST = 200
+
+    def pause(self) -> float:
+        """Seconds to wait before each page."""
+        return PAUSE
 
     def titles(self) -> dict[str, Post]:
         """Every post of the site by its address, with what the list says about it."""
@@ -359,12 +398,15 @@ class Pages:
         rest = [u for u in todo if u not in set(wanted)]
         # The newest posts have the highest numbers, and the lists end or start with them.
         rest.sort(key=lambda u: (listed[u].published, listed[u].key), reverse=True)
-        chosen = [*wanted[:self.MOST_WANTED], *rest][:self.MOST]
+        pause = self.pause()
+        # A site that asks for long pauses is read over several days.
+        most = min(self.MOST, int(LONGEST / pause)) if pause > PAUSE else self.MOST
+        chosen = [*wanted[:self.MOST_WANTED], *rest][:most]
         if len(chosen) > 20:
             say(tr("{site}: lecture de {n} annonces…").format(site=tr(self.name), n=len(chosen)))
         failures = 0
         for url in chosen:
-            time.sleep(PAUSE)
+            time.sleep(pause)
             try:
                 self.complete(listed[url], self.open(url))
                 listed[url].complete = True
@@ -399,7 +441,7 @@ class Railways(Pages):
 
     def titles(self) -> dict[str, Post]:
         out = {}
-        for item in _json(self.LIST):
+        for item in read_json(self.LIST):
             try:
                 attributes, url = item["attributes"], item["links"]["directlink"]
                 rates = re.findall(r"\d+", " ".join(attributes.get("160", [])))
@@ -433,22 +475,6 @@ class Railways(Pages):
             post.contact_info = _phone_or_mail(" ".join(lines[1:]))
 
 
-#: Cantons in the addresses of publicjobs.ch, German and French.
-_CANTON_NAMES: dict[str, str] = {
-    "aargau": "AG", "argovie": "AG", "appenzell-innerrhoden": "AI",
-    "appenzell-rhodes-interieures": "AI", "appenzell-ausserrhoden": "AR",
-    "appenzell-rhodes-exterieures": "AR", "bern": "BE", "berne": "BE", "basel-landschaft": "BL",
-    "bale-campagne": "BL", "basel-stadt": "BS", "bale-ville": "BS", "freiburg": "FR",
-    "fribourg": "FR", "genf": "GE", "geneve": "GE", "glarus": "GL", "glaris": "GL",
-    "graubuenden": "GR", "grisons": "GR", "jura": "JU", "luzern": "LU", "lucerne": "LU",
-    "neuenburg": "NE", "neuchatel": "NE", "nidwalden": "NW", "nidwald": "NW", "obwalden": "OW",
-    "obwald": "OW", "st-gallen": "SG", "saint-gall": "SG", "st-gall": "SG", "schaffhausen": "SH",
-    "schaffhouse": "SH", "solothurn": "SO", "soleure": "SO", "schwyz": "SZ", "thurgau": "TG",
-    "thurgovie": "TG", "tessin": "TI", "uri": "UR", "waadt": "VD", "vaud": "VD", "wallis": "VS",
-    "valais": "VS", "zug": "ZG", "zoug": "ZG", "zuerich": "ZH", "zurich": "ZH",
-}
-
-
 class PublicJobs(Pages):
     """Cantons, towns, hospitals, schools, utilities and foundations."""
 
@@ -473,7 +499,7 @@ class PublicJobs(Pages):
             title = urllib.parse.unquote(name[:rates.start()] if high else name).replace("-", " ")
             out[url] = Post(number.zfill(9), "", {"fr" if french else "de": Version(
                 title[:1].upper() + title[1:], url=url)}, low=low, high=high, complete=False,
-                cantons=[_CANTON_NAMES[canton]] if canton in _CANTON_NAMES else [])
+                cantons=[CANTON_NAMES[canton]] if canton in CANTON_NAMES else [])
         if not out:
             raise SourceError(tr("la réponse du site n'est pas comprise"))
         return out
@@ -628,13 +654,17 @@ def read_all(known: dict[str, Post], search: Search, say: Say) -> dict[str, Post
         All posts, by key; *known* is not changed.
     """
     posts: dict[str, Post] = {}
-    from .webpage import WebPage  # needs this module itself
-    sites = {**SOURCES, **{site["url"]: (Feed if site["kind"] == "feed" else WebPage)(
+    # Both need this module itself.
+    from .moresites import MORE, chosen
+    from .webpage import WebPage
+    sites = {**SOURCES, **MORE, **{site["url"]: (Feed if site["kind"] == "feed" else WebPage)(
         site["url"], site["name"]) for site in search.sites}}
+    wanted = chosen(search)
     for key, site in sites.items():
         before = {k: p for k, p in known.items() if p.source == key}
-        if key in search.off:
-            posts.update(before)
+        if key not in wanted:
+            if key not in MORE:  # one of them that is unticked leaves nothing behind
+                posts.update(before)
             continue
         try:
             found = site.read(key, before, search, say)

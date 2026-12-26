@@ -4,7 +4,7 @@ import datetime as dt
 
 import pytest
 
-from jobmarmot import posts
+from jobmarmot import places, posts
 from jobmarmot.models import Application
 from jobmarmot.posts import Post, PostBox, Search, Version, match
 
@@ -147,9 +147,35 @@ def test_only_real_closing_dates_are_shown():
     assert posts.shown_deadline(library_post(closes="2028-12-20"), TODAY) is None
 
 
-def test_cantons_are_checked():
-    with pytest.raises(ValueError, match="XY"):
-        posts.canton_codes("BE, XY")
+@pytest.mark.parametrize("wanted, post, shown", [
+    # Cantons alone filter as before places existed.
+    ("JU", {}, True), ("GE", {}, False), ("GE", {"cantons": []}, True),
+    ("GE", {"cantons": [], "abroad": True}, True),
+    # Places, by town, region or country, in any language.
+    ("Lyon", {"cantons": [], "abroad": True, "at": "69000 Lyon"}, True),
+    ("Lyon", {"cantons": [], "abroad": True, "at": "75000 Paris"}, False),
+    ("Lyon", {"cantons": [], "at": "Olten"}, False), ("Lyon", {"cantons": []}, True),
+    ("Lyon", {}, False), ("GE, Lyon", {"cantons": ["GE"]}, True),
+    ("Suède", {"cantons": [], "abroad": True, "country": "SE"}, True),
+    ("Suède", {"cantons": [], "abroad": True, "at": "Stockholm, Sweden"}, True),
+    ("France", {"cantons": ["FR"]}, False), ("FR", {"cantons": ["FR"]}, True),
+    # Names of cantons, and Switzerland.
+    ("Giura", {}, True), ("Suisse, Lyon", {}, True),
+    ("Suisse", {"cantons": [], "at": "Olten"}, True),
+    ("Suisse", {"cantons": [], "country": "DE", "abroad": True}, False),
+    ("Suisse", {"cantons": [], "at": "Paris", "source": "https://e.example"}, False),
+])
+def test_places(wanted, post, shown):
+    values = {k: v for k, v in post.items() if k not in ("at", "source")}
+    found, at = library_post(**values), post.get("at", "")
+    found.source = post.get("source", found.source)
+    for version in found.versions.values():
+        version.location = at
+    cantons, others = places.split(posts.split_words(wanted))
+    # A foreign place that is named is shown even without the wish for posts abroad.
+    for abroad in (True, False) if others else (True,):
+        search = Search(words=["RFID"], cantons=cantons, places=others, abroad=abroad)
+        assert bool(match(found, search, today=TODAY)) == shown
 
 
 def test_sites_of_the_settings():

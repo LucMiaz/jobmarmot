@@ -27,13 +27,13 @@ import json
 import os
 import re
 import unicodedata
+from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
-from .cantons import CANTONS
 from .config import config_dir
-from .i18n import tr
 from .models import Application, canonical_uid, parse_date
+from .places import COUNTRIES, cantons_of, country_of
 
 #: Languages tried for a post that has no version in the one of the user.
 LANGUAGE_ORDER = ("fr", "de", "en", "it", "")
@@ -77,12 +77,15 @@ class Post:
     key : str
         Identity, ``"<source>:<number>"``.
     source : str
-        Key of :data:`jobmarmot.sources.SOURCES`, or the address of a feed.
+        Key of :data:`jobmarmot.sources.SOURCES` or :data:`jobmarmot.moresites.MORE`, or the
+        address of a site added by the user.
     cantons : list of str
         Codes of the cantons. The federal portal and the SBB only name the region, so
         a post in Bern may carry the codes of five cantons. Empty when unknown.
     abroad : bool
         Whether the place of work is outside Switzerland.
+    country : str
+        Its ISO code, if the site gives it.
     low, high : int
         Workload in percent; 0 when unknown.
     published, closes : str
@@ -98,6 +101,7 @@ class Post:
     versions: dict[str, Version] = field(default_factory=dict)
     cantons: list[str] = field(default_factory=list)
     abroad: bool = False
+    country: str = ""
     low: int = 0
     high: int = 0
     published: str = ""
@@ -131,13 +135,21 @@ class Search:
     exclude : list of str
         Words that hide a post when they are in its title.
     cantons : list of str
-        Codes; empty for everywhere.
+        Codes of cantons.
+    places : list of str
+        Towns, regions and countries, or names of cantons. A post fits if it is in one of
+        the cantons or one of the places; with neither, it may be anywhere.
     abroad : bool
-        Whether to show posts outside Switzerland.
+        Whether to show posts outside Switzerland, when none of the places is there.
     low, high : int
         Workload wanted, in percent. A post fits if the two ranges touch.
+    by_profile : bool
+        Whether to show posts without any of the words too, if they fit the profile well;
+        see :mod:`jobmarmot.profiles`.
     off : list of str
-        Keys of the sites that are not read.
+        Keys of the sites that are not read, among those ticked at first and those added.
+    on : list of str
+        Keys of the sites of :data:`jobmarmot.moresites.MORE` that are read.
     sites : list of dict
         Sites added by the user, with their ``url``, which is also their key, their
         ``name`` and their ``kind``, "feed" or "page".
@@ -146,10 +158,13 @@ class Search:
     words: list[str] = field(default_factory=list)
     exclude: list[str] = field(default_factory=list)
     cantons: list[str] = field(default_factory=list)
+    places: list[str] = field(default_factory=list)
     abroad: bool = True
     low: int = 0
     high: int = 100
+    by_profile: bool = False
     off: list[str] = field(default_factory=list)
+    on: list[str] = field(default_factory=list)
     sites: list[dict[str, str]] = field(default_factory=list)
 
     @classmethod
@@ -300,10 +315,83 @@ def spans(words: list[str], text: str) -> list[tuple[int, int]]:
     return sorted(set(out))
 
 
+#: Headings that JobMarmot writes itself between the parts of a post, by language.
+HEADINGS: dict[str, tuple[str, str]] = {
+    "de": ("Aufgaben", "Anforderungen"), "fr": ("Tâches", "Profil demandé"),
+    "it": ("Compiti", "Requisiti"), "en": ("Tasks", "Requirements")}
+
+_BULLET = re.compile(r"\s*[•·▪●◦‣–—*-]\s+(?=\S)")
+
+
+def layout(text: str) -> list[tuple[str, str]]:
+    """The lines of a description with what they are, to show them clearly.
+
+    Sites only leave plain text. A heading is recognised by its form: a short line without a
+    full stop at the start of a paragraph, before a list or a longer text.
+
+    Returns
+    -------
+    list of (str, str)
+        Kind, "head", "bullet" or "text", and the line without its bullet.
+
+    Examples
+    --------
+    >>> layout("Votre profil\\n• Latin\\n\\nLieu: Berne.")
+    [('head', 'Votre profil'), ('bullet', 'Latin'), ('text', 'Lieu: Berne.')]
+    """
+    lines = [line.strip() for line in text.splitlines()]
+    own = {h for pair in HEADINGS.values() for h in pair}
+    out: list[tuple[str, str]] = []
+    for i, line in enumerate(lines):
+        bullet = _BULLET.match(line)
+        if not line:
+            continue
+        if bullet:
+            out.append(("bullet", line[bullet.end():]))
+            continue
+        following = next((x for x in lines[i + 1:] if x), "")
+        starts = i == 0 or not lines[i - 1] or bool(_BULLET.match(lines[i - 1]))
+        short = len(line) <= 80 and len(line.split()) <= 10 and re.search(r"[^\W\d_]", line) \
+            and not re.search(r"[.,;!]$|https?:|@", line)
+        head = line in own or (following and starts and short and (
+            _BULLET.match(following) or line[-1] in ":?"
+            or (len(following) > 40 and len(following) > 2 * len(line))))
+        out.append(("head" if head else "text", line))
+    return out
+
+
 # ── Comparison ────────────────────────────────────────────────────────
 
-def match(post: Post, search: Search, language: str = "fr",
-          today: dt.date | None = None) -> Match | None:
+def is_near(post: Post, search: Search) -> bool:
+    """Whether a post is in one of the cantons or places wanted.
+
+    Examples
+    --------
+    >>> post = Post("x:1", "x", {"fr": Version("Chimiste", location="69000 Lyon")}, abroad=True)
+    >>> is_near(post, Search(places=["Lyon"])), is_near(post, Search(places=["Alsace"]))
+    (True, False)
+    """
+    where = [v.location for v in post.versions.values() if v.location]
+    cantons = set(search.cantons)
+    for place in search.places:
+        cantons.update(cantons_of(place))
+        country = country_of(place)
+        # The sites that JobMarmot proposes are Swiss, those of the user may be anywhere.
+        own = post.country or ("" if post.abroad or post.source.startswith("http") else "CH")
+        if country and country == ("CH" if post.cantons else own):
+            return True
+        if any(found_in([place, *COUNTRIES.get(country, ())], text) for text in where):
+            return True
+    if post.abroad:
+        return search.abroad and not search.places
+    if post.cantons:
+        return not (cantons or search.places) or bool(cantons & set(post.cantons))
+    # Without a canton, only a place that is named and is none of those wanted is wrong.
+    return bool(cantons or not search.places or not where)
+
+
+def match(post: Post, search: Search, language: str = "fr", today: dt.date | None = None,
+          suits: Callable[[Post], bool] | None = None) -> Match | None:
     """Compare a post with the criteria.
 
     Parameters
@@ -316,6 +404,8 @@ def match(post: Post, search: Search, language: str = "fr",
         Language to prefer when several versions hold the words.
     today : datetime.date, optional
         Day used to leave out closed posts.
+    suits : callable, optional
+        Says whether a post without any of the words fits all the same.
 
     Returns
     -------
@@ -333,9 +423,7 @@ def match(post: Post, search: Search, language: str = "fr",
     today = today or dt.date.today()
     if post.closes and post.closes < today.isoformat():
         return None
-    if post.abroad and not search.abroad:
-        return None
-    if search.cantons and post.cantons and not set(search.cantons) & set(post.cantons):
+    if not is_near(post, search):
         return None
     if post.high and (post.high < search.low or post.low > search.high):
         return None
@@ -350,7 +438,7 @@ def match(post: Post, search: Search, language: str = "fr",
         rank = (bool(in_title or in_text), code == language, len(in_title), len(in_text))
         if best is None or rank > best[0]:
             best = rank, code
-    if not titles and not texts:
+    if not titles and not texts and not (suits and suits(post)):
         return None
     return Match(post, best[1], [w for w in search.words if w in titles],
                  [w for w in search.words if w in texts - titles])
@@ -419,27 +507,6 @@ def from_record(record: dict[str, str]) -> Post:
 
 def _uid(post: Post) -> str:
     return canonical_uid(next(iter(post.versions.values())).url)
-
-
-def canton_codes(text: str) -> list[str]:
-    """The cantons typed by the user.
-
-    Raises
-    ------
-    ValueError
-        If something is not the code of a canton; the message is for the user.
-
-    Examples
-    --------
-    >>> canton_codes("be, JU ne")
-    ['BE', 'JU', 'NE']
-    """
-    codes = list(dict.fromkeys(re.findall(r"\w+", text.upper())))
-    for code in codes:
-        if code not in CANTONS:
-            raise ValueError(tr("« {code} » n'est pas l'abréviation d'un canton.").format(
-                code=code))
-    return codes
 
 
 # ── What is remembered ────────────────────────────────────────────────
@@ -523,28 +590,30 @@ class PostBox:
             self._write_posts()
 
     def matches(self, search: Search, apps: list[Application], language: str = "fr",
-                today: dt.date | None = None) -> list[Match]:
+                today: dt.date | None = None,
+                suits: Callable[[Post], bool] | None = None) -> list[Match]:
         """The posts to look at: those that fit and need a decision, the best first.
 
         The same vacancy found on two sites is only listed once, from the site that
-        comes first in the sources.
+        comes first in the sources. For *suits*, see :func:`match`.
         """
-        return self._compare(search, apps, language, today)[0]
+        return self._compare(search, apps, language, today, suits)[0]
 
     def settled(self, search: Search, apps: list[Application], language: str = "fr",
-                today: dt.date | None = None) -> int:
+                today: dt.date | None = None,
+                suits: Callable[[Post], bool] | None = None) -> int:
         """How many posts fit but are not among :meth:`matches`, because they were applied to,
         kept or dismissed. Without this number an empty list looks like a failure.
         """
-        return self._compare(search, apps, language, today)[1]
+        return self._compare(search, apps, language, today, suits)[1]
 
-    def _compare(self, search, apps, language, today) -> tuple[list[Match], int]:
+    def _compare(self, search, apps, language, today, suits) -> tuple[list[Match], int]:
         """The posts to look at, and the number of those that need no decision any more."""
         found, names, taken, settled = [], set(), self._taken(), 0
         for key, post in self.posts.items():
             if post.source in search.off:
                 continue
-            hit = match(post, search, language, today)
+            hit = match(post, search, language, today, suits)
             if hit is None:
                 continue
             if key in self.kept or key in self.dismissed or is_applied(post, apps) or taken & {

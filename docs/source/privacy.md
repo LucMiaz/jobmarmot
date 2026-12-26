@@ -31,6 +31,14 @@ It connects to the Internet in three cases only:
   computer: JobMarmot reads the whole lists and compares them itself. The sites see your IP
   address and the name JobMarmot.
 
+## Your profile and an AI
+
+The [profile](search.md#profile) made from your CV stays in the settings folder. JobMarmot contacts no
+AI. If you give your CV or the files of the folder `ai` to one, its provider receives them: the
+profile, the job posts, and the date, title, employer and result of your applications. They
+hold no name, contact, note or AVS number.
+
+(removing-your-data)=
 ## Removing your data
 
 Uninstalling keeps the data, so that a new version finds it. Delete the folder

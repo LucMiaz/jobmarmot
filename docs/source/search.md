@@ -22,8 +22,18 @@ of the window says so.
   French and Italian, but those of a canton usually in one language only.
 - **Titles to leave out**: hides posts with these words in the title, for example *stage*,
   *Praktikum* or *Lehrstelle*.
-- **Cantons**: the Confederation and the SBB only name the greater region, so a search for
-  Jura also shows posts in Bern. A post that names no place is shown.
+- **Places**: cantons by their two letters, towns, regions, states and countries, in any mix, for
+  example *JU, NE, Besançon, Alsace, Sweden*. One of them is enough; leave the field empty to see
+  everything.
+  - Two letters of a canton are always the canton: *FR* is Fribourg and *BE* Bern. For the
+    countries, write *France* or *Belgium*. Countries are known in the four languages.
+  - Towns and regions are searched in the place that the post names, exactly or with a star. A post
+    that only says "Strasbourg" is not found by *Alsace*, so add the towns that matter to you.
+    Many Swiss posts name a canton but no town; within Switzerland, cantons work better.
+  - The Confederation and the SBB only name the greater region, so a search for Jura also shows
+    posts in Bern.
+  - A post that names no place is shown.
+- **Also show jobs abroad** counts when you have named no place other than codes of cantons.
 - **Workload**: a post is shown if its range touches yours.
 
 The same questions are asked at the first start, together with the sites to read.
@@ -48,6 +58,59 @@ list is not taken for a failure.
 A post saved with the [extension](extension.md) and not applied to yet is listed under
 **Kept**, whatever the site.
 
+(profile)=
+## Matching with your profile
+
+With a profile, JobMarmot says how well each post fits you. **Job posts → Profile and matching…**
+opens this window:
+
+![Profile and matching](images/profile.png)
+
+### Making the profile
+
+The profile is a small JSON file with occupations, fields, skills, languages and a degree. An AI
+writes it from your CV:
+
+1. Click **Copy the instructions** and paste them into an AI of your choice, with your CV.
+2. Copy its answer and click **Paste the profile**, or save it and click **Choose a file…**.
+
+The instructions tell the AI to leave out your name and employers. The CV itself goes to the
+provider of the AI, so use one you trust. **Open the profile** shows the file, which can also be
+changed by hand; JobMarmot reads it at the next start.
+
+### What JobMarmot compares by itself
+
+The column **Profile** gives 0 to 100 points, and the best posts come first. JobMarmot looks for the
+words of the profile: occupations in the title only, fields and skills in the title and the text.
+What you want to avoid takes points away. The text of the post names what was found, and what to
+check: a language asked at a higher level than yours, or a higher degree.
+
+This is quick and private, but only counts words. It does not see that two methods are alike, and a
+post of which only the title is known gets few points.
+
+Tick **Also show posts without a searched word if they fit the profile well** to see posts from 50
+points on, even if they hold none of your words.
+
+### Asking an AI
+
+An AI reads the posts and judges better:
+
+1. Click **Prepare the files**. A folder opens with your profile, up to 60 posts, the list of your
+   applications (date, title, employer and result) and `INSTRUCTIONS.md`.
+2. Give the four files to your AI and ask it to follow the instructions.
+3. Copy its answer and click **Paste the answer**.
+
+The column **AI** then shows its points, and the text of each post its reasons, what is missing and
+what to stress in an application. Posts already judged are not given again, until the profile
+changes. The provider of the AI sees these files.
+
+An AI that works on your computer, such as Claude Code, can do this alone: name it the folder `ai`
+in the [settings folder](privacy.md#removing-your-data). JobMarmot renews the files after each search
+and reads the answer when you open the tab. The instructions also describe the other files of
+JobMarmot, which the AI may read but not change.
+
+An AI can be wrong. Read a post before you dismiss it.
+
 ## Sites
 
 **Job posts → Sites and RSS feeds…** lists the sites that are read. Click the first column to
@@ -55,7 +118,7 @@ tick or untick one.
 
 ![Sites and RSS feeds](images/sites.png)
 
-Four sites are proposed:
+Four general sites are ticked at first:
 
 - **jobs.admin.ch**, the federal administration, about 430 posts. The whole text is searched.
 - **jobs.sbb.ch**, the Swiss Federal Railways, about 140 posts. The whole text is searched. The
@@ -70,7 +133,39 @@ Four sites are proposed:
 The pages of publicjobs.ch are large, so JobMarmot opens at most 60 a day: those with a
 matching title first, then the latest ones.
 
+### Sites by field
+
+More sites are proposed for some fields. They are not ticked, so nothing is read there until you
+tick them, here or in the assistant of the first start.
+
+| Field | Sites |
+| --- | --- |
+| Environment | naturschutz.ch, Pro Natura, Swiss Ornithological Institute, kampajobs.ch (NGOs of all kinds) |
+| Research | WSL, Eawag, Empa, PSI, SIB (bioinformatics) |
+| Universities | Bern, Basel, Zurich, ETH Zurich, EPFL (scientific staff), Geneva, Lucerne, St. Gallen, BFH, FHNW, ZHAW |
+| Computing | SwissDevJobs, including data analysis |
+| Pharma | jobRxiv, life sciences in Switzerland |
+
+- The whole text is searched for naturschutz.ch, the universities of Bern and Zurich, and ZHAW.
+  From the others JobMarmot opens at most 40 posts a day (60 for SwissDevJobs), those with a
+  matching title first. The titles of all posts are searched.
+- Pro Natura and the Swiss Ornithological Institute publish PDF files, of which only the title is
+  searched.
+- An employer with offices in several cantons has all of them on each post, unless the post names
+  its canton. ETH Zurich is therefore also shown for Basel-Stadt.
+- kampajobs.ch and the Swiss Ornithological Institute ask programs to wait ten seconds between two
+  pages, so JobMarmot opens only 12 of their posts a day. A search with kampajobs.ch takes a few
+  minutes; the window can be used meanwhile.
+
+Some sites are missing for a reason. emplois-environnement.ch, datacareer.ch and the job portal of
+the University of Lausanne do not allow programs, and Swiss Biotech refuses them. The pages
+of the universities of Fribourg and Neuchâtel arrive without their posts, USI only links to PDF
+files called "Bando" or "Call", and Greenpeace refers to LinkedIn.
+
 ### Adding a site
+
+The sites above are Swiss. If you look for work in another country, add its sites here and name the
+places you want in the [criteria](#what-to-look-for).
 
 Click **Add…** and paste an address:
 

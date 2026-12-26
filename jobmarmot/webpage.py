@@ -28,6 +28,7 @@ import urllib.robotparser
 from dataclasses import dataclass
 from html.parser import HTMLParser
 
+from . import sources
 from .i18n import tr
 from .linkedin import html_to_text
 from .models import MAX_LENGTH, canonical_uid
@@ -73,6 +74,10 @@ _MENU_BLOCK = re.compile(r"(?!has|with|no)[\w-]*(?:nav|navi|navigation|menu|brea
 _NOT_A_POST = re.compile(r"(?:facebook|twitter|x|xing|linkedin|whatsapp|instagram|youtube)\.com"
                          r"|/(?:search|suche|recherche|ricerca)(?:\.\w+)?/?$|job-?(?:mail|abo|alert)"
                          r"|\.(?:jpe?g|png|gif|svg|zip|docx?|xlsx?|ics|mp4)$", re.I)
+
+
+class NothingFound(SourceError):
+    """A page was read but names no job post."""
 
 
 @dataclass
@@ -219,6 +224,13 @@ class WebPage(Pages):
         self._robots: dict[str, urllib.robotparser.RobotFileParser] = {}
         self._menu_texts: set[str] = set()
 
+    def pause(self) -> float:
+        """The pause the site asks for in its robots.txt, or else the usual one."""
+        parts = urllib.parse.urlsplit(self.url)
+        rules = self._robots.get(f"{parts.scheme}://{parts.netloc}")
+        asked = rules.crawl_delay(USER_AGENT) if rules else None
+        return max(sources.PAUSE, min(float(asked or 0), 30))
+
     def titles(self) -> dict[str, Post]:
         check(self.url, self._robots)
         data, url = follow(self.url)
@@ -227,7 +239,7 @@ class WebPage(Pages):
         self._menu_texts = parser.menu_texts
         posts = links_of(parser, url)
         if not posts:
-            raise SourceError(tr("aucune annonce trouvée sur cette page"))
+            raise NothingFound(tr("aucune annonce trouvée sur cette page"))
         return posts
 
     def open(self, url: str) -> str:

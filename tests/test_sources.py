@@ -144,6 +144,19 @@ def public_page(title):
         + "</script>").encode()
 
 
+@pytest.mark.parametrize("country, region, cantons, abroad, place", [
+    ("CH", "BE", ["BE"], False, "Exempleville"),
+    ({"@type": "Country", "name": "Switzerland"}, "BE", ["BE"], False, "Exempleville"),
+    ("Belgium", "BE", [], True, "Exempleville, BE, Belgique"),
+    ("FR", "Alsace", [], True, "Exempleville, Alsace, France"),
+    ("?", "BE", ["BE"], False, "Exempleville")])
+def test_country_of_a_page(country, region, cantons, abroad, place):
+    post = Post("x:1", "https://e.example", {"fr": Version("Chimiste")})
+    sources.fill_from_posting(post, post.versions["fr"], {"jobLocation": [{"address": {
+        "addressLocality": "Exempleville", "addressRegion": region, "addressCountry": country}}]})
+    assert (post.cantons, post.abroad, post.versions["fr"].location) == (cantons, abroad, place)
+
+
 def test_public_jobs_open_promising_pages_first(web, monkeypatch):
     monkeypatch.setattr(sources.PublicJobs, "MOST", 2)
     urls = [f"https://publicjobs.ch/jobs/zuerich/diverse/{n}-{name}" for n, name in (

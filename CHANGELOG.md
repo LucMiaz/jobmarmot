@@ -3,6 +3,34 @@
 All notable changes to JobMarmot are listed here, newest first. Versions
 follow [semantic versioning](https://semver.org/).
 
+## 1.7 (2026-12-26)
+
+### Added
+- **Job posts → Profile and matching…** compares the posts with your occupations, fields, skills,
+  languages and degree. The best ones come first, and each post says what fits and what to
+  check. An AI of your choice writes the profile from your CV, with instructions that JobMarmot
+  gives you.
+- The same window prepares files with which your AI can judge the posts itself, and shows its
+  answer beside each post. JobMarmot itself sends nothing.
+- The search criteria take towns, regions and countries besides cantons, for example
+  *JU, Besançon, Sweden*. Two letters of a canton filter as before.
+
+### Changed
+- The list of posts is easier to read: every other row is shaded. The text of a post is divided
+  into sections, with headings and lists.
+
+## 1.6 (2026-12-26)
+
+### Added
+- 22 more sites for new job posts, proposed by field: the environment, research, universities,
+  computing and pharma. None is read until you tick it, in the assistant of the first start or
+  under **Job posts → Sites and RSS feeds…**. Among them are naturschutz.ch, Pro Natura, WSL,
+  Eawag, Empa, PSI, most Swiss universities and SwissDevJobs.
+
+### Changed
+- JobMarmot waits as long between two pages as a site asks for in its `robots.txt`.
+- Ticking a site no longer makes the list of sites jump.
+
 ## 1.5 (2026-12-25)
 
 ### Added

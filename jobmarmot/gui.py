@@ -23,8 +23,8 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
 from . import (__version__, browsers, config, documents, fonts, form, i18n, importers, jobroom,
-               linkedin, pdfforms, posts, settings, signature, sources, sync, texts, theme,
-               update, workbook)
+               linkedin, moresites, pdfforms, posts, profiles, settings, signature, sources, sync,
+               texts, theme, update, workbook)
 from .dialogs import MappingWindow, SignatureWindow
 from .editor import STATUS_LABELS, EditWindow
 from .i18n import mark, tr
@@ -40,6 +40,7 @@ from .models import (
     status_of,
 )
 from .postwindow import PostsPanel
+from .profilepage import ProfilePage
 from .searchpages import SearchPage, SitesPage
 from .storage import StoreError, open_store
 
@@ -105,6 +106,9 @@ class App(tk.Tk):
         self.daily_search = tk.BooleanVar(value=self.cfg.get("daily_search", True))
         self.search = posts.Search.from_config(self.cfg)
         self.box = posts.PostBox.load()
+        self.profile = profiles.load()
+        self.notes = profiles.load_notes()  # what an AI has said, by the key of the post
+        self._answer_read = self.cfg.get("ai_answer", 0.0)  # time of its last file
         self.searching = False
         self._search_due = False  # the criteria were changed in the assistant
         self.apps: list[Application] = []
@@ -186,6 +190,8 @@ class App(tk.Tk):
                             command=lambda: self.open_settings(SearchPage))
         entries.add_command(label=tr(SitesPage.TITLE) + "…",
                             command=lambda: self.open_settings(SitesPage))
+        entries.add_command(label=tr(ProfilePage.TITLE) + "…",
+                            command=lambda: self.open_settings(ProfilePage))
         entries.add_checkbutton(label=tr("Chercher chaque jour"), variable=self.daily_search,
                                 command=self._persist)
 
@@ -389,7 +395,7 @@ class App(tk.Tk):
                         document=self.chosen().key, theme=self.theme.get(),
                         check_updates=self.check_updates.get(), language=i18n.current(),
                         daily_search=self.daily_search.get(),
-                        search=dataclasses.asdict(self.search))
+                        search=dataclasses.asdict(self.search), ai_answer=self._answer_read)
         # Written elsewhere: by the settings window and by the search for updates.
         saved = config.load_config()
         self.cfg["store"] = saved.get("store", {})
@@ -834,6 +840,7 @@ class App(tk.Tk):
         if self.auto_sync.get() and browsers.is_registered():
             self.import_extension()
         self._daily_update_check()
+        self.read_ai_answer()
         self.show_posts_bar()
         if self.daily_search.get() and self.box.last != dt.date.today().isoformat():
             self.search_posts(asked=False)
@@ -971,12 +978,29 @@ class App(tk.Tk):
 
     # ----------------------------------------------------------- new posts
     def matches(self) -> list[posts.Match]:
-        """The posts that fit and wait for a decision, the best first."""
-        return self.box.matches(self.search, self.apps, i18n.current())
+        """The posts that fit and wait for a decision, the best first.
+
+        What an AI has said counts more than the comparison with the profile, which counts
+        more than the words searched.
+        """
+        found = self.box.matches(self.search, self.apps, i18n.current(), suits=self._suits)
+        return sorted(found, key=self._rank, reverse=True) if self.profile else found
+
+    def _rank(self, found: posts.Match) -> int:
+        note = self.notes.get(found.post.key)
+        return note.score if note else self.profile.fit(found.post).score
+
+    def _suits(self, post: posts.Post) -> bool:
+        """Whether to show a post that holds none of the words searched."""
+        note = self.notes.get(post.key)
+        if note:
+            return note.score >= profiles.GOOD
+        return bool(self.profile and self.search.by_profile
+                    and self.profile.fit(post).score >= profiles.GOOD)
 
     def settled_posts(self) -> int:
         """See :meth:`jobmarmot.posts.PostBox.settled`."""
-        return self.box.settled(self.search, self.apps, i18n.current())
+        return self.box.settled(self.search, self.apps, i18n.current(), suits=self._suits)
 
     def chosen_posts(self, which: str) -> list[posts.Match]:
         """The posts kept or dismissed; see :meth:`jobmarmot.posts.PostBox.chosen`."""
@@ -993,7 +1017,9 @@ class App(tk.Tk):
             self.open_settings(SearchPage)
 
     def _tab_changed(self):
-        if not self.posts_shown():
+        if self.posts_shown():
+            self.read_ai_answer()
+        else:
             self.posts_panel.leave()
         self._refresh_posts()
 
@@ -1013,16 +1039,82 @@ class App(tk.Tk):
         else:
             self.posts_bar.pack_forget()
 
+    # ------------------------------------------------------------- profile
+    def profile_changed(self, profile: profiles.Profile | None):
+        """Use another profile, or none. What an AI said of the old one is dropped."""
+        if profile:
+            profiles.save(profile)
+        else:
+            profiles.profile_path().unlink(missing_ok=True)
+        self.profile, self.notes = profile, {}
+        profiles.save_notes({})
+        self._refresh_posts()
+
+    def show_by_profile(self, wanted: bool):
+        """Show posts without any of the words searched too, or not."""
+        self.search = dataclasses.replace(self.search, by_profile=wanted)
+        self._persist()
+        self._refresh_posts()
+
+    def open_path(self, path: Path):
+        """Open a file or a folder with the program of the system."""
+        open_path(path)
+
+    def posts_for_ai(self) -> list[posts.Match]:
+        """The posts an AI has not judged yet, the most promising first."""
+        def related(post):
+            return self.profile.fit(post).score >= profiles.RELATED
+        found = self.box.matches(self.search, self.apps, i18n.current(), suits=related)
+        found = [*self.chosen_posts("kept"), *sorted(
+            found, key=lambda m: self.profile.fit(m.post).score, reverse=True)]
+        return [m for m in found if m.post.key not in self.notes][:profiles.MOST]
+
+    def export_for_ai(self) -> int:
+        """Write the files for an AI, and return the number of posts in them."""
+        found = self.posts_for_ai()
+        # What was only saved from a post is no application yet.
+        sent = [a for a in self.apps if a.date and a.source != EXAMPLE_SOURCE]
+        profiles.export(self.profile, found, sent, i18n.current(), len(self.box.posts))
+        return len(found)
+
+    def use_ai_answer(self, text: str) -> int:
+        """Keep what an AI has answered, and return the number of posts it judged.
+
+        Raises
+        ------
+        ValueError
+            If the answer cannot be used; the message is for the user.
+        """
+        notes = profiles.read_notes(text)
+        known = notes.keys() & {*self.box.posts, *self.box.kept, *self.box.saved}
+        if not known:
+            raise ValueError(tr("La réponse ne juge aucune annonce connue."))
+        self.notes |= notes
+        profiles.save_notes(self.notes)
+        self._refresh_posts()
+        return len(known)
+
+    def read_ai_answer(self):
+        """Read the answer that an AI working on this computer has left, if there is one."""
+        answer = profiles.new_answer(self._answer_read)
+        if not answer or not self.profile:
+            return
+        text, self._answer_read = answer
+        self._persist()
+        try:
+            self.say(tr("L'IA a jugé {n} annonce(s).").format(n=self.use_ai_answer(text)))
+        except ValueError as exc:
+            self.say(tr("Réponse de l'IA non lue. {error}").format(error=exc))
+
+    # -------------------------------------------------------------- search
     def search_changed(self, search: posts.Search):
         """Use other criteria, and search with them unless only the filters changed."""
-        def sites(criteria):
-            own = {site["url"] for site in criteria.sites}
-            return (sources.SOURCES.keys() | own) - set(criteria.off)
         before, self.search = self.search, search
         self._persist()
-        self.box.forget({s["url"] for s in before.sites} - {s["url"] for s in search.sites})
+        self.box.forget({s["url"] for s in before.sites} - {s["url"] for s in search.sites}
+                        | set(before.on) - set(search.on))
         self._refresh_posts()
-        if search.words and (search.words != before.words or sites(search) - sites(before)):
+        if search.words and (search.words != before.words or moresites.chosen(search) - moresites.chosen(before)):
             if self._assistant_open():
                 self._search_due = True  # its next page may change the sites
             else:
@@ -1064,6 +1156,8 @@ class App(tk.Tk):
                 self.say(problem)
             if found is not None:
                 self.box.replace(found)
+                if self.profile and profiles.ai_folder().is_dir():
+                    self.export_for_ai()  # an AI on this computer may look at them by itself
                 self.say(tr("{n} annonce(s) à voir dans l'onglet « Annonces trouvées ».").format(
                     n=len(self.matches())))
                 settled = self.settled_posts()
@@ -1071,8 +1165,9 @@ class App(tk.Tk):
                     self.say(tr("{n} annonce(s) correspondent, mais vous y avez déjà postulé, ou "
                                 "vous les avez gardées ou écartées.").format(n=settled))
             self._refresh_posts()
-            if found is not None and (self.search.words, self.search.sites, self.search.off) != (
-                    search.words, search.sites, search.off):
+            if found is not None and (
+                    self.search.words, self.search.sites, moresites.chosen(self.search)) != (
+                    search.words, search.sites, moresites.chosen(search)):
                 self.search_posts(asked=False)  # changed meanwhile
         threading.Thread(target=work, daemon=True).start()
 

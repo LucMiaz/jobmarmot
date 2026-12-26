@@ -2,8 +2,9 @@
 Pages of the settings for the search of new posts: what to look for, and on which sites.
 
 Both are also asked by the assistant of the first start. The sites of
-:data:`jobmarmot.sources.SOURCES` are proposed and ticked; the user can add web pages and
-RSS feeds, change them and remove them.
+:data:`jobmarmot.sources.SOURCES` are proposed and ticked, those of
+:data:`jobmarmot.moresites.MORE` are proposed by field and not ticked. The user can add web
+pages and RSS feeds, change them and remove them.
 """
 
 from __future__ import annotations
@@ -14,7 +15,7 @@ import tkinter as tk
 from collections.abc import Callable
 from tkinter import ttk
 
-from . import posts, sources, theme, webpage
+from . import moresites, places, posts, sources, theme, webpage
 from .i18n import mark, tr
 from .settings import PAD, Page
 
@@ -37,10 +38,11 @@ class SearchPage(Page):
         self._note(1, tr("Séparez-les par des virgules, dans les langues que vous lisez."))
         self.exclude = tk.StringVar(value=", ".join(search.exclude))
         self.entry(2, tr("Titres à écarter"), self.exclude, width=46)
-        self.cantons = tk.StringVar(value=", ".join(search.cantons))
-        self.entry(3, tr("Cantons"), self.cantons, width=46)
-        self._note(4, tr("Par exemple BE, JU, NE; rien pour toute la Suisse. La Confédération "
-                         "et les CFF n'indiquent que la grande région."))
+        self.places = tk.StringVar(value=", ".join([*search.cantons, *search.places]))
+        self.entry(3, tr("Lieux"), self.places, width=46)
+        self._note(4, tr("Cantons (BE, JU), villes, régions ou pays (Lyon, Alsace, Suède); rien pour "
+                         "tout montrer. FR est Fribourg: pour la France, écrivez « France ». La "
+                         "Confédération et les CFF n'indiquent que la grande région."))
         self.abroad = tk.BooleanVar(value=search.abroad)
         ttk.Checkbutton(self.body, text=tr("Montrer aussi les postes à l'étranger"),
                         variable=self.abroad).grid(row=5, column=1, sticky="w", padx=8)
@@ -90,7 +92,8 @@ class SearchPage(Page):
             If something cannot be used; the message is for the user.
         """
         words = posts.split_words(self.words.get("1.0", "end"))
-        wrong = next((w for w in words if posts.pattern(w) is None), None)
+        cantons, wanted = places.split(posts.split_words(self.places.get()))
+        wrong = next((w for w in [*words, *wanted] if posts.pattern(w) is None), None)
         if wrong:
             raise ValueError(tr("« {word} » ne contient ni lettre ni chiffre.").format(word=wrong))
         try:
@@ -101,7 +104,7 @@ class SearchPage(Page):
             raise ValueError(tr("Le taux va de 0 à 100, le plus petit d'abord."))
         return dataclasses.replace(
             self.app.search, words=words, exclude=posts.split_words(self.exclude.get()),
-            cantons=posts.canton_codes(self.cantons.get()), abroad=self.abroad.get(),
+            cantons=cantons, places=wanted, abroad=self.abroad.get(),
             low=low, high=high)
 
     def save(self, done, failed):
@@ -118,20 +121,21 @@ class SitesPage(Page):
     """Which sites are read, with those the user has added."""
 
     TITLE = mark("Sites et flux RSS")
-    HELP = mark("JobMarmot lit les sites cochés. Vous pouvez ajouter la page des offres d'un "
-                "employeur ou un flux RSS. Cliquez sur la première colonne pour cocher un site.")
+    HELP = mark("JobMarmot lit les sites cochés. D'autres sont proposés par domaine: cliquez sur la "
+                "première colonne pour cocher ceux qui vous intéressent. Vous pouvez aussi ajouter "
+                "la page des offres d'un employeur ou un flux RSS.")
 
     def build(self):
         search = self.app.search
         self.sites = [dict(site) for site in search.sites]
-        self.off = set(search.off)
+        self.read = moresites.chosen(search)  # keys of the sites ticked
         self.dialog: SiteDialog | None = None
         self.body.rowconfigure(0, weight=1)
         self.body.columnconfigure(0, weight=1)
         self.tree = ttk.Treeview(self.body, columns=("on", "name", "kind", "url"),
-                                 show="headings", height=8, selectmode="browse")
+                                 show="headings", height=11, selectmode="browse")
         for key, label, width in (("on", tr("Lu"), 44), ("name", tr("Site"), 250),
-                                  ("kind", tr("Type"), 90), ("url", tr("Adresse"), 230)):
+                                  ("kind", tr("Type"), 110), ("url", tr("Adresse"), 230)):
             self.tree.heading(key, text=label)
             self.tree.column(key, width=theme.px(self, width), stretch=key in ("name", "url"),
                              anchor="center" if key == "on" else "w")
@@ -157,13 +161,17 @@ class SitesPage(Page):
     def refresh(self, chosen: str = ""):
         """Show the sites; *chosen* is the key of the one to select."""
         self.tree.delete(*self.tree.get_children())
-        # The names end with the address in brackets, which has a column here.
-        rows = [(key, tr(site.name).partition(" (")[0], tr("Proposé"), key)
-                for key, site in sources.SOURCES.items()]
+        def proposed(sites, kind):
+            # The names end with the address in brackets, which has a column here.
+            return [(key, tr(site.name).partition(" (")[0], kind, key)
+                    for key, site in sites.items()]
+        rows = proposed(sources.SOURCES, tr("Général"))
         rows += [(s["url"], s["name"], tr(KINDS[s["kind"]]), s["url"]) for s in self.sites]
+        for field, sites in moresites.FIELDS.items():
+            rows += proposed(sites, tr(field))
         for key, *values in rows:
             self.tree.insert("", "end", iid=key,
-                             values=("" if key in self.off else "✓", *values))
+                             values=("✓" if key in self.read else "", *values))
         if chosen:
             self.tree.selection_set(chosen)
             self.tree.see(chosen)
@@ -189,8 +197,9 @@ class SitesPage(Page):
     def toggle(self):
         """Read the chosen site or not."""
         for key in self.tree.selection():
-            self.off ^= {key}
-            self.refresh(key)
+            self.read ^= {key}
+            # The list is not filled again, so that it does not jump under the mouse.
+            self.tree.set(key, "on", "✓" if key in self.read else "")
 
     def add(self):
         """Ask for a new site."""
@@ -207,7 +216,7 @@ class SitesPage(Page):
         site = self._own()
         if site:
             self.sites.remove(site)
-            self.off.discard(site["url"])
+            self.read.discard(site["url"])
             self.refresh()
 
     def _ask(self, site: dict[str, str] | None):
@@ -220,10 +229,11 @@ class SitesPage(Page):
                 return
             if site in self.sites:
                 self.sites[self.sites.index(site)] = new
-                if site["url"] in self.off:
-                    self.off = self.off - {site["url"]} | {new["url"]}
+                if site["url"] in self.read:
+                    self.read = self.read - {site["url"]} | {new["url"]}
             else:
                 self.sites.append(new)
+                self.read.add(new["url"])
             self.refresh(new["url"])
         taken = {s["url"] for s in self.sites if s is not site}
         self.dialog = SiteDialog(self, site, taken, keep)
@@ -233,8 +243,8 @@ class SitesPage(Page):
             self.dialog.lift()
             failed(tr("Terminez d'abord l'ajout du site."))
             return
-        self.app.search_changed(dataclasses.replace(
-            self.app.search, sites=self.sites, off=sorted(self.off)))
+        self.app.search_changed(moresites.tick(
+            dataclasses.replace(self.app.search, sites=self.sites), self.read))
         done()
 
 

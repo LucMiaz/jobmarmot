@@ -1,0 +1,152 @@
+"""
+Names of cantons and countries, to filter posts by place.
+
+The user types cantons, towns, regions and countries in one field (:func:`split`). A canton is
+recognised by its code or name and a country by its name in four languages or its ISO code.
+Everything else is searched in the place that a post names; there is no list of towns, so
+"Alsace" does not find a post that only says "Strasbourg".
+"""
+
+from __future__ import annotations
+
+import re
+import unicodedata
+
+from .cantons import CANTONS
+
+#: Cantons in the four languages, in the form of :func:`plain`. The addresses of
+#: publicjobs.ch hold them in German and French.
+CANTON_NAMES: dict[str, str] = {
+    "aargau": "AG", "argovie": "AG", "argovia": "AG", "appenzell-innerrhoden": "AI",
+    "appenzell-rhodes-interieures": "AI", "appenzello-interno": "AI",
+    "appenzell-ausserrhoden": "AR", "appenzell-rhodes-exterieures": "AR",
+    "appenzello-esterno": "AR", "bern": "BE", "berne": "BE", "berna": "BE",
+    "basel-landschaft": "BL", "bale-campagne": "BL", "basilea-campagna": "BL",
+    "basel-stadt": "BS", "bale-ville": "BS", "basilea-citta": "BS", "freiburg": "FR",
+    "fribourg": "FR", "friburgo": "FR", "genf": "GE", "geneve": "GE", "geneva": "GE",
+    "ginevra": "GE", "glarus": "GL", "glaris": "GL", "glarona": "GL", "graubuenden": "GR",
+    "grisons": "GR", "grigioni": "GR", "jura": "JU", "giura": "JU", "luzern": "LU",
+    "lucerne": "LU", "lucerna": "LU", "neuenburg": "NE", "neuchatel": "NE", "nidwalden": "NW",
+    "nidwald": "NW", "nidvaldo": "NW", "obwalden": "OW", "obwald": "OW", "obvaldo": "OW",
+    "st-gallen": "SG", "saint-gall": "SG", "st-gall": "SG", "san-gallo": "SG",
+    "schaffhausen": "SH", "schaffhouse": "SH", "sciaffusa": "SH", "solothurn": "SO",
+    "soleure": "SO", "soletta": "SO", "schwyz": "SZ", "svitto": "SZ", "thurgau": "TG",
+    "thurgovie": "TG", "turgovia": "TG", "tessin": "TI", "ticino": "TI", "uri": "UR",
+    "waadt": "VD", "vaud": "VD", "wallis": "VS", "valais": "VS", "vallese": "VS", "zug": "ZG",
+    "zoug": "ZG", "zugo": "ZG", "zuerich": "ZH", "zurich": "ZH", "zurigo": "ZH",
+}
+
+#: ISO code → names in French, German, Italian and English, then other usual ones.
+COUNTRIES: dict[str, tuple[str, ...]] = {
+    "AT": ("Autriche", "Österreich", "Austria"),
+    "AU": ("Australie", "Australien", "Australia"),
+    "BE": ("Belgique", "Belgien", "Belgio", "Belgium", "België"),
+    "BG": ("Bulgarie", "Bulgarien", "Bulgaria"),
+    "BR": ("Brésil", "Brasilien", "Brasile", "Brazil", "Brasil"),
+    "CA": ("Canada", "Kanada"),
+    "CH": ("Suisse", "Schweiz", "Svizzera", "Switzerland"),
+    "CN": ("Chine", "China", "Cina"),
+    "CY": ("Chypre", "Zypern", "Cipro", "Cyprus"),
+    "CZ": ("Tchéquie", "Tschechien", "Cechia", "Czechia", "République tchèque",
+           "Czech Republic"),
+    "DE": ("Allemagne", "Deutschland", "Germania", "Germany"),
+    "DK": ("Danemark", "Dänemark", "Danimarca", "Denmark", "Danmark"),
+    "EE": ("Estonie", "Estland", "Estonia"),
+    "ES": ("Espagne", "Spanien", "Spagna", "Spain", "España"),
+    "FI": ("Finlande", "Finnland", "Finlandia", "Finland", "Suomi"),
+    "FR": ("France", "Frankreich", "Francia"),
+    "GB": ("Royaume-Uni", "Vereinigtes Königreich", "Regno Unito", "United Kingdom", "UK",
+           "Grande-Bretagne", "Grossbritannien", "Great Britain", "England", "Scotland", "Wales"),
+    "GR": ("Grèce", "Griechenland", "Grecia", "Greece"),
+    "HR": ("Croatie", "Kroatien", "Croazia", "Croatia"),
+    "HU": ("Hongrie", "Ungarn", "Ungheria", "Hungary"),
+    "IE": ("Irlande", "Irland", "Irlanda", "Ireland"),
+    "IN": ("Inde", "Indien", "India"),
+    "IS": ("Islande", "Island", "Islanda", "Iceland"),
+    "IT": ("Italie", "Italien", "Italia", "Italy"),
+    "JP": ("Japon", "Japan", "Giappone"),
+    "LI": ("Liechtenstein",),
+    "LT": ("Lituanie", "Litauen", "Lituania", "Lithuania"),
+    "LU": ("Luxembourg", "Luxemburg", "Lussemburgo"),
+    "LV": ("Lettonie", "Lettland", "Lettonia", "Latvia"),
+    "MC": ("Monaco",),
+    "MT": ("Malte", "Malta"),
+    "MX": ("Mexique", "Mexiko", "Messico", "Mexico"),
+    "NL": ("Pays-Bas", "Niederlande", "Paesi Bassi", "Netherlands", "Nederland"),
+    "NO": ("Norvège", "Norwegen", "Norvegia", "Norway", "Norge"),
+    "NZ": ("Nouvelle-Zélande", "Neuseeland", "Nuova Zelanda", "New Zealand"),
+    "PL": ("Pologne", "Polen", "Polonia", "Poland", "Polska"),
+    "PT": ("Portugal", "Portogallo"),
+    "RO": ("Roumanie", "Rumänien", "Romania"),
+    "RS": ("Serbie", "Serbien", "Serbia"),
+    "SE": ("Suède", "Schweden", "Svezia", "Sweden", "Sverige"),
+    "SG": ("Singapour", "Singapur", "Singapore"),
+    "SI": ("Slovénie", "Slowenien", "Slovenia"),
+    "SK": ("Slovaquie", "Slowakei", "Slovacchia", "Slovakia"),
+    "US": ("États-Unis", "Vereinigte Staaten", "Stati Uniti", "United States", "USA",
+           "United States of America"),
+}
+
+
+def plain(text: str) -> str:
+    """A name in small letters without accents, its words joined by hyphens.
+
+    Examples
+    --------
+    >>> plain("Zürich"), plain("St. Gallen")
+    ('zuerich', 'st-gallen')
+    """
+    text = text.strip().lower()
+    for letter, pair in (("ä", "ae"), ("ö", "oe"), ("ü", "ue")):
+        text = text.replace(letter, pair)
+    text = unicodedata.normalize("NFD", text).encode("ascii", "ignore").decode()
+    return re.sub(r"[^a-z]+", "-", text).strip("-")
+
+
+_COUNTRY_CODES = {plain(name): code for code, names in COUNTRIES.items() for name in names}
+
+
+def cantons_of(place: str) -> list[str]:
+    """The canton a place is named after, if there is one.
+
+    Towns that do not bear the name of their canton are not known.
+
+    Examples
+    --------
+    >>> cantons_of("Zürich"), cantons_of("Canton Basel-Stadt"), cantons_of("Olten")
+    (['ZH'], ['BS'], [])
+    """
+    code = CANTON_NAMES.get(re.sub(r"^(?:canton|kanton)-(?:of-|de-|du-)?", "", plain(place)))
+    return [code] if code else []
+
+
+def country_of(name: str) -> str:
+    """The ISO code of a country, from its name or its code; "" if it is not known.
+
+    Examples
+    --------
+    >>> country_of("Schweden"), country_of("fr"), country_of("Alsace")
+    ('SE', 'FR', '')
+    """
+    code = name.strip().upper()
+    return code if code in COUNTRIES else _COUNTRY_CODES.get(plain(name), "")
+
+
+def split(entries: list[str]) -> tuple[list[str], list[str]]:
+    """Separate the codes of cantons from the other places typed by the user.
+
+    A code that a canton shares with a country, such as FR or BE, is the canton.
+
+    Examples
+    --------
+    >>> split(["be", "JU ne", "Lyon", "Suède", "San Gallo"])
+    (['BE', 'JU', 'NE'], ['Lyon', 'Suède', 'San Gallo'])
+    """
+    cantons, places = [], []
+    for entry in entries:
+        codes = re.findall(r"\w+", entry.upper())
+        if codes and all(code in CANTONS for code in codes):
+            cantons += codes
+        else:
+            places.append(entry)
+    return list(dict.fromkeys(cantons)), places

@@ -33,6 +33,8 @@ COLOURS: dict[str, tuple[str, str]] = {
     "selection": ("#cfe4f7", "#0f4a78"),
     "text": ("#191919", "#ffffff"),
     "menu": ("#ffffff", "#2b2b2b"),
+    "stripe": ("#eef3f8", "#272c33"),
+    "rule": ("#d3dae1", "#444b54"),
 }
 
 #: ``DWMWA_USE_IMMERSIVE_DARK_MODE`` of the Windows API, from Windows 10 20H1 on.

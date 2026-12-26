@@ -43,13 +43,25 @@ Python modules
 .. automodule:: jobmarmot.posts
    :members:
 
+.. automodule:: jobmarmot.places
+   :members:
+
 .. automodule:: jobmarmot.sources
    :members:
 
 .. automodule:: jobmarmot.webpage
    :members:
 
+.. automodule:: jobmarmot.moresites
+   :members:
+
 .. automodule:: jobmarmot.searchpages
+   :members:
+
+.. automodule:: jobmarmot.profiles
+   :members:
+
+.. automodule:: jobmarmot.profilepage
    :members:
 
 .. automodule:: jobmarmot.postwindow

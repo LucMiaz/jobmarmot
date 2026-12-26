@@ -23,4 +23,6 @@ node_modules/
 ORP_preuves_*.pdf
 Postulations_*.pdf
 signature.png
+profile.json
+ai_notes.json
 jobroom.json

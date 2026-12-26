@@ -4,6 +4,7 @@ Needs tkinter and a display; skipped otherwise.
 """
 
 import gc
+import json
 import os
 import sys
 import time
@@ -16,7 +17,8 @@ if sys.platform.startswith("linux") and not os.environ.get("DISPLAY"):
     pytest.skip("no display", allow_module_level=True)
 
 from jobmarmot import (config, dialogs, firefox, form, gui, i18n, jobroom,  # noqa: E402
-                       posts, searchpages, settings, signature, sources, theme, update, webpage)
+                       moresites, posts, profilepage, profiles, searchpages, settings, signature,
+                       sources, theme, update, webpage)
 from jobmarmot.storage import open_store  # noqa: E402
 
 
@@ -475,10 +477,12 @@ def test_assistant_asks_everything_at_the_first_start(first_start, tmp_path, rec
                         or {})
     go_on(5)
     assert isinstance(assistant.page, searchpages.SitesPage) and not searched
-    # The proposed sites are ticked; one of them is not wanted.
+    # The general sites are ticked, those of a field are only proposed.
     assert all(assistant.page.tree.set(key, "on") == "✓" for key in sources.SOURCES)
-    assistant.page.tree.selection_set("jobs.sbb.ch")
-    assistant.page.toggle()
+    assert not any(assistant.page.tree.set(key, "on") for key in moresites.MORE)
+    for key in ("jobs.sbb.ch", "naturschutz.ch"):
+        assistant.page.tree.selection_set(key)
+        assistant.page.toggle()
     go_on(6)
     assistant.save()
     assert run_until(app, lambda: app.apps and not app._busy)
@@ -487,7 +491,8 @@ def test_assistant_asks_everything_at_the_first_start(first_start, tmp_path, rec
     assert (saved["language"], saved["canton"], saved["assistant"]) == ("de", "BE", "done")
     assert app.chosen().key == "orp:de" and app.name.get() == "Muster Anna"
     assert run_until(app, lambda: searched and not app.searching)
-    assert [(s.words, s.off) for s in searched] == [(["Buchhändler*"], ["jobs.sbb.ch"])]
+    assert [(s.words, s.off, s.on) for s in searched] == [
+        (["Buchhändler*"], ["jobs.sbb.ch"], ["naturschutz.ch"])]
 
 
 def test_assistant_comes_back_until_it_is_finished(first_start):
@@ -575,7 +580,7 @@ def searching(window, monkeypatch):
 
 
 def titles(dialog):
-    return [dialog.tree.item(row, "values")[0] for row in dialog.tree.get_children()]
+    return [dialog.tree.item(row, "values")[2] for row in dialog.tree.get_children()]
 
 
 def criteria_page(window):
@@ -672,17 +677,21 @@ def test_criteria_are_checked(searching):
     dialog = criteria_page(window)
     page = dialog.page
     for change, message in ((lambda: page.words.insert("1.0", "*"), "ni lettre"),
-                            (lambda: page.cantons.set("BE, XY"), "XY"),
+                            (lambda: page.places.set("BE, --"), "--"),
                             (lambda: page.low.set("x"), "de 0 à 100"),
                             (lambda: page.low.set("90") or page.high.set("80"), "de 0 à 100")):
         page.words.delete("1.0", "end")
-        page.cantons.set("")
+        page.places.set("ju, Besançon")
         page.low.set("0")
         page.high.set("100")
         change()
         dialog.save()
         assert message in dialog.message.cget("text")
     assert not window.search.words  # nothing was kept
+    search = page.criteria
+    page.high.set("100")
+    page.low.set("0")
+    assert (search().cantons, search().places) == (["JU"], ["Besançon"])
 
 
 def test_a_search_that_fails_can_be_repeated(searching, monkeypatch):
@@ -790,3 +799,78 @@ def test_sites_are_added_changed_and_removed(searching, monkeypatch):
     assert saved.sites == [] and saved.words == ["RFID"]
     # Its posts go with it, and nothing has to be read again.
     assert "x" not in window.box.posts and len(calls) == 2
+
+
+def test_sites_of_a_field_are_ticked_and_unticked(searching):
+    window, calls = searching
+    window.search_changed(posts.Search(words=["RFID"]))
+    assert run_until(window, lambda: calls and not window.searching)
+
+    def toggle():
+        window.menus["Annonces"].invoke("Sites et flux RSS…")
+        dialog = next(w for w in window.winfo_children() if isinstance(w, settings.SettingsWindow))
+        dialog.page.tree.selection_set("unibe.ch")
+        dialog.page.toggle()
+        shown = dialog.page.tree.set("unibe.ch", "on")
+        dialog.save()
+        assert closed(window, dialog)
+        return shown
+    assert toggle() == "✓"
+    assert run_until(window, lambda: len(calls) == 2 and not window.searching)
+    assert calls[1].on == ["unibe.ch"] and calls[1].off == []
+    window.box.posts["x"] = posts.Post("x", "unibe.ch", {"": posts.Version("RFID")})
+    assert toggle() == ""
+    assert window.search.on == [] and "x" not in window.box.posts and len(calls) == 2
+
+
+# ── Profile ───────────────────────────────────────────────────────────
+
+PROFILE = """{"format": "jobmarmot-profile", "roles": [{"name": "Juriste", "weight": 3,
+    "terms": ["juriste*"]}], "skills": [{"name": "RFID", "terms": ["RFID"]}]}"""
+
+
+def test_profile_sorts_the_posts_and_an_ai_judges_them(searching, monkeypatch):
+    window, _calls = searching
+    monkeypatch.setattr(gui, "open_path", lambda _p: None)
+    dialog = search_for(window, "RFID")
+    assert "fit" not in dialog.tree["displaycolumns"]
+    window.open_settings(profilepage.ProfilePage)
+    page = next(w for w in window.winfo_children() if isinstance(w, settings.SettingsWindow)
+                and isinstance(w.page, profilepage.ProfilePage)).page
+    page.copy_instructions()
+    assert page.clipboard_get() == profiles.instructions("cv_to_profile")
+    page._paste(page.use_profile)  # the instructions are not a profile
+    assert window.profile is None and page.message.cget("text")
+    page._use(page.use_profile, PROFILE)
+    assert "fit" in dialog.tree["displaycolumns"] and "ai" not in dialog.tree["displaycolumns"]
+    assert titles(dialog)[0] != "Juriste"
+    first = dialog.tree.get_children()
+    assert "stripe" not in dialog.tree.item(first[0], "tags")
+    assert "stripe" in dialog.tree.item(first[1], "tags")
+    page.by_profile.set(True)
+    window.show_by_profile(True)  # the box was ticked
+    values = [dialog.tree.item(row, "values") for row in dialog.tree.get_children()]
+    assert values[0][2] == "Juriste" and int(values[0][0]) >= profiles.GOOD
+    assert posts.Search.from_config(config.load_config()).by_profile
+
+    page.prepare()
+    jobs = json.loads((profiles.ai_folder() / "jobs.json").read_text(encoding="utf-8"))["jobs"]
+    assert jobs[0]["key"] == "jobs.admin.ch:1" and len(jobs) == 3
+    page._use(page.use_answer, '{"format": "jobmarmot-matches", "matches": [{"key": "?", "score": 1}]}')
+    assert not window.notes  # nothing that JobMarmot knows
+    window.tabs.select(0)
+    window.update()
+    (profiles.ai_folder() / "matches.json").write_text(json.dumps({
+        "format": "jobmarmot-matches", "matches": [{
+            "key": "jobs.admin.ch:2", "score": 95, "reasons": ["Une bonne raison"]}]}),
+        encoding="utf-8")
+    window.tabs.select(dialog)  # the answer an AI has left is read
+    window.update()
+    assert titles(dialog)[0] == "Documentaliste"
+    dialog.tree.selection_set(dialog.tree.get_children()[0])
+    window.update()
+    assert "Une bonne raison" in dialog.text.get("1.0", "end")
+    assert len(window.posts_for_ai()) == 2
+    window.profile_changed(None)
+    assert not window.notes and "ai" not in dialog.tree["displaycolumns"]
+    assert "Juriste" not in titles(dialog)

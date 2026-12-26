@@ -37,7 +37,8 @@ cover letters (Word) ───────────────►  applicati
    if you wish, with an annex holding the job descriptions. Outside Switzerland, it
    fills your own PDF form or makes a plain list.
 4. **New posts.** Once a day, the application reads several Swiss job sites and shows the
-   posts that hold one of your words, exactly as you wrote them.
+   posts that hold one of your words, exactly as you wrote them. With a profile made from your
+   CV, it says how well each one fits.
 5. **Job-Room.** If you report online, the extension fills the form of the website for
    each application. You check it and save it.
 

@@ -56,7 +56,14 @@ Two different values within 0.1 of each other are marked as well.
 this computer, and `postwindow.py` shows them. `webpage.py` reads the pages the user adds in
 `searchpages.py`, by guessing which links are posts. To add a site, first check that its `robots.txt`
 and its terms allow it. Then add a class with a method `read`, or a `Feed`, to `SOURCES`, and a
-test with an answer of the same form that holds invented posts.
+test with an answer of the same form that holds invented posts. A site for some people only belongs
+in `FIELDS` of `moresites.py`, where it stays unticked; `Listing` reads the page of an employer
+with nothing more than its address and the form of its links.
+
+`profiles.py` compares the posts with the profile of the user and exchanges files with an AI;
+`profilepage.py` is its window. JobMarmot never calls an AI. The two texts of `data/ai/` are the
+instructions for it: change them together with what `Profile.from_text`, `export` and `read_notes`
+read and write.
 
 ## Drafts
 

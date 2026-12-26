@@ -2,7 +2,8 @@
 Tab of the main window with the job posts found.
 
 The posts come from :mod:`jobmarmot.sources` and are compared in :mod:`jobmarmot.posts`.
-The tab shows three lists: those to look at, those kept, and those dismissed.
+The tab shows three lists: those to look at, those kept, and those dismissed. With a profile
+(:mod:`jobmarmot.profiles`) it also says how well each post fits.
 """
 
 from __future__ import annotations
@@ -15,6 +16,7 @@ from urllib.parse import urlsplit
 
 from . import posts, theme
 from .i18n import mark, tr
+from .profilepage import KIND_NAMES, ProfilePage
 from .searchpages import SearchPage
 
 #: Lists of the window: key → label with the number of posts.
@@ -58,6 +60,9 @@ class PostsPanel(ttk.Frame):
         ttk.Button(top, text=tr("Critères de recherche") + "…",
                    command=lambda: self.app.open_settings(SearchPage)).pack(side="right", **pad)
 
+        ttk.Button(top, text=tr(ProfilePage.TITLE) + "…",
+                   command=lambda: self.app.open_settings(ProfilePage)).pack(side="right", **pad)
+
         self.status = ttk.Label(self, font="SunValleyCaptionFont")
         self.status.pack(side="bottom", anchor="w", padx=10, pady=(0, 4))
         # The buttons are placed before the lists, which take the free space.
@@ -80,14 +85,16 @@ class PostsPanel(ttk.Frame):
         panes.pack(fill="both", expand=True, padx=6, pady=4)
         upper = ttk.Frame(panes)
         panes.add(upper, weight=1)
-        heads = {"title": (tr("Poste"), 280), "company": (tr("Entreprise"), 180),
-                 "location": (tr("Lieu"), 125), "rate": (tr("Taux (%)"), 90),
-                 "closes": (tr("Jusqu'au"), 90), "why": (tr("Mots trouvés"), 160),
+        heads = {"fit": (tr("Profil"), 60), "ai": (tr("IA"), 50), "title": (tr("Poste"), 240),
+                 "company": (tr("Entreprise"), 160), "location": (tr("Lieu"), 120),
+                 "rate": (tr("Taux (%)"), 90),
+                 "closes": (tr("Jusqu'au"), 90), "why": (tr("Mots trouvés"), 130),
                  "source": (tr("Site"), 110)}
         self.tree = ttk.Treeview(upper, columns=list(heads), show="headings", height=5)
         for key, (label, width) in heads.items():
             self.tree.heading(key, text=label)
-            self.tree.column(key, width=theme.px(self, width), anchor="w",
+            self.tree.column(key, width=theme.px(self, width),
+                             anchor="center" if key in ("fit", "ai") else "w",
                              stretch=key in ("title", "company", "why"))
         self.tree.tag_configure("new", font="SunValleyBodyStrongFont")
         bar = ttk.Scrollbar(upper, orient="vertical", command=self.tree.yview)
@@ -107,11 +114,22 @@ class PostsPanel(ttk.Frame):
         self.text.configure(yscrollcommand=bar.set)
         bar.pack(side="right", fill="y")
         self.text.pack(side="left", fill="both", expand=True)
-        self.text.tag_configure("head", font="SunValleySubtitleFont", spacing3=theme.px(self, 4))
+        def px(size):
+            return theme.px(self, size)
+        self.text.tag_configure("head", font="SunValleySubtitleFont", spacing3=px(4))
+        self.text.tag_configure("section", font="SunValleyBodyStrongFont", spacing1=px(10),
+                                spacing3=px(4))
+        self.text.tag_configure("text", spacing1=px(3), spacing3=px(6))
+        self.text.tag_configure("bullet", lmargin1=px(8), lmargin2=px(22), spacing3=px(3),
+                                tabs=(px(22),))
+        # An empty line of one pixel, whose background is drawn over the whole width.
+        self.text.tag_configure("rule", font=("TkDefaultFont", -1))
         self._colour()
 
     def _colour(self):
-        """Show the words found in the colours of the theme."""
+        """Give the lists and the text the colours of the theme."""
+        self.tree.tag_configure("stripe", background=theme.colour(self, "stripe"))
+        self.text.tag_configure("rule", background=theme.colour(self, "rule"))
         self.text.tag_configure("found", background=theme.colour(self, "selection"),
                                 foreground=theme.colour(self, "text"))
 
@@ -126,15 +144,22 @@ class PostsPanel(ttk.Frame):
             button.configure(text=tr(VIEWS[key]).format(n=len(lists[key])))
         self.tree.delete(*self.tree.get_children())
         self._rows = {}
-        for found in lists[self.view.get()]:
+        # Without a profile or an answer of an AI, their columns would be empty.
+        hidden = {"fit": not self.app.profile, "ai": not self.app.notes}
+        self.tree.configure(displaycolumns=[c for c in self.tree["columns"]
+                                            if not hidden.get(c)])
+        for n, found in enumerate(lists[self.view.get()]):
             post, version = found.post, found.version
             closes = posts.shown_deadline(post)
             rate = "" if not post.high else str(post.high) if post.low in (0, post.high) \
                 else f"{post.low}–{post.high}"
+            note = self.app.notes.get(post.key)
+            tags = ["new"] * (post.key in unseen) + ["stripe"] * (n % 2)
             row = self.tree.insert("", "end", values=(
-                version.title, version.company, version.location, rate,
+                self.app.profile.fit(post).score if self.app.profile else "",
+                note.score if note else "", version.title, version.company, version.location, rate,
                 closes.strftime("%d.%m.%Y") if closes else "", self._why(found),
-                self._site(post)), tags=("new",) if post.key in unseen else ())
+                self._site(post)), tags=tags)
             self._rows[row] = found
             if self.view.get() == "new" and self.app.posts_shown():
                 self._shown.add(post.key)
@@ -189,17 +214,65 @@ class PostsPanel(ttk.Frame):
         if found:
             version = found.version
             self.text.insert("end", version.title + "\n", "head")
+            self._highlight("1.0")
             facts = [version.company, version.location, found.post.ref, found.post.contact,
                      found.post.contact_info]
-            self.text.insert("end", " · ".join(f for f in facts if f) + "\n\n")
-            self.text.insert("end", version.description or version.text or tr(
+            self.text.insert("end", " · ".join(f for f in facts if f) + "\n", "text")
+            self._show_fit(found.post)
+            self._show_note(found.post)
+            self.text.insert("end", "\n", "rule")
+            start = self.text.index("end-1c")
+            lines = posts.layout(version.description or version.text or tr(
                 "Le texte n'a pas été lu. Ouvrez l'annonce pour la voir en entier."))
-            content = self.text.get("1.0", "end-1c")
-            for start, end in posts.spans(self.app.search.words, content):
-                self.text.tag_add("found", f"1.0+{start}c", f"1.0+{end}c")
+            for n, (kind, line) in enumerate(lines):
+                if kind == "head":
+                    self._section(line, rule=n > 0)
+                else:
+                    self._line(line, kind)
+            self._highlight(start)
         else:
             self.text.insert("end", self._why_empty())
         self.text.configure(state="disabled")
+
+    def _highlight(self, start: str):
+        """Colour the words searched from *start* to the end of the text."""
+        for first, last in posts.spans(self.app.search.words, self.text.get(start, "end-1c")):
+            self.text.tag_add("found", f"{start}+{first}c", f"{start}+{last}c")
+
+    def _section(self, title: str, rule: bool = True):
+        """Begin a section, below a thin line."""
+        if rule:
+            self.text.insert("end", "\n", "rule")
+        self.text.insert("end", title + "\n", "section")
+
+    def _line(self, line: str, kind: str = "bullet"):
+        self.text.insert("end", ("•\t" if kind == "bullet" else "") + line + "\n", kind)
+
+    def _show_fit(self, post: posts.Post):
+        """Say how well a post fits the profile, and why."""
+        if not self.app.profile:
+            return
+        fit = self.app.profile.fit(post)
+        self._section(tr("Comparaison avec votre profil: {score} sur 100").format(score=fit.score))
+        for kind, names in fit.found.items():
+            self._line(f"{tr(KIND_NAMES[kind])}: {', '.join(names)}")
+        for gap in fit.gaps:
+            self._line(tr("À vérifier: {gap}").format(gap=gap))
+        if not fit.found and not fit.gaps:
+            self._line(tr("Aucun mot de votre profil n'a été trouvé."), "text")
+
+    def _show_note(self, post: posts.Post):
+        """Show what the AI has answered about a post."""
+        note = self.app.notes.get(post.key)
+        if not note:
+            return
+        self._section(tr("Avis de l'IA: {score} sur 100").format(score=note.score))
+        for reason in note.reasons:
+            self._line(reason)
+        for gap in note.gaps:
+            self._line(tr("À vérifier: {gap}").format(gap=gap))
+        if note.advice:
+            self._line(note.advice, "text")
 
     def _why_empty(self) -> str:
         """What to do when there is nothing to look at."""

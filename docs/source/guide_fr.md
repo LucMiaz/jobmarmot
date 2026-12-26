@@ -14,7 +14,8 @@
      JobMarmot vous demande une fois le fichier officiel.
    - La **base de données**. SQLite convient sans réglage.
    - Les **mots à trouver** dans les nouvelles annonces, et les **sites** à lire. Quatre sites
-     sont proposés et cochés. Laissez les mots vides si vous ne cherchez pas d'annonces.
+     généraux sont cochés. Cochez aussi ceux de vos domaines: environnement, recherche, hautes
+     écoles, informatique ou pharma. Laissez les mots vides si vous ne cherchez pas d'annonces.
    - Le **navigateur**. Cliquez sur **Installer dans Firefox** pour ajouter l'extension.
 3. Choisissez **Réglages → Signature…** si vous voulez signer les PDF. L'image reste sur votre
    ordinateur.
@@ -35,10 +36,17 @@ principale, dont le titre donne leur nombre.
   « Biblioth* » trouve « Bibliothekar ».
 - Donnez les mots dans toutes les langues que vous lisez. Les annonces d'un canton n'existent
   souvent que dans une langue.
+- **Lieux** accepte les cantons par leurs deux lettres, mais aussi des villes, des régions et des
+  pays: « JU, NE, Besançon, Alsace, Suède ». « FR » est Fribourg, pour le pays écrivez « France ».
+  JobMarmot cherche le nom dans le lieu indiqué par l'annonce: « Alsace » ne trouve pas une
+  annonce qui dit seulement « Strasbourg ».
 - Les annonces auxquelles vous avez déjà postulé ne sont plus montrées. La ligne au bas de
   l'onglet les compte avec celles que vous avez gardées ou écartées.
 - **Garder** met une annonce de côté, **Écarter** la cache pour toujours.
-- **Annonces → Sites et flux RSS…** ajoute la page des offres d'un employeur ou un flux RSS.
+- **Annonces → Sites et flux RSS…** propose 22 autres sites par domaine, par exemple
+  naturschutz.ch, Pro Natura, le WSL, l'Eawag ou l'Université de Berne. Ils ne sont lus que si
+  vous les cochez.
+- Le même menu ajoute la page des offres d'un employeur ou un flux RSS.
   **Tester** montre les annonces trouvées. Une page construite par un script ne peut pas être
   lue.
 - **J'ai postulé…** ouvre une postulation déjà remplie. Vérifiez-la et enregistrez.
@@ -46,6 +54,22 @@ principale, dont le titre donne leur nombre.
   l'extension.
 - Job-Room, LinkedIn et Indeed ne veulent pas être lus par un programme. Cherchez-y vous-même
   et enregistrez l'annonce ouverte avec l'extension: elle apparaît parmi les annonces gardées.
+
+### Comparer avec votre profil
+
+**Annonces → Profil et comparaison…** dit à quel point une annonce vous convient.
+
+![Profil et comparaison](images/profile_fr.png)
+
+1. Cliquez sur **Copier les instructions** et collez-les dans l'IA de votre choix avec votre CV.
+2. Copiez sa réponse et cliquez sur **Coller le profil**. Les annonces reçoivent de 0 à 100 points
+   et les meilleures viennent en premier. JobMarmot fait cela seul, en comptant des mots.
+3. Pour un avis plus fin, cliquez sur **Préparer les fichiers** et donnez les quatre fichiers à votre
+   IA. Copiez sa réponse et cliquez sur **Coller la réponse**.
+
+JobMarmot n'envoie rien lui-même, mais le fournisseur de l'IA voit ce que vous lui donnez. Une IA
+qui travaille sur votre ordinateur peut lire le dossier `ai` des réglages et y écrire sa réponse;
+JobMarmot la lit à l'ouverture de l'onglet.
 
 ## Pour chaque annonce
 
@@ -136,9 +160,11 @@ Fermez l'Excel avant d'utiliser ce menu, car JobMarmot y écrit.
 - **Annonces trouvées…** (Ctrl+J): ouvre l'onglet des annonces qui contiennent un de vos mots. La
   première fois, JobMarmot demande ce que vous cherchez.
 - **Chercher maintenant**: relit les sites sans attendre le lendemain.
-- **Critères de recherche…**: les mots, les cantons et le taux.
-- **Sites et flux RSS…**: les sites qui sont lus. Décochez un site, ou ajoutez, modifiez et
+- **Critères de recherche…**: les mots, les lieux et le taux.
+- **Sites et flux RSS…**: les sites qui sont lus. Cochez ou décochez un site, ou ajoutez, modifiez et
   supprimez vos propres pages web et flux RSS.
+- **Profil et comparaison…**: compare les annonces avec vos qualifications, seul ou avec l'aide
+  d'une IA.
 - **Chercher chaque jour**: si la case est cochée, lit les sites à la première ouverture de la
   journée. Rien n'est lu tant que vous n'avez pas indiqué de mots.
 
