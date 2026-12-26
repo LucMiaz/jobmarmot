@@ -36,6 +36,9 @@ GEORGIA_BOLD: tuple[str, ...] = (
     r"C:\Windows\Fonts\georgiab.ttf",
     "/System/Library/Fonts/Supplemental/Georgia Bold.ttf")
 
+#: ``kCTFontManagerErrorAlreadyRegistered`` of macOS: the font can be used all the same.
+_ALREADY_THERE = 105
+
 #: ``FR_PRIVATE`` of the Windows API: only this process sees the font.
 _PRIVATE = 0x10
 
@@ -85,13 +88,23 @@ def _add_on_macos(file: Path) -> bool:
     make_url.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_long, ctypes.c_bool]
     register = text.CTFontManagerRegisterFontsForURL
     register.restype = ctypes.c_bool
-    register.argtypes = [ctypes.c_void_p, ctypes.c_uint32, ctypes.c_void_p]
+    register.argtypes = [ctypes.c_void_p, ctypes.c_uint32, ctypes.POINTER(ctypes.c_void_p)]
     foundation.CFRelease.argtypes = [ctypes.c_void_p]
+    foundation.CFErrorGetCode.argtypes = [ctypes.c_void_p]
+    foundation.CFErrorGetCode.restype = ctypes.c_long
+    error = ctypes.c_void_p()
     path = str(file).encode()
     url = make_url(None, path, len(path), False)
     try:
-        return register(url, 1, None)  # 1: kCTFontManagerScopeProcess
+        if register(url, 1, ctypes.byref(error)):  # 1: kCTFontManagerScopeProcess
+            return True
+        code = foundation.CFErrorGetCode(error) if error else 0
+        if code != _ALREADY_THERE:
+            logger.warning("macOS refused the font %s: error %s", file.name, code)
+        return code == _ALREADY_THERE
     finally:
+        if error:
+            foundation.CFRelease(error)
         foundation.CFRelease(url)
 
 
@@ -109,8 +122,11 @@ def families(root: tk.Misc) -> tuple[str, str]:
         Inter and Georgia, or what takes their place.
     """
     installed = set(font.families(root))
-    sans = SANS if SANS in installed else \
-        font.nametofont("TkDefaultFont", root=root).actual("family")
+    # The list may lack a font that was only lent to this process, so Tk is asked for the font
+    # itself. Without it, the answer names the one that takes its place.
+    found = SANS in installed or \
+        font.Font(root=root, family=SANS, size=12).actual("family") == SANS
+    sans = SANS if found else font.nametofont("TkDefaultFont", root=root).actual("family")
     return sans, next((f for f in SERIFS if f in installed), sans)
 
 
