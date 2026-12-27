@@ -75,7 +75,7 @@ def closed(window, dialog):
 
 
 def test_storage_is_tested_and_saved(window, tmp_path):
-    run_until(window, lambda: window.keeper.ready and not window._busy)
+    run_until(window, lambda: window.has_data() and not window._busy)
     window.search_changed(posts.Search(exclude=["Praktikum"]))
     dialog = open_page(window, settings.StoragePage)
     page = dialog.page
@@ -126,7 +126,7 @@ def at_next_start():
 
 
 def test_data_that_cannot_be_read_are_not_replaced(tmp_path, window, monkeypatch):
-    run_until(window, lambda: window.keeper.ready and not window._busy)
+    run_until(window, lambda: window.has_data() and not window._busy)
     window.search_changed(posts.Search(exclude=["Praktikum"]))
     window.keeper.flush()
     told = []
@@ -144,12 +144,25 @@ def test_data_that_cannot_be_read_are_not_replaced(tmp_path, window, monkeypatch
                                 for w in window.winfo_children())
         assert run_until(window, lambda: not window.loading)
     window.load_data()  # the database answers again
-    assert run_until(window, lambda: window.keeper.ready)
+    assert run_until(window, window.has_data)
     assert window.search.exclude == ["Praktikum"]
 
 
+def test_data_just_read_are_not_ready_before_the_window_uses_them(window, monkeypatch):
+    """The thread is done, but its result still waits for the window."""
+    run_until(window, lambda: window.has_data() and not window._busy)
+    told = []
+    monkeypatch.setattr(gui.messagebox, "showinfo", lambda _t, text: told.append(text))
+    window.load_data()
+    end = time.time() + 15
+    while window._calls.empty() and time.time() < end:
+        time.sleep(0.01)  # without the event loop, so the window does not take the result
+    assert window.keeper.ready and not window.data_ready() and told
+    assert run_until(window, window.data_ready)
+
+
 def test_the_user_may_stay_if_changes_are_not_written(window, monkeypatch):
-    run_until(window, lambda: window.keeper.ready and not window._busy)
+    run_until(window, lambda: window.has_data() and not window._busy)
     asked = []
     monkeypatch.setattr(gui.messagebox, "askyesno", lambda _t, text, **_k: asked.append(text))
     with monkeypatch.context() as patch:
@@ -636,7 +649,7 @@ def searching(window, monkeypatch):
         say("lu")
         return found_posts()
     monkeypatch.setattr(sources, "read_all", read_all)
-    run_until(window, lambda: window.tree.get_children() and window.keeper.ready
+    run_until(window, lambda: window.tree.get_children() and window.has_data()
               and not window._busy)
     return window, calls
 

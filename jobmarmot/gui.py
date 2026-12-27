@@ -463,9 +463,17 @@ class App(tk.Tk):
                         "{folder}.").format(folder=data.imported))
         self._refresh_posts()
 
+    def has_data(self) -> bool:
+        """Whether the data were read and are in use.
+
+        The thread that reads them is done a moment before the window uses them. A page opened in
+        between would show empty criteria, and saving it would replace the real ones.
+        """
+        return self.keeper.ready and not self.loading
+
     def data_ready(self) -> bool:
         """Whether the data were read. If not, tell the user and try again."""
-        if self.keeper.ready:
+        if self.has_data():
             return True
         if not self.loading:
             self.load_data()
@@ -930,7 +938,7 @@ class App(tk.Tk):
         self._daily_update_check()
         self.read_ai_answer()
         self.show_posts_bar()
-        if self.keeper.ready and self.daily_search.get() \
+        if self.has_data() and self.daily_search.get() \
                 and self.box.last != dt.date.today().isoformat():
             self.search_posts(asked=False)
 
@@ -1101,7 +1109,7 @@ class App(tk.Tk):
     def open_posts(self):
         """Show the posts found; the first time, ask what to look for."""
         self.tabs.select(self.posts_panel)
-        if self.keeper.ready and not self.search.words:
+        if self.has_data() and not self.search.words:
             self.open_settings(SearchPage)
 
     def _tab_changed(self):
@@ -1269,7 +1277,7 @@ class App(tk.Tk):
             Whether the user has asked for it. The tab with the posts is then opened, or the
             criteria if there are none yet. Otherwise the search runs unnoticed.
         """
-        if self.searching or not (self.keeper.ready or asked and self.data_ready()):
+        if self.searching or not (self.has_data() or asked and self.data_ready()):
             return
         if not self.search.words:
             if asked:
