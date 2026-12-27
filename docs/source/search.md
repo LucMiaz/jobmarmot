@@ -71,10 +71,20 @@ opens this window:
 The profile is a small JSON file with occupations, fields, skills, languages and a degree. An AI
 writes it from your CV:
 
-1. Click **Copy the instructions** and paste them into an AI of your choice, with your CV.
-2. Copy its answer and click **Paste the profile**, or save it and click **Choose a file…**.
+1. Choose your AI at the top and click **Open** with its name.
+2. On the page of the AI, click the button of the [extension](extension.md#chat). It inserts the
+   instructions. Add your CV and if possible two or three cover letters, then send the message. The AI asks you for what is missing, such
+   as a language level or the posts you do not want. You may skip a question.
+3. Copy the profile it gives you and click **Paste the profile**, or save it as a file and click
+   **Choose a file…**.
 
-The instructions tell the AI to leave out your name and employers. The CV itself goes to the
+Without the extension, click **Copy the instructions**, and paste them into the AI yourself.
+
+To use another AI, type the address of its chat into **Other address** and click **Add**.
+
+Cover letters help because they show what you are looking for, which a CV often does not say.
+
+The instructions tell the AI to leave out your name and employers. The documents themselves go to the
 provider of the AI, so use one you trust. **Open the profile** shows the file, which can also be
 changed by hand; JobMarmot reads it at the next start.
 
@@ -95,9 +105,11 @@ points on, even if they hold none of your words.
 
 An AI reads the posts and judges better:
 
-1. Click **Prepare the files**. A folder opens with your profile, up to 60 posts, the list of your
-   applications (date, title, employer and result) and `INSTRUCTIONS.md`.
-2. Give the four files to your AI and ask it to follow the instructions.
+1. Click **Open** with the name of your AI. JobMarmot prepares four files: your profile, up to 60
+   posts, the list of your applications (date, title, employer and result) and `INSTRUCTIONS.md`.
+2. On the page of the AI, click the button of the extension, which inserts a short text.
+   Add the four files, then send the message. **Show the files** opens their folder, from which you can
+   also drag them into the chat.
 3. Copy its answer and click **Paste the answer**.
 
 The column **AI** then shows its points, and the text of each post its reasons, what is missing and

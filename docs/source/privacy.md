@@ -13,6 +13,10 @@ and waiting posts stay in the browser. The extension contacts no server.
 On job-room.ch, it writes the application you choose into the open form. It never sends
 the form.
 
+If you open the chat of an AI from the application, the extension puts the instructions for it
+into that page when you click its button. It does so on that site only, within an hour. The text holds
+nothing about you. The extension neither reads nor adds your documents: you add them yourself.
+
 ## The application
 
 It keeps your applications, name, AVS number, signature and forms in files on your
@@ -34,9 +38,10 @@ It connects to the Internet in three cases only:
 ## Your profile and an AI
 
 The [profile](search.md#profile) made from your CV stays in the settings folder. JobMarmot contacts no
-AI. If you give your CV or the files of the folder `ai` to one, its provider receives them: the
-profile, the job posts, and the date, title, employer and result of your applications. They
-hold no name, contact, note or AVS number.
+AI itself; it opens the page of the one you choose in your browser. If you give your CV or cover
+letters to an AI, its provider receives them as they are. The files of the folder `ai` hold the
+profile, the job posts, and the date, title, employer and result of your applications, but no name,
+contact, note or AVS number.
 
 (removing-your-data)=
 ## Removing your data

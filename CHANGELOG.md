@@ -3,6 +3,20 @@
 All notable changes to JobMarmot are listed here, newest first. Versions
 follow [semantic versioning](https://semver.org/).
 
+## 1.8 (2026-12-27)
+
+### Added
+- **Profile and matching…** opens the chat of your AI: Euria, Claude, ChatGPT, Mistral, or an
+  address you add. On its page, click the button of the extension: it inserts the
+  instructions and says which files to add. You add them and send the message yourself. Copying the
+  text by hand still works.
+
+### Changed
+- The same window shows in three steps how to get a profile from an AI. The AI now asks for
+  what it lacks before it writes the profile: cover letters, language levels, the posts you want
+  and those you do not.
+- The windows on macOS use the font of the system for the text.
+
 ## 1.7 (2026-12-26)
 
 ### Added

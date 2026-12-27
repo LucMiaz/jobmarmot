@@ -30,7 +30,7 @@ selenium = pytest.importorskip("selenium")
 from selenium import webdriver  # noqa: E402
 from selenium.webdriver.common.by import By  # noqa: E402
 
-from jobmarmot import __version__, firefox, jobroom  # noqa: E402
+from jobmarmot import __version__, chatbots, firefox, jobroom  # noqa: E402
 from jobmarmot.models import Application  # noqa: E402
 from jobmarmot.storage import open_store  # noqa: E402
 
@@ -71,7 +71,8 @@ class Browser:
         for name, value in {
             # Pages of job sites are played by the local server.
             "network.dns.localDomains": "www.linkedin.com,jobs.example.org,other.example.org,"
-                                        "www.job-room.ch,jobs.sbb.ch,jobs.admin.ch",
+                                        "www.job-room.ch,jobs.sbb.ch,jobs.admin.ch,"
+                                        "chat.example.org",
             "network.stricttransportsecurity.preloadlist": False,
             "dom.security.https_first": False,
             "dom.security.https_first_schemeless": False,
@@ -417,3 +418,18 @@ def test_settings_page_offers_the_application_until_it_is_linked(ff):
     firefox.register()
     assert wait_for(lambda: not link.is_displayed(), 12)
     assert "SQLite" in ff.driver.find_element(By.ID, "state").text
+
+
+@pytest.mark.parametrize("query", ["", "?field"])
+def test_chat_receives_the_text(ff, tmp_path, query):
+    """The page can read what is pasted. The rest is left to the user."""
+    chatbots.leave(chatbots.Chatbot("Exemple", "https://chat.example.org/"),
+                   "Première ligne\nDeuxième ligne", *([tmp_path, ["a.json"]] if query else []))
+    ff.visit(f"chat.html{query}", host="chat.example.org")
+    ff.open_popup()
+    text = wait_for(lambda: ff.driver.execute_script("return window.text"))
+    ff.shot(f"chat-{query[1:] or 'editor'}")
+    assert text == "Première ligne\nDeuxième ligne"
+    assert not ff.driver.execute_script("return window.sent")
+    ff.click_away()
+    assert "chatDone" in ff.storage()

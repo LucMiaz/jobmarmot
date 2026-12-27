@@ -22,9 +22,9 @@ from pathlib import Path
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
-from . import (__version__, browsers, config, documents, fonts, form, i18n, importers, jobroom,
-               linkedin, moresites, pdfforms, posts, profiles, settings, signature, sources, sync,
-               texts, theme, update, workbook)
+from . import (__version__, browsers, chatbots, config, documents, fonts, form, i18n, importers,
+               jobroom, linkedin, moresites, pdfforms, posts, profiles, settings, signature, sources,
+               sync, texts, theme, update, workbook)
 from .dialogs import MappingWindow, SignatureWindow
 from .editor import STATUS_LABELS, EditWindow
 from .i18n import mark, tr
@@ -1055,6 +1055,24 @@ class App(tk.Tk):
         self.search = dataclasses.replace(self.search, by_profile=wanted)
         self._persist()
         self._refresh_posts()
+
+    def remember(self, **values):
+        """Keep settings that belong to no field of the main window."""
+        self.cfg.update(values)
+        self._persist()
+
+    def choose_chatbot(self, bot: chatbots.Chatbot):
+        """Open this chat from now on, and keep its address if it is a new one."""
+        if bot not in chatbots.known(self.cfg):
+            self._keep_chatbots([*chatbots.known(self.cfg), bot])
+        self.remember(chatbot=bot.url)
+
+    def forget_chatbot(self, bot: chatbots.Chatbot):
+        """Remove a chat that the user has added."""
+        self._keep_chatbots([b for b in chatbots.known(self.cfg) if b != bot])
+
+    def _keep_chatbots(self, bots: list[chatbots.Chatbot]):
+        self.remember(chatbots=[b.url for b in bots if b not in chatbots.CHATBOTS])
 
     def open_path(self, path: Path):
         """Open a file or a folder with the program of the system."""

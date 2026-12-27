@@ -1,0 +1,159 @@
+"""
+The chat of an AI, opened with a text that waits for the extension.
+
+JobMarmot does not talk to an AI. It opens the page of the one the user has chosen and
+notes in ``chat.json`` which text belongs there. When the user clicks the button of the extension
+on that page, the extension asks for it through :mod:`jobmarmot.native_host`, puts it into
+the chat and says which files the user should add. It adds no file and sends nothing.
+"""
+
+from __future__ import annotations
+
+import dataclasses
+import json
+import os
+import time
+import uuid
+from collections.abc import Iterable
+from pathlib import Path
+from urllib.parse import urlsplit
+
+from .config import config_dir
+from .i18n import tr
+
+#: How long the text waits, in seconds. A page of a chat opened later is for something else.
+WAIT = 3600
+
+
+@dataclasses.dataclass(frozen=True)
+class Chatbot:
+    """A chat with an AI.
+
+    Parameters
+    ----------
+    name : str
+        Name for the user.
+    url : str
+        Page where a new conversation starts.
+    """
+
+    name: str
+    url: str
+
+
+#: The ones proposed, in this order. The first one is chosen until the user takes another.
+CHATBOTS: tuple[Chatbot, ...] = (
+    Chatbot("Euria", "https://euria.infomaniak.com/"),
+    Chatbot("Claude", "https://claude.ai/new"),
+    Chatbot("ChatGPT", "https://chatgpt.com/"),
+    Chatbot("Mistral", "https://chat.mistral.ai/chat"),
+)
+
+
+def from_url(text: str) -> Chatbot:
+    """The chat at an address typed by the user, named after its host.
+
+    Parameters
+    ----------
+    text : str
+        The address; ``https://`` may be missing.
+
+    Returns
+    -------
+    Chatbot
+        The chat.
+
+    Raises
+    ------
+    ValueError
+        If it is no address of a web page; the message is for the user.
+
+    Examples
+    --------
+    >>> from_url("www.example.org/chat")
+    Chatbot(name='example.org', url='https://www.example.org/chat')
+    """
+    text = text.strip()
+    url = text if "://" in text else f"https://{text}"
+    try:
+        parts = urlsplit(url)
+        host = parts.hostname or ""
+    except ValueError:  # such as "https://[x"
+        parts, host = None, ""
+    # An AI on the own computer is at "localhost", which has no dot.
+    if not host or parts.scheme not in ("http", "https") or any(c.isspace() for c in url) \
+            or ("." not in host and host != "localhost"):
+        raise ValueError(tr("Ce n'est pas l'adresse d'une page web."))
+    return Chatbot(host.removeprefix("www."), url)
+
+
+def known(cfg: dict) -> list[Chatbot]:
+    """The chats proposed, then those the user has added (``chatbots`` of the settings)."""
+    bots = list(CHATBOTS)
+    added = cfg.get("chatbots")
+    for url in added if isinstance(added, list) else []:
+        try:
+            bot = from_url(str(url))
+        except ValueError:
+            continue  # the file was changed by hand
+        if bot.url not in [b.url for b in bots]:
+            bots.append(bot)
+    return bots
+
+
+def chosen(cfg: dict) -> Chatbot:
+    """The chat the user has chosen (``chatbot`` of the settings), else the first one."""
+    return next((bot for bot in known(cfg) if bot.url == cfg.get("chatbot")), CHATBOTS[0])
+
+
+# ---------------------------------------------------------------- what waits
+def _path() -> Path:
+    return config_dir() / "chat.json"
+
+
+def leave(bot: Chatbot, text: str, folder: Path | None = None, files: Iterable[str] = ()) -> None:
+    """Note what the extension is to put into the chat, in place of what waited before.
+
+    Parameters
+    ----------
+    bot : Chatbot
+        The chat; the extension offers the text on its site only.
+    text : str
+        The message.
+    folder : pathlib.Path, optional
+        Where the files are that the user should add. Without it, the extension asks for the
+        CV and cover letters.
+    files : iterable of str
+        Their names, to show them.
+
+    Raises
+    ------
+    OSError
+        If the note cannot be written.
+    """
+    path = _path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps({
+        "id": uuid.uuid4().hex, "time": time.time(), "url": bot.url, "name": bot.name,
+        "text": text, "folder": str(folder) if folder else "", "files": list(files)},
+        ensure_ascii=False), encoding="utf-8")
+    os.replace(tmp, path)
+
+
+def waiting() -> dict | None:
+    """What waits for the extension, unless it is too old; an old note is deleted.
+
+    Returns
+    -------
+    dict or None
+        ``id``, ``time``, ``url``, ``name``, ``text``, ``folder`` and ``files``, see :func:`leave`.
+    """
+    try:
+        note = json.loads(_path().read_text(encoding="utf-8"))
+        if 0 <= time.time() - note["time"] < WAIT:
+            return note
+        _path().unlink()
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    return None

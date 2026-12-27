@@ -23,6 +23,8 @@ Commands
     Remove ``uid``.
 ``jobroom``
     The month prepared for the Job-Room, see :mod:`jobmarmot.jobroom`.
+``chat``
+    What waits for the chat of an AI, or null, see :mod:`jobmarmot.chatbots`.
 
 The program ends when the browser closes the stream. It never writes anything else
 to standard output, since one stray character would break the protocol.
@@ -37,7 +39,7 @@ import sys
 from logging.handlers import RotatingFileHandler
 from typing import BinaryIO
 
-from . import __version__, i18n, jobroom
+from . import __version__, chatbots, i18n, jobroom
 from .config import config_dir, load_config
 from .storage import StoreError, open_store
 
@@ -143,6 +145,8 @@ def handle(message: dict) -> dict:
         return _summaries()
     if cmd == "jobroom":
         return jobroom.prepared()
+    if cmd == "chat":
+        return {"chat": chatbots.waiting()}
     if cmd == "upsert":
         if not isinstance(message.get("record"), dict):
             raise ValueError("record manquant")

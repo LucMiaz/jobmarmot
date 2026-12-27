@@ -541,5 +541,51 @@
   },
   "stepLink": {
     "message": "Aprite JobMarmot, fate clic su «Impostazioni», «Browser ed estensione…», poi su «Collega il browser»."
+  },
+  "chatTab": {
+    "message": "IA"
+  },
+  "chatHelp": {
+    "message": "Rilegga il messaggio e lo invii Lei. Copi poi la risposta e la riporti in JobMarmot."
+  },
+  "chatAgain": {
+    "message": "Inserire di nuovo"
+  },
+  "chatBefore": {
+    "message": "Il testo è già stato inserito una volta."
+  },
+  "chatDone": {
+    "message": "Il testo è inserito."
+  },
+  "chatNoField": {
+    "message": "Nessun campo di testo trovato. Acceda o apra una nuova conversazione, poi clicchi di nuovo."
+  },
+  "chatFailed": {
+    "message": "L'inserimento è fallito: $REASON$",
+    "placeholders": {
+      "reason": {
+        "content": "$1"
+      }
+    }
+  },
+  "chatDocuments": {
+    "message": "Aggiunga ora al messaggio il CV e, se possibile, due o tre lettere di motivazione."
+  },
+  "chatFiles": {
+    "message": "Aggiunga ora questi file al messaggio: $FILES$. Sono in questa cartella:",
+    "placeholders": {
+      "files": {
+        "content": "$1"
+      }
+    }
+  },
+  "chatCopy": {
+    "message": "Copiare la cartella"
+  },
+  "chatCopied": {
+    "message": "Copiato"
+  },
+  "chatFolderHelp": {
+    "message": "In Windows, lo incolli come nome del file nella finestra per aggiungere file e prema Invio. La cartella si apre."
   }
 }

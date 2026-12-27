@@ -541,5 +541,51 @@
   },
   "stepLink": {
     "message": "Open JobMarmot, click “Settings”, “Browser and extension…”, then “Link the browser”."
+  },
+  "chatTab": {
+    "message": "AI"
+  },
+  "chatHelp": {
+    "message": "Read the message and send it yourself. Afterwards, copy the answer and bring it back to JobMarmot."
+  },
+  "chatAgain": {
+    "message": "Insert again"
+  },
+  "chatBefore": {
+    "message": "The text has been inserted once already."
+  },
+  "chatDone": {
+    "message": "The text is inserted."
+  },
+  "chatNoField": {
+    "message": "No text field found. Sign in or open a new conversation, then click again."
+  },
+  "chatFailed": {
+    "message": "Inserting failed: $REASON$",
+    "placeholders": {
+      "reason": {
+        "content": "$1"
+      }
+    }
+  },
+  "chatDocuments": {
+    "message": "Now add your CV and, if possible, two or three cover letters to the message."
+  },
+  "chatFiles": {
+    "message": "Now add these files to the message: $FILES$. They are in this folder:",
+    "placeholders": {
+      "files": {
+        "content": "$1"
+      }
+    }
+  },
+  "chatCopy": {
+    "message": "Copy the folder"
+  },
+  "chatCopied": {
+    "message": "Copied"
+  },
+  "chatFolderHelp": {
+    "message": "On Windows, paste it as the file name in the window for adding files, and press Enter. The folder then opens."
   }
 }

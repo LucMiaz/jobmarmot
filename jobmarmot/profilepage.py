@@ -1,19 +1,20 @@
 """
 Page of the settings for the profile of the user, and for the opinion of an AI.
 
-JobMarmot does not talk to an AI. The user copies the instructions or takes the files to
-the AI of their choice, and brings the answer back.
+JobMarmot does not talk to an AI. The user opens the chat of their choice, where the extension
+puts in the text, adds the files there, and brings the answer back.
 """
 
 from __future__ import annotations
 
 import datetime as dt
 import tkinter as tk
+import webbrowser
 from collections.abc import Callable
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
-from . import profiles, theme
+from . import chatbots, profiles, theme
 from .i18n import mark, tr
 from .settings import PAD, Page
 
@@ -28,50 +29,81 @@ class ProfilePage(Page):
 
     TITLE = mark("Profil et comparaison")
     HELP = mark("JobMarmot compare les annonces avec votre profil: métiers, domaines, compétences, "
-                "langues et diplôme. Une IA de votre choix le prépare d'après votre CV. JobMarmot "
-                "n'envoie rien lui-même.")
+                "langues et diplôme. Il n'envoie rien lui-même.")
     SAVES = False
+    #: Width of the texts. It keeps the window low enough for a laptop that enlarges by half.
+    WIDTH = 790
 
     def build(self):
         self.body.columnconfigure(0, weight=1)
-        mine = self._box(0, tr("Votre profil"), tr(
-            "Copiez les instructions, collez-les dans votre IA avec votre CV, puis rapportez sa "
-            "réponse ici. Le profil ne contient ni votre nom ni vos employeurs."))
+        self._build_choice()
+        mine = self._box(1, tr("Votre profil"))
         self.profile_lbl = self._label(mine)
-        self._buttons(mine, (tr("Copier les instructions"), self.copy_instructions),
-                      (tr("Coller le profil"), lambda: self._paste(self.use_profile)),
-                      (tr("Choisir un fichier…"), lambda: self._pick(self.use_profile)))
+        self._label(mine, tr(
+            "1. Ouvrez votre IA, ou copiez les instructions et collez-les vous-même."))
+        cv_btn, _copy = self._buttons(mine, ("", self.open_for_profile),
+                                      (tr("Copier les instructions"), self.copy_instructions))
+        self._label(mine, tr(
+            "2. Sur sa page, cliquez sur le bouton JobMarmot du navigateur: il insère les instructions. "
+            "Ajoutez votre CV et si possible des lettres de motivation. Envoyez, puis répondez aux "
+            "questions."))
+        self._label(mine, tr("3. Copiez le profil qu'elle vous donne, ou enregistrez-le comme "
+                             "fichier, puis rapportez-le ici."))
+        # The last two act on the profile there is, see refresh().
         self.profile_btns = self._buttons(
-            mine, (tr("Ouvrir le profil"), lambda: self.app.open_path(profiles.profile_path())),
-            (tr("Supprimer le profil"), self.remove))
+            mine, (tr("Coller le profil"), lambda: self._paste(self.use_profile)),
+            (tr("Choisir un fichier…"), lambda: self._pick(self.use_profile)),
+            (tr("Ouvrir le profil"), lambda: self.app.open_path(profiles.profile_path())),
+            (tr("Supprimer le profil"), self.remove))[2:]
+        self._label(mine, tr("Le fournisseur de l'IA voit vos documents. Le profil ne contient ni "
+                             "votre nom ni vos employeurs.")).configure(font="SunValleyCaptionFont")
         self.by_profile = tk.BooleanVar(value=self.app.search.by_profile)
         ttk.Checkbutton(
             mine, variable=self.by_profile,
             text=tr("Montrer aussi les annonces sans mot cherché, si elles vont bien avec le profil"),
             command=lambda: self.app.show_by_profile(self.by_profile.get())).pack(anchor="w", **PAD)
 
-        other = self._box(1, tr("Avis d'une IA"), tr(
-            "JobMarmot ne compte que des mots. Une IA lit les annonces et juge mieux. Préparez "
-            "les fichiers, donnez-les tous à votre IA, puis rapportez sa réponse. Le fournisseur "
-            "de l'IA reçoit alors votre profil et la liste de vos postulations, sans contacts."))
+        other = self._box(2, tr("Avis d'une IA"), tr(
+            "JobMarmot ne compte que des mots. Une IA lit les annonces et juge mieux. Ouvrez-la "
+            "de la même façon et ajoutez les quatre fichiers. Elle reçoit votre profil et la liste de "
+            "vos postulations, sans contacts."))
         self.notes_lbl = self._label(other)
         self.ai_btns = self._buttons(
-            other, (tr("Préparer les fichiers"), self.prepare),
+            other, ("", self.open_for_posts), (tr("Voir les fichiers"), self.prepare),
             (tr("Coller la réponse"), lambda: self._paste(self.use_answer)),
             (tr("Choisir un fichier…"), lambda: self._pick(self.use_answer)))
-        self.message = ttk.Label(self.body, justify="left", wraplength=theme.px(self, 600))
-        self.message.grid(row=2, column=0, sticky="w", **PAD)
+        self.message = ttk.Label(self.body, justify="left", wraplength=theme.px(self, self.WIDTH))
+        self.message.grid(row=3, column=0, sticky="w", **PAD)
+        self.open_btns = (cv_btn, self.ai_btns[0])
         self.refresh()
 
+    def _build_choice(self):
+        """The chat to open, and an address of the user's own."""
+        line = ttk.Frame(self.body)
+        line.grid(row=0, column=0, sticky="w")
+        ttk.Label(line, text=tr("Votre IA:")).pack(side="left", **PAD)
+        self.bot_box = ttk.Combobox(line, state="readonly", width=16)
+        self.bot_box.pack(side="left", **PAD)
+        self.bot_box.bind("<<ComboboxSelected>>", lambda _e: self.choose_bot())
+        self.remove_btn = ttk.Button(line, text=tr("Retirer"), command=self.remove_bot)
+        self.remove_btn.pack(side="left", **PAD)
+        ttk.Label(line, text=tr("Autre adresse:")).pack(side="left", padx=(18, 6), pady=4)
+        self.address = tk.StringVar()
+        entry = ttk.Entry(line, textvariable=self.address, width=20)
+        entry.pack(side="left", **PAD)
+        entry.bind("<Return>", lambda _e: self.add_bot())
+        ttk.Button(line, text=tr("Ajouter"), command=self.add_bot).pack(side="left", **PAD)
+
     # ------------------------------------------------------------- widgets
-    def _box(self, row: int, title: str, text: str) -> ttk.LabelFrame:
+    def _box(self, row: int, title: str, text: str = "") -> ttk.LabelFrame:
         box = ttk.LabelFrame(self.body, text=title)
         box.grid(row=row, column=0, sticky="ew", padx=8, pady=6)
-        self._label(box, text)
+        if text:
+            self._label(box, text)
         return box
 
     def _label(self, box: ttk.LabelFrame, text: str = "") -> ttk.Label:
-        label = ttk.Label(box, text=text, justify="left", wraplength=theme.px(self, 580))
+        label = ttk.Label(box, text=text, justify="left", wraplength=theme.px(self, self.WIDTH))
         label.pack(anchor="w", **PAD)
         return label
 
@@ -86,6 +118,15 @@ class ProfilePage(Page):
 
     def refresh(self):
         """Say what there is, and offer what can be done."""
+        self.bots, bot = chatbots.known(self.app.cfg), chatbots.chosen(self.app.cfg)
+        # Two addresses of one host would look the same.
+        names = [b.name for b in self.bots]
+        self.bot_box.configure(values=[b.name if names.count(b.name) == 1 else b.url
+                                       for b in self.bots])
+        self.bot_box.current(self.bots.index(bot))
+        self.remove_btn.state(["disabled" if bot in chatbots.CHATBOTS else "!disabled"])
+        for button in self.open_btns:
+            button.configure(text=tr("Ouvrir {name}").format(name=bot.name))
         profile, notes = self.app.profile, self.app.notes
         if profile:
             parts = [f"{tr(KIND_NAMES[k])}: {len(getattr(profile, k))}" for k in KIND_NAMES]
@@ -109,11 +150,61 @@ class ProfilePage(Page):
             self, "error" if bad else "text"))
 
     # ------------------------------------------------------------- actions
+    def choose_bot(self):
+        """Open the chosen chat from now on."""
+        self.app.choose_chatbot(self.bots[self.bot_box.current()])
+        self.refresh()
+
+    def add_bot(self):
+        """Add the address typed by the user, and choose it."""
+        try:
+            bot = chatbots.from_url(self.address.get())
+        except ValueError as exc:
+            self._tell(str(exc), bad=True)
+            return
+        self.app.choose_chatbot(bot)
+        self.address.set("")
+        self._tell("")
+        self.refresh()
+
+    def remove_bot(self):
+        """Forget the chosen address, which the user has added."""
+        self.app.forget_chatbot(self.bots[self.bot_box.current()])
+        self.refresh()
+
+    def _open_chat(self, text: str, folder: Path | None = None, files: tuple[str, ...] = ()):
+        """Open the chat, with a text that waits for the extension."""
+        bot = chatbots.chosen(self.app.cfg)
+        try:
+            chatbots.leave(bot, text, folder, files)
+        except OSError as exc:
+            self._tell(str(exc), bad=True)
+            return
+        # For a browser without the extension.
+        self.clipboard_clear()
+        self.clipboard_append(text)
+        self._tell(tr("Sur la page de {name}, connectez-vous si nécessaire, puis cliquez sur le "
+                      "bouton JobMarmot du navigateur. Sans l'extension, collez le texte, qui est "
+                      "déjà copié. Ajoutez ensuite les fichiers.").format(name=bot.name))
+        webbrowser.open(bot.url)
+
+    def open_for_profile(self):
+        """Open the chat to make a profile. The user adds the documents there."""
+        self._open_chat(profiles.instructions("cv_to_profile"))
+
+    def open_for_posts(self):
+        """Open the chat to have the posts judged."""
+        if self._export():
+            self._open_chat(tr(
+                "Suivez les instructions du fichier INSTRUCTIONS.md. Les trois autres fichiers sont "
+                "mon profil, les annonces à juger et mes postulations. Répondez avec le JSON "
+                "demandé, dans un seul bloc de code."), profiles.ai_folder(), profiles.AI_FILES)
+
     def copy_instructions(self):
         """Put the instructions that turn a CV into a profile on the clipboard."""
         self.clipboard_clear()
         self.clipboard_append(profiles.instructions("cv_to_profile"))
-        self._tell(tr("Copié. Collez les instructions dans votre IA et joignez votre CV."))
+        self._tell(tr("Copié. Collez maintenant les instructions dans votre IA et joignez votre CV."))
 
     def _paste(self, use: Callable[[str], None]):
         try:
@@ -162,15 +253,21 @@ class ProfilePage(Page):
             self._tell("")
             self.refresh()
 
-    def prepare(self):
-        """Write the files for an AI and show them."""
+    def _export(self) -> int:
+        """Write the files for an AI; returns the number of posts, 0 after saying why not."""
         try:
             n = self.app.export_for_ai()
         except OSError as exc:
             self._tell(str(exc), bad=True)
-            return
+            return 0
         if not n:
             self._tell(tr("Il n'y a pas d'annonce que l'IA n'ait pas déjà jugée."))
+        return n
+
+    def prepare(self):
+        """Write the files for an AI and show them."""
+        n = self._export()
+        if not n:
             return
         self._tell(tr("{n} annonces préparées. Donnez les quatre fichiers du dossier à votre IA et "
                       "demandez-lui de suivre « INSTRUCTIONS.md ».").format(n=n))

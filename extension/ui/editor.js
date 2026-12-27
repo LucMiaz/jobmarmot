@@ -10,6 +10,7 @@
  */
 
 import "../lib/browser.js";
+import { fillChat, sameSite } from "../lib/chat.js";
 import { send } from "../lib/messages.js";
 import { canonicalUid, FIELDS, STATUSES, statusFromDates, today } from "../lib/model.js";
 import { fillPage, isJobRoom, toJobRoom } from "../lib/jobroom.js";
@@ -178,8 +179,10 @@ function showForm() {
   renderActions();
 }
 
-/** Show one of the views: "form", "list" or "jobroom". */
+/** Show one of the views: "form", "list", "jobroom" or "chat". */
 function show(view) {
+  $("chat-view").hidden = view !== "chat";
+  $("show-chat").setAttribute("aria-pressed", String(view === "chat"));
   $("jobroom-view").hidden = view !== "jobroom";
   $("show-jobroom").setAttribute("aria-pressed", String(view === "jobroom"));
   $("form-view").hidden = view !== "form";
@@ -462,12 +465,15 @@ async function openJobRoom(tab) {
   renderJobRoom(tab);
 }
 
-function jobRoomMessage(kind, text) {
+/** Replace what a view says at its top. */
+function say(place, kind, text) {
   const p = document.createElement("div");
   p.className = `notice ${kind}`;
   p.textContent = text;
-  $("jr-messages").replaceChildren(p);
+  $(place).replaceChildren(p);
 }
+
+const jobRoomMessage = (kind, text) => say("jr-messages", kind, text);
 
 function renderJobRoom(tab) {
   const entries = [...(jobroom.months.get($("jr-month").value) ?? [])]
@@ -502,6 +508,55 @@ async function fillJobRoom(tab, record) {
   jobRoomMessage(left.length ? "warn" : "good", left.length
     ? t("jrLeft", record.company, left.map((f) => t(`jr_${f}`)).join(", "))
     : t("jrFilled", record.company));
+}
+
+// ── Chat of an AI ──────────────────────────────────────────────────────
+
+/** What the application has left for the page of *tab*; null if nothing or another site. */
+async function chatFor(tab) {
+  const chat = await send("chat");
+  return chat && sameSite(chat.url, tab?.url) ? chat : null;
+}
+
+/**
+ * Put the text into this chat, and say which files to add. The user asked for it in the
+ * application, and has now clicked the button of the extension on the right page.
+ */
+async function openChat(tab, chat) {
+  $("show-chat").hidden = false;
+  $("show-chat").addEventListener("click", () => show("chat"));
+  $("chat-again").addEventListener("click", () => putIntoChat(tab, chat));
+  $("chat-name").textContent = chat.name;
+  // Adding files is left to the user, who sees what the provider of the AI will get.
+  $("chat-files").textContent = chat.folder ? t("chatFiles", chat.files.join(", ")) : t("chatDocuments");
+  $("chat-folder").hidden = !chat.folder;
+  $("chat-path").textContent = chat.folder;
+  $("chat-copy").addEventListener("click", async () => {
+    await navigator.clipboard.writeText(chat.folder);
+    $("chat-copy").textContent = t("chatCopied");
+  });
+  show("chat");
+  if (chat.done) say("chat-messages", "", t("chatBefore"));
+  else await putIntoChat(tab, chat);
+}
+
+async function putIntoChat(tab, chat) {
+  $("chat-again").disabled = true;
+  try {
+    const [{ result }] = await browser.scripting.executeScript({
+      target: { tabId: tab.id }, world: "MAIN", func: fillChat, args: [chat.text],
+    });
+    if (!result) {
+      say("chat-messages", "warn", t("chatNoField"));
+      return;
+    }
+    await send("chat:done", { id: chat.id });
+    say("chat-messages", "good", t("chatDone"));
+  } catch (e) {
+    say("chat-messages", "bad", t("chatFailed", e.message));
+  } finally {
+    $("chat-again").disabled = false;
+  }
 }
 
 // ── Start ──────────────────────────────────────────────────────────────
@@ -560,9 +615,13 @@ async function start() {
     await openJobRoom(tab);
     return;
   }
+  // Asked at the same time, so that a job post does not wait for the answer.
+  const waiting = chatFor(tab).catch(() => null);
   const page = await readPage(tab);
   if (page) await openRecord(await canonicalUid(tab.url), page);
   else await openList();
+  const chat = await waiting;
+  if (chat) await openChat(tab, chat);
 }
 
 start().catch((e) => showMessage("bad", String(e)));

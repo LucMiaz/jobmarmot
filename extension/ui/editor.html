@@ -12,6 +12,7 @@
     <button type="button" id="show-form" class="tab" data-i18n="tabForm"></button>
     <button type="button" id="show-list" class="tab" data-i18n="tabList"></button>
     <button type="button" id="show-jobroom" class="tab" hidden>Job-Room</button>
+    <button type="button" id="show-chat" class="tab" data-i18n="chatTab" hidden></button>
     <span class="grow"></span>
     <button type="button" id="open-tab" class="icon" data-i18n-title="openInTab">⧉</button>
     <button type="button" id="open-options" class="icon" data-i18n-title="options">⚙</button>
@@ -74,6 +75,19 @@
       <label for="jr-month" data-i18n="jrMonth"></label>
       <select id="jr-month"></select>
       <ul id="jr-entries" class="entries"></ul>
+    </section>
+
+    <section id="chat-view" hidden>
+      <h2 id="chat-name"></h2>
+      <div id="chat-messages" aria-live="polite"></div>
+      <p id="chat-files"></p>
+      <div id="chat-folder" hidden>
+        <p><code id="chat-path"></code></p>
+        <button type="button" id="chat-copy" data-i18n="chatCopy"></button>
+        <p class="hint" data-i18n="chatFolderHelp"></p>
+      </div>
+      <p class="hint" data-i18n="chatHelp"></p>
+      <button type="button" id="chat-again" data-i18n="chatAgain"></button>
     </section>
   </main>
 

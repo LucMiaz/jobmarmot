@@ -61,6 +61,9 @@ Python modules
 .. automodule:: jobmarmot.profiles
    :members:
 
+.. automodule:: jobmarmot.chatbots
+   :members:
+
 .. automodule:: jobmarmot.profilepage
    :members:
 

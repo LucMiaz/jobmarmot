@@ -2,8 +2,8 @@
 What the user can do, and how well a post fits it.
 
 The profile is a JSON file with occupations, fields, skills, languages and a degree. An AI
-writes it from a CV, with the instructions of ``data/ai/cv_to_profile.md``; it holds neither
-a name nor an employer. It is then used in two ways:
+writes it from a CV and cover letters, with the instructions of ``data/ai/cv_to_profile.md``;
+it holds neither a name nor an employer. It is then used in two ways:
 
 - :meth:`Profile.fit` compares it with a post on this computer, without any AI. It only
   counts words, so it is quick and can be explained, but does not understand a text.
@@ -313,8 +313,11 @@ def degree_asked(text: str) -> str:
 def _json_in(text: str, form: str) -> dict:
     """The JSON object in the answer of an AI, which often writes around it."""
     start, end = text.find("{"), text.rfind("}")
+    if not 0 <= start < end:  # a question of the AI, for example, or half of its answer
+        raise ValueError(tr("Il n'y a pas de réponse complète dans ce texte. Copiez tout le bloc que "
+                            "l'IA vous donne, de la première à la dernière accolade."))
     try:
-        data = json.loads(text[start:end + 1]) if start >= 0 else None
+        data = json.loads(text[start:end + 1])
     except ValueError as exc:
         raise ValueError(tr("Ce texte n'est pas du JSON valable: {error}").format(
             error=exc)) from exc
@@ -353,6 +356,10 @@ def _item(entry) -> Item | None:
 def profile_path() -> Path:
     """Where the profile is kept."""
     return config_dir() / "profile.json"
+
+
+#: What :func:`export` writes for an AI.
+AI_FILES: tuple[str, ...] = ("INSTRUCTIONS.md", "profile.json", "jobs.json", "applications.json")
 
 
 def ai_folder() -> Path:

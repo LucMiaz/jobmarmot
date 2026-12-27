@@ -74,6 +74,25 @@ This was tested on a copy of the form, not on the website itself, which needs an
 If fields stay empty, please open an issue.
 :::
 
+(chat)=
+## Filling the chat of an AI
+
+Under **Job posts → Profile and matching…**, the application opens the chat of your AI. Sign in there if
+necessary, then click the button of the extension. It inserts the text and says which files to add: your
+CV and cover letters for a profile, or the four files that the application has prepared. It adds no file
+and never sends the message.
+
+For the four files, **Copy the folder** copies the place where they are. On Windows, paste it as the file
+name in the window for adding files and press Enter: the folder opens.
+
+This works for an hour after you opened the chat from JobMarmot, and only on its site. Many AIs take
+files only once you are signed in.
+
+:::{note}
+The insertion was tested on example pages in Firefox and Chromium, and in part on Euria and Mistral
+without an account. If the field stays empty on your AI, please open an issue.
+:::
+
 ## Edits are never lost
 
 The browser closes the window of an extension when you click anywhere else. Every
@@ -120,9 +139,9 @@ the next time the extension is opened.
 
 | Permission | Reason |
 | --- | --- |
-| `activeTab`, `scripting` | Read the current page, or fill the form of the Job-Room, only when you click |
+| `activeTab`, `scripting` | Read the current page, fill the form of the Job-Room, or fill the chat you opened from the application, only when you click |
 | `storage`, `unlimitedStorage` | Keep drafts and waiting posts |
-| `nativeMessaging` | Pass the posts to the application |
+| `nativeMessaging` | Pass the posts to the application, and receive the text for a chat |
 | `downloads` | Write the CSV file |
 
 The extension declares that it handles *website content* and *browsing activity*,

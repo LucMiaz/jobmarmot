@@ -2,7 +2,9 @@
 Fonts of the windows and of the generated PDF pages: Inter for text, Georgia for titles.
 
 Inter is free (SIL Open Font License) and comes with the application, in ``data/fonts``.
-It is only lent to this process: nothing is installed on the computer.
+It is only lent to this process: nothing is installed on the computer. The windows on macOS use
+the font of the system instead, which looks much the same: Tk does not find a font lent to its
+process there, although macOS accepts it.
 
 Georgia belongs to Microsoft and cannot be shipped. Windows and macOS have it; elsewhere
 the nearest serif font found takes its place (:data:`SERIFS`).
@@ -36,9 +38,6 @@ GEORGIA_BOLD: tuple[str, ...] = (
     r"C:\Windows\Fonts\georgiab.ttf",
     "/System/Library/Fonts/Supplemental/Georgia Bold.ttf")
 
-#: ``kCTFontManagerErrorAlreadyRegistered`` of macOS: the font can be used all the same.
-_ALREADY_THERE = 105
-
 #: ``FR_PRIVATE`` of the Windows API: only this process sees the font.
 _PRIVATE = 0x10
 
@@ -61,14 +60,14 @@ def load() -> bool:
     Returns
     -------
     bool
-        False if the system refused. The windows then use its own font.
+        False on macOS, or if the system refused. The windows then use the system's font.
     """
+    if sys.platform == "darwin":
+        return False
     files = sorted(FOLDER.glob("*.ttf"))
     try:
         if sys.platform.startswith("win"):
             added = [ctypes.windll.gdi32.AddFontResourceExW(str(f), _PRIVATE, 0) for f in files]
-        elif sys.platform == "darwin":
-            added = [_add_on_macos(f) for f in files]
         else:
             library = ctypes.CDLL(ctypes.util.find_library("fontconfig") or "libfontconfig.so.1")
             library.FcConfigAppFontAddFile.argtypes = [ctypes.c_void_p, ctypes.c_char_p]
@@ -77,35 +76,6 @@ def load() -> bool:
         logger.warning("Inter could not be loaded: %s", exc)
         return False
     return bool(added) and all(added)
-
-
-def _add_on_macos(file: Path) -> bool:
-    """Register a font with Core Text for this process."""
-    foundation = ctypes.CDLL(ctypes.util.find_library("CoreFoundation"))
-    text = ctypes.CDLL(ctypes.util.find_library("CoreText"))
-    make_url = foundation.CFURLCreateFromFileSystemRepresentation
-    make_url.restype = ctypes.c_void_p
-    make_url.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_long, ctypes.c_bool]
-    register = text.CTFontManagerRegisterFontsForURL
-    register.restype = ctypes.c_bool
-    register.argtypes = [ctypes.c_void_p, ctypes.c_uint32, ctypes.POINTER(ctypes.c_void_p)]
-    foundation.CFRelease.argtypes = [ctypes.c_void_p]
-    foundation.CFErrorGetCode.argtypes = [ctypes.c_void_p]
-    foundation.CFErrorGetCode.restype = ctypes.c_long
-    error = ctypes.c_void_p()
-    path = str(file).encode()
-    url = make_url(None, path, len(path), False)
-    try:
-        if register(url, 1, ctypes.byref(error)):  # 1: kCTFontManagerScopeProcess
-            return True
-        code = foundation.CFErrorGetCode(error) if error else 0
-        if code != _ALREADY_THERE:
-            logger.warning("macOS refused the font %s: error %s", file.name, code)
-        return code == _ALREADY_THERE
-    finally:
-        if error:
-            foundation.CFRelease(error)
-        foundation.CFRelease(url)
 
 
 def families(root: tk.Misc) -> tuple[str, str]:
@@ -119,14 +89,12 @@ def families(root: tk.Misc) -> tuple[str, str]:
     Returns
     -------
     (str, str)
-        Inter and Georgia, or what takes their place.
+        Inter and Georgia, or what takes their place. The text is never in Inter on macOS, even
+        where it is installed, so that every Mac shows the same.
     """
     installed = set(font.families(root))
-    # The list may lack a font that was only lent to this process, so Tk is asked for the font
-    # itself. Without it, the answer names the one that takes its place.
-    found = SANS in installed or \
-        font.Font(root=root, family=SANS, size=12).actual("family") == SANS
-    sans = SANS if found else font.nametofont("TkDefaultFont", root=root).actual("family")
+    sans = SANS if SANS in installed and sys.platform != "darwin" else \
+        font.nametofont("TkDefaultFont", root=root).actual("family")
     return sans, next((f for f in SERIFS if f in installed), sans)
 
 

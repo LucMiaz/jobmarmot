@@ -61,11 +61,20 @@ principale, dont le titre donne leur nombre.
 
 ![Profil et comparaison](images/profile_fr.png)
 
-1. Cliquez sur **Copier les instructions** et collez-les dans l'IA de votre choix avec votre CV.
-2. Copiez sa réponse et cliquez sur **Coller le profil**. Les annonces reçoivent de 0 à 100 points
-   et les meilleures viennent en premier. JobMarmot fait cela seul, en comptant des mots.
-3. Pour un avis plus fin, cliquez sur **Préparer les fichiers** et donnez les quatre fichiers à votre
-   IA. Copiez sa réponse et cliquez sur **Coller la réponse**.
+1. Choisissez votre IA en haut et cliquez sur **Ouvrir** suivi de son nom.
+2. Sur la page de l'IA, connectez-vous si nécessaire, puis cliquez sur le bouton de l'extension. Il
+   insère les instructions. Ajoutez votre CV et si possible deux ou trois lettres de motivation, puis
+   envoyez. L'IA vous demande ce qui manque, par
+   exemple un niveau de langue. Vous pouvez passer une question.
+3. Copiez le profil et cliquez sur **Coller le profil**, ou enregistrez-le comme fichier et cliquez
+   sur **Choisir un fichier…**.
+
+Les annonces reçoivent alors de 0 à 100 points et les meilleures viennent en premier. JobMarmot
+fait cela seul, en comptant des mots. Pour un avis plus fin, cliquez sur **Ouvrir** sous *Avis d'une
+IA*, puis sur le bouton de l'extension, et ajoutez les quatre fichiers qu'elle nomme. Copiez la réponse et cliquez sur **Coller la réponse**.
+
+Sans l'extension, cliquez sur **Copier les instructions** ou **Voir les fichiers**, et donnez le tout à
+votre IA vous-même. Pour une autre IA, tapez l'adresse de son chat et cliquez sur **Ajouter**.
 
 JobMarmot n'envoie rien lui-même, mais le fournisseur de l'IA voit ce que vous lui donnez. Une IA
 qui travaille sur votre ordinateur peut lire le dossier `ai` des réglages et y écrire sa réponse;

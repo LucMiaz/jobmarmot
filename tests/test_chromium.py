@@ -30,7 +30,7 @@ import pytest
 
 websocket = pytest.importorskip("websocket")
 
-from jobmarmot import __version__, chromium, jobroom  # noqa: E402
+from jobmarmot import __version__, chatbots, chromium, jobroom  # noqa: E402
 from jobmarmot.importers import is_records_file  # noqa: E402
 from jobmarmot.models import Application  # noqa: E402
 from jobmarmot.storage import open_store  # noqa: E402
@@ -227,3 +227,33 @@ def test_job_room_is_filled(chrome):
     popup.run(f"{entry}.click()")
     company = "return [...document.querySelectorAll('input')].map((e) => e.value).join('|')"
     assert wait_for(lambda: "Exemple SA" in tab.run(company))
+
+
+@pytest.mark.parametrize("query, posts", [("", True), ("?field", False)])
+def test_chat_receives_the_text(chrome, tmp_path, query, posts):
+    """Adding the files and sending the message are left to the user."""
+    address = f"http://chat.example.org:{chrome.pages_port}/chat.html{query}"
+    chatbots.leave(chatbots.Chatbot("Exemple", address), "Première ligne\nDeuxième ligne",
+                   *([tmp_path, ["jobs.json"]] if posts else []))
+    tab, popup = chrome.popup(address)
+    assert wait_for(lambda: tab.run("return window.text")) == "Première ligne\nDeuxième ligne"
+    assert not tab.run("return window.sent")
+    view = wait_for(lambda: popup.run("return document.querySelector('#chat-messages .good')"
+                                      " && document.getElementById('chat-view').innerText"))
+    assert ("jobs.json" in view) == (str(tmp_path) in view) == posts
+
+
+def test_chat_without_a_field(chrome):
+    """Before signing in, there is often none."""
+    address = f"http://chat.example.org:{chrome.pages_port}/chat.html?login"
+    chatbots.leave(chatbots.Chatbot("Exemple", address), "Texte")
+    _tab, popup = chrome.popup(address)
+    assert wait_for(lambda: popup.run("return !!document.querySelector('#chat-messages .warn')"))
+
+
+def test_nothing_goes_to_another_site(chrome):
+    chatbots.leave(chatbots.Chatbot("Exemple", "https://chat.example.org/"), "Texte")
+    tab, popup = chrome.popup(f"http://other.example.com:{chrome.pages_port}/chat.html")
+    time.sleep(1)
+    assert popup.run("return document.getElementById('chat-view').hidden")
+    assert not tab.run("return window.text")

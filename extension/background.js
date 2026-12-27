@@ -173,6 +173,17 @@ async function jobroom() {
   return { prepared, done, records: await dated(), error: "" };
 }
 
+/** What the application has left for the chat of an AI; null if there is nothing. */
+async function chat() {
+  if ((await settings()).mode !== "app") return null;
+  try {
+    const { chat: left } = await call("chat");
+    return left && { ...left, done: (await area.get("chatDone")).chatDone === left.id };
+  } catch {
+    return null; // not linked, which the popup says already, or older than 1.8
+  }
+}
+
 const dated = async () => (await list()).records.filter((r) => r.date_applied);
 
 async function remove({ uid }) {
@@ -257,6 +268,8 @@ const handlers = {
     const done = (await area.get("jobroom")).jobroom ?? {};
     await area.set({ jobroom: { ...done, [uid]: date } });
   },
+  chat,
+  "chat:done": ({ id }) => area.set({ chatDone: id }),
   // Which source the user preferred for each field of a site; see editor.js.
   "learn:get": async ({ host }) => (await area.get("learned")).learned?.[host] ?? {},
   "learn:set": async ({ host, choices }) => {

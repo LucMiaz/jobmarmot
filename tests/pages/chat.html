@@ -1,0 +1,26 @@
+<!doctype html>
+<!-- The chat of an AI: "?field" has a text field, "?login" none yet. Otherwise the page takes what
+     is pasted, as rich editors do. -->
+<html lang="en">
+<head><meta charset="utf-8"><title>Chat</title></head>
+<body>
+  <h1>Example chat</h1>
+  <div id="box"></div>
+  <button type="button" onclick="window.sent = true">Send</button>
+  <script>
+    const params = new URLSearchParams(location.search);
+    const box = document.getElementById("box");
+    if (params.has("field")) {
+      box.innerHTML = '<textarea rows="8" cols="60"></textarea>';
+      box.firstChild.addEventListener("input", (e) => { window.text = e.target.value; });
+    } else if (!params.has("login")) {
+      box.innerHTML = '<div contenteditable="true" style="min-height: 60px; border: 1px solid"></div>';
+      box.firstChild.addEventListener("paste", (e) => {
+        e.preventDefault();
+        window.text = e.clipboardData.getData("text/plain");
+        e.target.append(window.text);
+      });
+    }
+  </script>
+</body>
+</html>

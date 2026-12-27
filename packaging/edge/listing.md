@@ -26,6 +26,8 @@ With the free JobMarmot application (a separate download for Windows, macOS and 
 
 Without the application, the extension writes a CSV file to your download folder.
 
+It can also insert the instructions of JobMarmot into the chat of the AI you choose; you add your files and send the message yourself.
+
 The extension reads a page only when you click its button. It contacts no server and has neither account nor advertising. The code is open: https://github.com/lucmiaz/jobmarmot
 
 Search terms: job application, job search, job tracker, unemployment, RAV, Switzerland
@@ -38,4 +40,4 @@ The extension can be tested without the desktop application:
 2. Open any job post, for example on linkedin.com/jobs, and click the button of the extension.
 3. Correct the marked fields and click "Save". The file jobmarmot/postulations.csv appears in the download folder.
 
-The permission nativeMessaging is only used to pass the posts to the desktop application, whose source code is in the same repository.
+The permission nativeMessaging is only used to exchange the posts, and the text for an AI chat, with the desktop application, whose source code is in the same repository.

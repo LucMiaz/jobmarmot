@@ -20,9 +20,9 @@ Answers to the questions of the store:
 | Question | Answer |
 | --- | --- |
 | Single purpose | Record job posts and the progress of job applications |
-| `activeTab`, `scripting` | Read the job post, or fill the form of job-room.ch, when the user clicks the button |
+| `activeTab`, `scripting` | Read the job post, fill the form of job-room.ch, or insert the text prepared in the application into the AI chat the user opened from it, when the user clicks the button |
 | `storage`, `unlimitedStorage` | Keep drafts and posts until the application has received them |
-| `nativeMessaging` | Pass the posts to the JobMarmot application on the same computer |
+| `nativeMessaging` | Exchange the posts, and the text for an AI chat, with the JobMarmot application on the same computer |
 | `downloads` | Write the applications to a CSV file, for use without the application |
 | Remote code | None |
 | Data handled | Website content and web history (the address of the saved posts) |

@@ -541,5 +541,51 @@
   },
   "stepLink": {
     "message": "Ouvrez JobMarmot, cliquez sur « Réglages », « Navigateur et extension… », puis sur « Relier le navigateur »."
+  },
+  "chatTab": {
+    "message": "IA"
+  },
+  "chatHelp": {
+    "message": "Relisez le message et envoyez-le vous-même. Copiez ensuite la réponse et rapportez-la dans JobMarmot."
+  },
+  "chatAgain": {
+    "message": "Insérer encore une fois"
+  },
+  "chatBefore": {
+    "message": "Le texte a déjà été inséré une fois."
+  },
+  "chatDone": {
+    "message": "Le texte est inséré."
+  },
+  "chatNoField": {
+    "message": "Aucun champ de texte trouvé. Connectez-vous ou ouvrez une nouvelle conversation, puis cliquez encore une fois."
+  },
+  "chatFailed": {
+    "message": "L'insertion a échoué: $REASON$",
+    "placeholders": {
+      "reason": {
+        "content": "$1"
+      }
+    }
+  },
+  "chatDocuments": {
+    "message": "Ajoutez maintenant au message votre CV et, si possible, deux ou trois lettres de motivation."
+  },
+  "chatFiles": {
+    "message": "Ajoutez maintenant ces fichiers au message: $FILES$. Ils sont dans ce dossier:",
+    "placeholders": {
+      "files": {
+        "content": "$1"
+      }
+    }
+  },
+  "chatCopy": {
+    "message": "Copier le dossier"
+  },
+  "chatCopied": {
+    "message": "Copié"
+  },
+  "chatFolderHelp": {
+    "message": "Sous Windows, collez-le comme nom de fichier dans la fenêtre d'ajout de fichiers, puis appuyez sur Entrée. Le dossier s'ouvre alors."
   }
 }

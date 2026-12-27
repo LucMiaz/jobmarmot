@@ -65,6 +65,11 @@ with nothing more than its address and the form of its links.
 instructions for it: change them together with what `Profile.from_text`, `export` and `read_notes`
 read and write.
 
+`chatbots.py` holds the chats proposed, and notes in `chat.json` which text belongs into the one
+just opened, and which files the user should add. The extension asks the bridge for the note (`chat`).
+`lib/chat.js` finds the message field by what it is and not by the site. Adding the files and sending the
+message is left to the user, so no document passes through the extension.
+
 ## Drafts
 
 Browsers destroy the popup without telling it. The popup therefore sends the whole form

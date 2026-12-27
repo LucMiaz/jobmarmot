@@ -16,9 +16,9 @@ tk = pytest.importorskip("tkinter")
 if sys.platform.startswith("linux") and not os.environ.get("DISPLAY"):
     pytest.skip("no display", allow_module_level=True)
 
-from jobmarmot import (config, dialogs, firefox, form, gui, i18n, jobroom,  # noqa: E402
-                       moresites, posts, profilepage, profiles, searchpages, settings, signature,
-                       sources, theme, update, webpage)
+from jobmarmot import (chatbots, config, dialogs, firefox, form, gui, i18n,  # noqa: E402
+                       jobroom, moresites, posts, profilepage, profiles, searchpages, settings,
+                       signature, sources, theme, update, webpage)
 from jobmarmot.storage import open_store  # noqa: E402
 
 
@@ -874,3 +874,38 @@ def test_profile_sorts_the_posts_and_an_ai_judges_them(searching, monkeypatch):
     window.profile_changed(None)
     assert not window.notes and "ai" not in dialog.tree["displaycolumns"]
     assert "Juriste" not in titles(dialog)
+
+
+def test_the_chat_of_an_ai_is_opened(searching, monkeypatch):
+    """JobMarmot leaves the text for the extension, and opens the page."""
+    window, _calls = searching
+    opened = []
+    monkeypatch.setattr(profilepage.webbrowser, "open", opened.append)
+    search_for(window, "RFID")
+    window.open_settings(profilepage.ProfilePage)
+    page = next(w for w in window.winfo_children() if isinstance(w, settings.SettingsWindow)
+                and isinstance(w.page, profilepage.ProfilePage)).page
+    assert page.bot_box.get() == "Euria" and page.remove_btn.instate(["disabled"])
+
+    page.open_for_profile()
+    left = chatbots.waiting()
+    assert opened == [left["url"]] == ["https://euria.infomaniak.com/"]
+    assert left["text"] == page.clipboard_get() == profiles.instructions("cv_to_profile")
+    assert not left["folder"]  # the user knows where the CV is
+
+    page.address.set("pas une adresse")
+    page.add_bot()
+    assert page.message.cget("text") and page.bot_box.get() == "Euria"
+    page.address.set("ai.example.org/new")
+    page.add_bot()
+    page._use(page.use_profile, PROFILE)
+    page.open_for_posts()
+    assert opened[1:] == ["https://ai.example.org/new"]
+    left = chatbots.waiting()
+    assert left["folder"] == str(profiles.ai_folder()) and left["files"] == list(profiles.AI_FILES)
+    assert config.load_config()["chatbots"] == ["https://ai.example.org/new"]
+    page.remove_bot()
+    assert page.bot_box.get() == "Euria" and not config.load_config()["chatbots"]
+    page.bot_box.current(1)
+    page.choose_bot()
+    assert "Claude" in page.open_btns[0].cget("text")

@@ -541,5 +541,51 @@
   },
   "stepLink": {
     "message": "Öffnen Sie JobMarmot, klicken Sie auf «Einstellungen», «Browser und Erweiterung…» und dann auf «Browser verbinden»."
+  },
+  "chatTab": {
+    "message": "KI"
+  },
+  "chatHelp": {
+    "message": "Lesen Sie die Nachricht und senden Sie sie selbst. Kopieren Sie danach die Antwort und bringen Sie sie zu JobMarmot zurück."
+  },
+  "chatAgain": {
+    "message": "Nochmals einfügen"
+  },
+  "chatBefore": {
+    "message": "Der Text wurde schon einmal eingefügt."
+  },
+  "chatDone": {
+    "message": "Der Text ist eingefügt."
+  },
+  "chatNoField": {
+    "message": "Kein Textfeld gefunden. Melden Sie sich an oder öffnen Sie eine neue Unterhaltung, und klicken Sie dann nochmals."
+  },
+  "chatFailed": {
+    "message": "Das Einfügen ist fehlgeschlagen: $REASON$",
+    "placeholders": {
+      "reason": {
+        "content": "$1"
+      }
+    }
+  },
+  "chatDocuments": {
+    "message": "Fügen Sie der Nachricht jetzt Ihren Lebenslauf und wenn möglich zwei oder drei Bewerbungsschreiben hinzu."
+  },
+  "chatFiles": {
+    "message": "Fügen Sie der Nachricht jetzt diese Dateien hinzu: $FILES$. Sie sind in diesem Ordner:",
+    "placeholders": {
+      "files": {
+        "content": "$1"
+      }
+    }
+  },
+  "chatCopy": {
+    "message": "Ordner kopieren"
+  },
+  "chatCopied": {
+    "message": "Kopiert"
+  },
+  "chatFolderHelp": {
+    "message": "Fügen Sie ihn unter Windows im Fenster zum Hinzufügen von Dateien als Dateinamen ein und drücken Sie die Eingabetaste. Der Ordner öffnet sich dann."
   }
 }

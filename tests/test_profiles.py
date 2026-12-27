@@ -43,7 +43,7 @@ def test_profile_is_read_from_an_answer_with_text_around():
 
 
 @pytest.mark.parametrize("text", [
-    "", "Je ne peux pas.", "{", "[1]", '{"format": "autre"}', '{"format": "jobmarmot-profile"}',
+    "", "Je ne peux pas.", "Voici: {", "} {", "[1]", '{"format": "autre"}', '{"format": "jobmarmot-profile"}',
     '{"format": "jobmarmot-profile", "skills": "RFID"}'])
 def test_what_is_no_profile_is_refused(text):
     with pytest.raises(ValueError):
@@ -142,7 +142,7 @@ def test_the_examples_of_the_instructions_can_be_read(name, read):
     example, = re.findall(r"```json\n(.*?)```", text, re.S)
     assert read(example)
     # The user looks for the buttons that the instructions name.
-    for language in ("en", "fr"):
+    for language in i18n.LANGUAGES if name == "cv_to_profile" else ("en", "fr"):
         i18n.use(language)
         for label in ("Profil et comparaison",
                       "Coller le profil" if name == "cv_to_profile" else "Coller la réponse"):
