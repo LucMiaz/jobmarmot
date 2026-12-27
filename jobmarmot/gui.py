@@ -24,7 +24,7 @@ from tkinter import filedialog, messagebox, ttk
 
 from . import (__version__, browsers, chatbots, config, documents, fonts, form, i18n, importers,
                jobroom, linkedin, moresites, pdfforms, posts, profiles, settings, signature, sources,
-               sync, texts, theme, update, workbook)
+               sync, texts, theme, update, userdata, workbook)
 from .dialogs import MappingWindow, SignatureWindow
 from .editor import STATUS_LABELS, EditWindow
 from .i18n import mark, tr
@@ -68,6 +68,9 @@ ICON_FILE = Path(__file__).resolve().parent / "data" / "icon.png"
 ASSISTANT_PAGES = (settings.LanguagePage, settings.FilesPage, settings.PersonPage,
                    settings.StoragePage, SearchPage, SitesPage, settings.BrowserPage)
 
+#: Pages that change what is in the storage.
+DATA_PAGES = (SearchPage, SitesPage, ProfilePage)
+
 
 class App(tk.Tk):
     """Main window."""
@@ -104,10 +107,13 @@ class App(tk.Tk):
         self.theme = tk.StringVar(value=shown if shown in theme.CHOICES else "system")
         self.check_updates = tk.BooleanVar(value=self.cfg.get("check_updates", True))
         self.daily_search = tk.BooleanVar(value=self.cfg.get("daily_search", True))
-        self.search = posts.Search.from_config(self.cfg)
-        self.box = posts.PostBox.load()
-        self.profile = profiles.load()
-        self.notes = profiles.load_notes()  # what an AI has said, by the key of the post
+        # The next four are read from the storage once the window is open, see load_data().
+        self.search = posts.Search()
+        self.box = posts.PostBox()
+        self.profile: profiles.Profile | None = None
+        self.notes: dict[str, profiles.Note] = {}  # what an AI has said, by the key of the post
+        self.keeper = userdata.Keeper(self._not_kept)
+        self.loading = False
         self._answer_read = self.cfg.get("ai_answer", 0.0)  # time of its last file
         self.searching = False
         self._search_due = False  # the criteria were changed in the assistant
@@ -395,13 +401,91 @@ class App(tk.Tk):
                         document=self.chosen().key, theme=self.theme.get(),
                         check_updates=self.check_updates.get(), language=i18n.current(),
                         daily_search=self.daily_search.get(),
-                        search=dataclasses.asdict(self.search), ai_answer=self._answer_read)
+                        ai_answer=self._answer_read)
         # Written elsewhere: by the settings window and by the search for updates.
         saved = config.load_config()
         self.cfg["store"] = saved.get("store", {})
         if "last_check" in saved:
             self.cfg["last_check"] = saved["last_check"]
-        config.save_config(self.cfg)
+        # These are in the storage. The file only has them until they were taken over from it.
+        shared = {key: saved[key] for key in userdata.SHARED if key in saved}
+        config.save_config({**{k: v for k, v in self.cfg.items() if k not in userdata.SHARED},
+                            **shared})
+
+    # ------------------------------------------------------- data in the storage
+    def load_data(self, done=None):
+        """Read the posts, the profile and the criteria from the storage, in a thread.
+
+        Parameters
+        ----------
+        done : callable, optional
+            Called without argument at the end, also if the storage could not be read.
+        """
+        if self.loading:
+            return
+        self.loading = True
+        self._refresh_posts()
+
+        def work():
+            data, problem = None, ""
+            try:
+                data = self.keeper.load()
+            except Exception as exc:  # noqa: BLE001 - shown; it can be tried again
+                problem = str(exc) or type(exc).__name__
+            self.post(lambda: finish(data, problem))
+
+        def finish(data, problem):
+            self.loading = False
+            if data:
+                self.use_data(data)
+            else:
+                self.say(tr("Vos annonces, votre profil et vos critères n'ont pas pu être lus. "
+                            "{error}").format(error=problem))
+                self._refresh_posts()
+            if done:
+                done()
+        threading.Thread(target=work, daemon=True).start()
+
+    def use_data(self, data: userdata.Data):
+        """Show what was read from the storage."""
+        self.box, self.profile, self.notes = data.box, data.profile, data.notes
+        for key in userdata.SHARED:
+            self.cfg.pop(key, None)
+        self.cfg.update(data.settings)
+        self.search = posts.Search.from_config(self.cfg)
+        if data.imported:
+            self.say(tr("Vos annonces, votre profil et vos critères sont maintenant dans le même "
+                        "stockage que vos postulations. Les anciens fichiers sont gardés dans "
+                        "{folder}.").format(folder=data.imported))
+        self._refresh_posts()
+
+    def data_ready(self) -> bool:
+        """Whether the data were read. If not, tell the user and try again."""
+        if self.keeper.ready:
+            return True
+        if not self.loading:
+            self.load_data()
+        messagebox.showinfo(APP_NAME, tr(
+            "Vos données ne sont pas encore lues. Réessayez dans un instant. Si cela dure, "
+            "vérifiez « Réglages », « Stockage des données… »."))
+        return False
+
+    def _not_kept(self, exc: Exception):
+        """Something could not be written; called from another thread."""
+        self.say(tr("Vos derniers changements ne sont pas encore enregistrés. JobMarmot réessaiera "
+                    "au prochain changement et à la fermeture. {error}").format(error=exc))
+
+    def _keep_all(self) -> bool:
+        """Write what still waits before the end. Returns False if the user wants to stay."""
+        if not self.keeper.waiting():
+            return True
+        try:
+            self.keeper.flush()
+        except Exception as exc:  # noqa: BLE001 - the user decides
+            return messagebox.askyesno(APP_NAME, tr(
+                "Vos derniers changements n'ont pas pu être enregistrés. {error}\n\n"
+                "Quitter quand même ?").format(error=exc), icon="warning")
+        return True
 
     def _ensure_workbook(self) -> bool:
         p = self.path()
@@ -620,10 +704,13 @@ class App(tk.Tk):
         """Close the application, unless a window holds changes to keep."""
         if self._close_editors():
             self.posts_panel.leave()
-            self.destroy()
+            if self._keep_all():
+                self.destroy()
 
     def open_settings(self, page: type[settings.Page]):
         """Open one page of the settings, or bring it to the front."""
+        if page in DATA_PAGES and not self.data_ready():
+            return
         for window in self.winfo_children():
             if isinstance(window, settings.SettingsWindow) and isinstance(window.page, page):
                 window.lift()
@@ -829,10 +916,7 @@ class App(tk.Tk):
             self.say(tr("Le navigateur n'a pas pu être relié: {error}").format(error=exc))
         self.reload()
         self.refresh_extension()
-        if self._first_start:
-            self.open_assistant()
-        else:
-            self._start()
+        self.load_data(self.open_assistant if self._first_start else self._start)
 
     def _start(self):
         """What is done at each opening, once the settings are known."""
@@ -842,7 +926,8 @@ class App(tk.Tk):
         self._daily_update_check()
         self.read_ai_answer()
         self.show_posts_bar()
-        if self.daily_search.get() and self.box.last != dt.date.today().isoformat():
+        if self.keeper.ready and self.daily_search.get() \
+                and self.box.last != dt.date.today().isoformat():
             self.search_posts(asked=False)
 
     def refresh_extension(self):
@@ -869,8 +954,7 @@ class App(tk.Tk):
             try:
                 with open_store() as store:
                     report = sync.sync_store(path, store, folder)
-                    saved = {r["uid"]: posts.from_record(r) for r in store.list()
-                             if r["status"] == "saved" and not r["date_applied"]}
+                    saved = userdata.saved_posts(store.list())
             except StoreError as exc:
                 self.say(tr("Base de données inaccessible. {error}").format(error=exc))
                 return
@@ -1013,7 +1097,7 @@ class App(tk.Tk):
     def open_posts(self):
         """Show the posts found; the first time, ask what to look for."""
         self.tabs.select(self.posts_panel)
-        if not self.search.words:
+        if self.keeper.ready and not self.search.words:
             self.open_settings(SearchPage)
 
     def _tab_changed(self):
@@ -1043,23 +1127,25 @@ class App(tk.Tk):
     def profile_changed(self, profile: profiles.Profile | None):
         """Use another profile, or none. What an AI said of the old one is dropped."""
         if profile:
-            profiles.save(profile)
-        else:
-            profiles.profile_path().unlink(missing_ok=True)
+            profile.updated = profile.updated or dt.date.today().isoformat()
         self.profile, self.notes = profile, {}
-        profiles.save_notes({})
+        self.keeper.keep_profile(profile)
+        self.keeper.keep_notes({})
         self._refresh_posts()
 
     def show_by_profile(self, wanted: bool):
         """Show posts without any of the words searched too, or not."""
-        self.search = dataclasses.replace(self.search, by_profile=wanted)
-        self._persist()
+        self._use_search(dataclasses.replace(self.search, by_profile=wanted))
         self._refresh_posts()
 
+    def _use_search(self, search: posts.Search):
+        self.search = search
+        self.keeper.keep_settings({"search": dataclasses.asdict(search)})
+
     def remember(self, **values):
-        """Keep settings that belong to no field of the main window."""
+        """Keep settings that go with the data, see :data:`jobmarmot.userdata.SHARED`."""
         self.cfg.update(values)
-        self._persist()
+        self.keeper.keep_settings(values)
 
     def choose_chatbot(self, bot: chatbots.Chatbot):
         """Open this chat from now on, and keep its address if it is a new one."""
@@ -1108,7 +1194,7 @@ class App(tk.Tk):
         if not known:
             raise ValueError(tr("La réponse ne juge aucune annonce connue."))
         self.notes |= notes
-        profiles.save_notes(self.notes)
+        self.keeper.keep_notes(self.notes)
         self._refresh_posts()
         return len(known)
 
@@ -1127,10 +1213,13 @@ class App(tk.Tk):
     # -------------------------------------------------------------- search
     def search_changed(self, search: posts.Search):
         """Use other criteria, and search with them unless only the filters changed."""
-        before, self.search = self.search, search
-        self._persist()
-        self.box.forget({s["url"] for s in before.sites} - {s["url"] for s in search.sites}
-                        | set(before.on) - set(search.on))
+        before = self.search
+        self._use_search(search)
+        removed = ({s["url"] for s in before.sites} - {s["url"] for s in search.sites}
+                   | set(before.on) - set(search.on))
+        if removed:
+            self.box.forget(removed)
+            self.keeper.keep_posts(self.box)
         self._refresh_posts()
         if search.words and (search.words != before.words or moresites.chosen(search) - moresites.chosen(before)):
             if self._assistant_open():
@@ -1147,7 +1236,7 @@ class App(tk.Tk):
             Whether the user has asked for it. The tab with the posts is then opened, or the
             criteria if there are none yet. Otherwise the search runs unnoticed.
         """
-        if self.searching:
+        if self.searching or not (self.keeper.ready or asked and self.data_ready()):
             return
         if not self.search.words:
             if asked:
@@ -1174,6 +1263,7 @@ class App(tk.Tk):
                 self.say(problem)
             if found is not None:
                 self.box.replace(found)
+                self.keeper.keep_posts(self.box)
                 if self.profile and profiles.ai_folder().is_dir():
                     self.export_for_ai()  # an AI on this computer may look at them by itself
                 self.say(tr("{n} annonce(s) à voir dans l'onglet « Annonces trouvées ».").format(
@@ -1365,21 +1455,20 @@ class App(tk.Tk):
                 APP_NAME, tr("Aucun mois disponible: importez d'abord des postulations.")
             )
             return
-        try:
-            n = jobroom.prepare(self.apps, self.month.get())
-        except (ValueError, OSError) as exc:
-            messagebox.showwarning(APP_NAME, str(exc))
-            return
-        self.say(
-            tr(
-                "{n} postulation(s) de {month} prêtes pour Job-Room. Dans le "
-                "navigateur, ouvrez job-room.ch, « Recherches d'emploi », le "
-                "mois, puis « Saisir », et cliquez sur le bouton JobMarmot."
-            ).format(n=n, month=self.month.get())
-        )
-        if not browsers.is_registered():
-            self.say(tr("Attention: le navigateur n'est pas encore relié "
-                     "(« Réglages », « Navigateur et extension… »)."))
+        apps, month = self.apps, self.month.get()
+
+        def done(n):
+            self.say(
+                tr(
+                    "{n} postulation(s) de {month} prêtes pour Job-Room. Dans le "
+                    "navigateur, ouvrez job-room.ch, « Recherches d'emploi », le "
+                    "mois, puis « Saisir », et cliquez sur le bouton JobMarmot."
+                ).format(n=n, month=month)
+            )
+            if not browsers.is_registered():
+                self.say(tr("Attention: le navigateur n'est pas encore relié "
+                         "(« Réglages », « Navigateur et extension… »)."))
+        self._run(tr("Préparer Job-Room"), lambda: jobroom.prepare(apps, month), done)
 
     # ------------------------------------------------------------- updates
     def _daily_update_check(self):

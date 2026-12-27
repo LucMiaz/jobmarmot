@@ -171,5 +171,5 @@ jobmarmot update
 
 | File | Place |
 | --- | --- |
-| Settings, SQLite file, signature, added forms, log of the bridge | `%APPDATA%\JobMarmot` (Windows), `~/Library/Application Support/JobMarmot` (macOS), `~/.config/JobMarmot` (Linux) |
+| Settings, SQLite file with all data unless you chose another [storage](storage.md), signature, added forms, log of the bridge | `%APPDATA%\JobMarmot` (Windows), `~/Library/Application Support/JobMarmot` (macOS), `~/.config/JobMarmot` (Linux) |
 | Excel file, PDF, letters | Where you choose, under **Settings → Files and folders…** |

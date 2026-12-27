@@ -182,8 +182,12 @@ class PostsPanel(ttk.Frame):
 
     def _status(self):
         box = self.app.box
-        if self.app.searching:
+        if self.app.loading:
+            text = tr("Lecture de vos données…")
+        elif self.app.searching:
             text = tr("Recherche en cours…")
+        elif not self.app.keeper.ready:
+            text = tr("Vos données n'ont pas pu être lues, voir le journal en bas.")
         elif not self.app.search.words:
             text = tr("Indiquez d'abord ce que vous cherchez, sous « Critères de recherche… ».")
         elif not box.last:
@@ -195,7 +199,8 @@ class PostsPanel(ttk.Frame):
             if settled:
                 text += " " + tr("{n} déjà traitée(s).").format(n=settled)
         self.status.configure(text=text)
-        self.search_btn.state(["disabled" if self.app.searching else "!disabled"])
+        self.search_btn.state(["disabled" if self.app.searching or self.app.loading
+                               else "!disabled"])
 
     def chosen(self) -> posts.Match | None:
         """The post chosen in the list."""
@@ -298,7 +303,7 @@ class PostsPanel(ttk.Frame):
         rows = list(self._rows)
         place = rows.index(self.tree.selection()[0])
         action(found.post)
-        self.app.box.save()
+        self.app.keeper.keep_posts(self.app.box)
         self.refresh()
         rows = list(self._rows)
         if rows:
@@ -327,4 +332,4 @@ class PostsPanel(ttk.Frame):
         for key in self._shown:
             self.app.box.seen.setdefault(key, today)
         self._shown.clear()
-        self.app.box.save()
+        self.app.keeper.keep_decisions(self.app.box)

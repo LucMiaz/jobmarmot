@@ -86,14 +86,12 @@ def test_applications_already_made_are_recognised(app, known):
     assert posts.is_applied(library_post(), [Application(**app)]) is known
 
 
-def test_decisions_are_remembered(home):
-    search, box = Search(words=["RFID"]), PostBox.load()
+def test_decisions_hide_posts():
+    search, box = Search(words=["RFID"]), PostBox()
     post = library_post(closes="")
     box.replace({post.key: post}, TODAY)
     assert [m.post.key for m in box.matches(search, [])] == [post.key]
     box.keep(post)
-    box.save()
-    box = PostBox.load()
     assert box.matches(search, []) == [] and box.last == TODAY.isoformat()
     # The site removes a closed post, the user still wants it.
     box.replace({}, TODAY)
@@ -105,8 +103,6 @@ def test_decisions_are_remembered(home):
     assert box.matches(search, []) == [] and len(box.chosen("dismissed", search, [])) == 1
     box.put_back(post)
     assert len(box.matches(search, [])) == 1
-    (home / "posts.json").write_text('{"kept": {"x": {"nothing": 1}}}')
-    assert PostBox.load().kept == {}  # damaged: better empty than no window
 
 
 def test_a_vacancy_on_two_sites_is_listed_once():

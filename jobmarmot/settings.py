@@ -176,17 +176,20 @@ class PersonPage(Page):
 
 
 class StoragePage(Page):
-    """The storage back end the browser and the application share."""
+    """Where all data are kept: in a database, or in CSV files."""
 
-    TITLE = mark("Base de données")
-    HELP = mark("L'extension du navigateur et JobMarmot partagent une base de données. SQLite "
-                "convient sans aucun réglage. Choisissez MariaDB ou PostgreSQL seulement si vous "
-                "avez un tel serveur.")
+    TITLE = mark("Stockage des données")
+    HELP = mark("JobMarmot garde au même endroit vos postulations, les annonces, vos choix, votre "
+                "profil et vos critères. L'extension du navigateur y enregistre aussi. SQLite "
+                "convient sans aucun réglage.")
+
+    #: The two choices, before the kind of database.
+    PLACES = {"database": mark("Dans une base de données"), "csv": mark("Dans des fichiers CSV")}
 
     #: Fields shown for each kind of back end, as (key, label, is a path).
     FIELDS = {
         "sqlite": [("sqlite_path", mark("Fichier"), True)],
-        "csv": [("csv_path", mark("Fichier"), True)],
+        "csv": [("csv_path", mark("Fichier des postulations"), True)],
         "server": [("host", mark("Serveur"), False), ("port", mark("Port"), False),
                    ("database", mark("Base de données"), False),
                    ("user", mark("Utilisateur"), False)],
@@ -194,28 +197,41 @@ class StoragePage(Page):
 
     def build(self):
         self.settings = config.store_settings()
-        self.labels = {tr(label): key for key, label in config.BACKENDS.items()}
-        self.backend = tk.StringVar(value=tr(config.BACKENDS[self.settings["backend"]]))
+        now = self.settings["backend"]
+        self.labels = {tr(label): key for key, label in config.BACKENDS.items() if key != "csv"}
+        self.place = tk.StringVar(value="csv" if now == "csv" else "database")
+        self.backend = tk.StringVar(value=tr(config.BACKENDS["sqlite" if now == "csv" else now]))
         self.vars: dict[str, tk.Variable] = {}
         self.password = tk.StringVar()
         self.tls = tk.BooleanVar(value=bool(self.settings["tls"]))
-        ttk.Label(self.body, text=tr("Type"), width=18).grid(row=0, column=0, sticky="w", **PAD)
-        box = ttk.Combobox(self.body, textvariable=self.backend, state="readonly", width=30,
-                           values=list(self.labels))
-        box.grid(row=0, column=1, sticky="w", **PAD)
-        box.bind("<<ComboboxSelected>>", lambda _e: self.show_fields(changed=True))
+        self.copy = tk.BooleanVar(value=True)
+        ttk.Label(self.body, font="SunValleyBodyStrongFont", text=tr("Actuellement: {place}").format(
+            place=place_name(self.settings)), wraplength=theme.px(self, 600), justify="left").grid(
+                row=0, column=0, columnspan=2, sticky="w", **PAD)
+        choice = ttk.Frame(self.body)
+        choice.grid(row=1, column=0, columnspan=2, sticky="w")
+        for key, label in self.PLACES.items():
+            ttk.Radiobutton(choice, text=tr(label), value=key, variable=self.place,
+                            command=lambda: self.show_fields(changed=True)).pack(side="left", **PAD)
         self.fields = ttk.Frame(self.body)
-        self.fields.grid(row=1, column=0, columnspan=2, sticky="ew")
+        self.fields.grid(row=2, column=0, columnspan=2, sticky="ew")
         self.fields.columnconfigure(1, weight=1)
+        ttk.Checkbutton(self.body, variable=self.copy, text=tr(
+            "Copier les données actuelles dans le nouveau stockage")).grid(
+                row=3, column=0, columnspan=2, sticky="w", **PAD)
+        ttk.Label(self.body, font="SunValleyCaptionFont", wraplength=theme.px(self, 600),
+                  justify="left", text=tr(
+                      "L'ancien stockage n'est jamais effacé. Si le nouveau contient déjà des "
+                      "données, elles sont complétées.")).grid(row=4, column=0, columnspan=2, sticky="w", padx=8)
         self.test_btn = ttk.Button(self.body, text=tr("Tester la connexion"), command=self.test)
-        self.test_btn.grid(row=2, column=1, sticky="w", **PAD)
+        self.test_btn.grid(row=5, column=0, sticky="w", **PAD)
         self.result = ttk.Label(self.body, wraplength=theme.px(self, 600), justify="left")
-        self.result.grid(row=3, column=0, columnspan=2, sticky="w", **PAD)
+        self.result.grid(row=6, column=0, columnspan=2, sticky="w", padx=8)
         self.show_fields()
 
     def kind(self) -> str:
         """Key of the back end that is chosen."""
-        return self.labels[self.backend.get()]
+        return "csv" if self.place.get() == "csv" else self.labels[self.backend.get()]
 
     def show_fields(self, changed: bool = False):
         """Rebuild the entry fields for the selected back end."""
@@ -226,8 +242,23 @@ class StoragePage(Page):
             self.settings["port"] = config.DEFAULT_PORTS[kind]
         self.vars = {}
         rows = self.FIELDS.get(kind, self.FIELDS["server"])
-        for r, (key, label, is_path) in enumerate(rows):
+        if kind != "csv":
+            ttk.Label(self.fields, text=tr("Type"), width=18).grid(row=0, column=0, sticky="w",
+                                                                   **PAD)
+            box = ttk.Combobox(self.fields, textvariable=self.backend, state="readonly", width=30,
+                               values=list(self.labels))
+            box.grid(row=0, column=1, sticky="w", **PAD)
+            box.bind("<<ComboboxSelected>>", lambda _e: self.show_fields(changed=True))
+        r = 0
+        for key, label, is_path in rows:
             var = self.vars[key] = tk.StringVar(value=str(self.settings[key]))
+            if key == "port":  # beside the server, to keep the window low
+                line = ttk.Frame(self.fields)
+                line.grid(row=r, column=2, sticky="w", **PAD)
+                ttk.Label(line, text=tr(label)).pack(side="left", padx=(0, 8))
+                ttk.Entry(line, textvariable=var, width=6).pack(side="left")
+                continue
+            r += 1
             ttk.Label(self.fields, text=tr(label), width=18).grid(
                 row=r, column=0, sticky="w", **PAD
             )
@@ -237,8 +268,13 @@ class StoragePage(Page):
                 ttk.Button(self.fields, text=tr("Parcourir…"),
                            command=lambda v=var, k=kind: self._pick(v, k)).grid(row=r, column=2,
                                                                                 **PAD)
+        if kind == "csv":
+            ttk.Label(self.fields, wraplength=theme.px(self, 440), justify="left", text=tr(
+                "Les autres fichiers (annonces, choix, profil…) sont créés à côté et portent le "
+                "même début de nom. Fermez-les dans Excel avant d'utiliser JobMarmot.")).grid(
+                    row=2, column=1, sticky="w", **PAD)
         if kind in config.DEFAULT_PORTS:
-            r = len(rows)
+            r += 1
             ttk.Label(self.fields, text=tr("Mot de passe"), width=18).grid(row=r, column=0,
                                                                            sticky="w", **PAD)
             ttk.Entry(self.fields, textvariable=self.password, width=46,
@@ -246,8 +282,9 @@ class StoragePage(Page):
             ttk.Checkbutton(self.fields, variable=self.tls, text=tr(
                 "Connexion chiffrée (TLS), recommandée si le serveur est sur un autre "
                 "ordinateur")).grid(row=r + 1, column=0, columnspan=3, sticky="w", **PAD)
-            ttk.Label(self.fields, text=self._password_notice(), wraplength=theme.px(self, 440),
-                      justify="left").grid(row=r + 2, column=1, sticky="w", **PAD)
+            ttk.Label(self.fields, text=self._password_notice(), wraplength=theme.px(self, 640),
+                      font="SunValleyCaptionFont", justify="left").grid(
+                          row=r + 2, column=0, columnspan=3, sticky="w", **PAD)
 
     @staticmethod
     def _password_notice() -> str:
@@ -288,7 +325,7 @@ class StoragePage(Page):
         self.test(done, failed)
 
     def test(self, done=None, failed=None):
-        """Open the store with the typed settings; keep them if *done* is given.
+        """Open the store with the typed settings; move there if *done* is given.
 
         The connection is made in a thread: a server that does not answer must not
         block the windows.
@@ -312,33 +349,73 @@ class StoragePage(Page):
                 return
         self.result.configure(text=tr("Connexion…"))
         self.test_btn.state(["disabled"])
+        copy, data = self.copy.get(), None
 
         def work():
+            nonlocal data
             try:
                 with open_store(s, password or None) as store:
-                    text = tr("Connexion réussie. {store} · {n} annonce(s).").format(
+                    text = tr("Connexion réussie. {store} · {n} postulation(s).").format(
                         store=store.label, n=len(store.list()))
-                if save and password:
-                    config.set_password(s, password)
+                    if save:
+                        self.app.post(lambda: self.winfo_exists() and self.result.configure(
+                            text=tr("Copie des données…") if copy else tr("Lecture des données…")))
+                        n = self._leave_old(store, s, copy)
+                        if n:
+                            text += " " + tr("{n} ligne(s) copiée(s).").format(n=n)
+                if save:
+                    if password:
+                        config.set_password(s, password)
+                    data = self._move(s, password or None)
                 ok = True
             except (StoreError, RuntimeError) as exc:
                 ok, text = False, tr("Échec. {error}").format(error=exc)
             except Exception as exc:  # noqa: BLE001 - whatever it is, the user must see it
                 ok, text = False, tr("Échec. {error}").format(error=f"{type(exc).__name__}: {exc}")
                 self.app.say(traceback.format_exc(limit=-3))
-            self.app.post(lambda: self._tested(s, ok, text, done, failed))
+            self.app.post(lambda: self._tested(s, ok, text, done, failed, data))
         threading.Thread(target=work, daemon=True).start()
 
-    def _tested(self, s: dict, ok: bool, text: str, done, failed):
-        """Show the result of :meth:`test`, and keep the settings if asked to."""
-        if ok and done:
-            cfg = config.load_config()
-            cfg["store"] = {k: s[k] for k in ("backend", "sqlite_path", "csv_path", "host",
-                                              "port", "database", "user", "tls")}
-            try:
-                config.save_config(cfg)
-            except OSError as exc:
-                ok, text = False, tr("Échec. {error}").format(error=exc)
+    def _leave_old(self, store, s: dict, copy: bool) -> int:
+        """Finish with the storage used until now, and copy it if asked to.
+
+        Returns
+        -------
+        int
+            Number of rows copied.
+        """
+        old = config.store_settings()
+        keeper = self.app.keeper
+        if place_name(old) == place_name(s):
+            return 0
+        try:
+            keeper.flush()  # the last changes belong there
+            if not copy:
+                return 0
+            with open_store(old) as source:
+                return sum(store.copy_from(source).values())
+        except StoreError as exc:
+            if not copy:
+                keeper.forget_waiting()
+                return 0
+            raise StoreError(tr("La copie a échoué: {error} Pour changer sans copier, décochez "
+                                "« Copier les données actuelles… ».").format(error=exc)) from exc
+
+    def _move(self, s: dict, password: str | None):
+        """Keep the settings and read the data there; the old settings return on failure."""
+        cfg = config.load_config()
+        before = cfg.get("store")
+        cfg["store"] = {k: s[k] for k in ("backend", "sqlite_path", "csv_path", "host",
+                                          "port", "database", "user", "tls")}
+        config.save_config(cfg)
+        try:
+            return self.app.keeper.load(s, password)
+        except Exception:
+            config.save_config({**config.load_config(), "store": before or {}})
+            raise
+
+    def _tested(self, s: dict, ok: bool, text: str, done, failed, data):
+        """Show the result of :meth:`test`, and the data of the new storage."""
         if ok and s["backend"] in config.DEFAULT_PORTS and not s["tls"] and not is_local(s["host"]):
             text += " " + tr(
                 "Attention: sans TLS, l'identité du serveur n'est pas vérifiée et la connexion "
@@ -348,6 +425,7 @@ class StoragePage(Page):
                 messagebox.showwarning(APP_NAME, text)
         if done and ok:
             self.app.say(text)
+            self.app.use_data(data)
             self.app.storage_changed()
         if not self.winfo_exists():  # the window was closed meanwhile
             if not (done and ok):
@@ -504,7 +582,9 @@ class Assistant(_PageWindow):
         super().__init__(app)
         self.pages = pages
         self.step = 0
-        self.geometry(f"{theme.px(self, 720)}x{theme.px(self, 620)}")
+        # The page of the storage is the highest; 90 pixels are for the bars of the system.
+        height = min(theme.px(self, 690), self.winfo_screenheight() - theme.px(self, 90))
+        self.geometry(f"{theme.px(self, 720)}x{height}")
         self.minsize(theme.px(self, 660), theme.px(self, 480))
         self.protocol("WM_DELETE_WINDOW", self.finish)
         self.show()
@@ -542,6 +622,13 @@ class Assistant(_PageWindow):
         """Close the assistant, also before its last page, and start the work."""
         self.destroy()
         self.app.assistant_done()
+
+
+def place_name(s: dict) -> str:
+    """The kind of storage and where it is, for the user and to compare two of them."""
+    kind = s["backend"]
+    where = s.get(f"{kind}_path") or "{database} @ {host}:{port}".format(**s)
+    return f"{tr(config.BACKENDS[kind])} · {where}"
 
 
 def is_local(host: str) -> bool:

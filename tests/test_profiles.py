@@ -8,6 +8,7 @@ import pytest
 
 from jobmarmot import i18n, posts, profiles
 from jobmarmot.models import Application
+from jobmarmot.storage.tables import TABLES
 from jobmarmot.profiles import Item, Profile
 
 ANSWER = {
@@ -38,8 +39,6 @@ def test_profile_is_read_from_an_answer_with_text_around():
     assert profile.fields[0].weight == 3  # at most
     assert [s.name for s in profile.skills] == ["RFID"]  # "R" would be found everywhere
     assert profile.languages == {"fr": "NATIVE", "de": "B1"} and profile.degree == "bachelor"
-    profiles.save(profile)
-    assert profiles.load() == profile
 
 
 @pytest.mark.parametrize("text", [
@@ -48,12 +47,6 @@ def test_profile_is_read_from_an_answer_with_text_around():
 def test_what_is_no_profile_is_refused(text):
     with pytest.raises(ValueError):
         Profile.from_text(text)
-
-
-def test_a_damaged_file_is_no_profile():
-    assert profiles.load() is None
-    profiles.profile_path().write_text("{", encoding="utf-8")
-    assert profiles.load() is None and profiles.load_notes() == {}
 
 
 def test_the_better_post_has_more_points():
@@ -121,8 +114,6 @@ def test_notes_of_an_ai():
         {"key": "x:2", "score": "beaucoup"}, {"score": 3}, "x"]}))
     assert list(notes) == ["x:1"]
     assert (notes["x:1"].score, notes["x:1"].reasons, notes["x:1"].gaps) == (100, ["Une raison"], [])
-    profiles.save_notes(notes)
-    assert profiles.load_notes() == notes
     with pytest.raises(ValueError):
         profiles.read_notes('{"format": "jobmarmot-matches", "matches": []}')
 
@@ -149,11 +140,11 @@ def test_the_examples_of_the_instructions_can_be_read(name, read):
             assert i18n.tr(label) in " ".join(text.split())
 
 
-def test_the_instructions_name_the_real_files():
+def test_the_instructions_name_the_real_tables():
     text = profiles.instructions("match_jobs")
-    for name in posts.PostBox._files():
-        assert f"`{name.name}`" in text
-    assert "`postulations.sqlite3`" in text and "`orp_applications`" in text
+    for table in TABLES:
+        assert f"`{table.sql_name}`" in text or table.name in ("jobroom", "settings", "profile")
+    assert "`postulations.sqlite3`" in text
 
 
 def test_layout_of_a_description():

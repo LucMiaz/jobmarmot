@@ -52,7 +52,7 @@ def test_list_stays_below_the_limit_of_firefox(monkeypatch, record):
     from jobmarmot.storage.csvfile import CSVStore
     rows = [{**record, "uid": f"u{i}", "url": "https://a.ch/" + "x" * 900,
              "updated_at": f"{i:05}"} for i in range(2000)]
-    monkeypatch.setattr(CSVStore, "_read_all", lambda self: rows)
+    monkeypatch.setattr(CSVStore, "rows", lambda self, table: rows)
     monkeypatch.setattr(native_host, "open_store", lambda: CSVStore(__import__("pathlib").Path("x.csv")))
     answer = native_host.handle({"cmd": "list"})
     assert answer["total"] == 2000

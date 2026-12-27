@@ -1,6 +1,8 @@
 # Storage
 
-The application keeps the posts in one of four places, chosen under **Settings → Database…**.
+JobMarmot keeps all your data in one storage: applications, job posts, decisions, profile, opinions
+of an AI and search criteria. Choose it under **Settings → Data storage…**: a database, or CSV
+files. SQLite is a database in one file and needs no server.
 
 ![Settings of the storage](images/settings.png)
 
@@ -9,18 +11,34 @@ The application keeps the posts in one of four places, chosen under **Settings �
 | SQLite | You use one computer. Nothing to install |
 | MariaDB / MySQL | You already run a server, or use several computers |
 | PostgreSQL | Same |
-| CSV | You want to open the file directly |
+| CSV files | You want to open the data in Excel or another program |
 
-When you change the type, the applications of the Excel file are copied to the new storage.
-Posts that are only saved, without an application date, stay in the old one.
+(change-storage)=
+## Changing the storage
+
+You can change at any time, in every direction, also from one server to another:
+
+1. Open **Settings → Data storage…**. The first line shows where your data are at present.
+2. Choose **In a database** or **In CSV files**, and fill in the fields. **Test the connection**
+   changes nothing.
+3. Leave **Copy the present data to the new storage** ticked, and click **Save**.
+
+- The old storage is never deleted.
+- If the new storage already holds data, they are completed. For what is in both, your present
+  profile, criteria and decisions win; of an application, the one changed last is kept.
+- If something fails, JobMarmot goes on with the old storage.
+
+Several computers can use the same server. Each reads the data when it starts, so restart JobMarmot
+to see what another one has changed.
 
 ## SQLite and CSV
 
-Only the path of the file is needed. Keep an SQLite file out of folders synchronised by
+Only the path of the file is needed. With CSV, it is the file of the applications; the others are
+created beside it, for example `postulations_posts.csv`. Keep an SQLite file out of folders synchronised by
 kDrive, OneDrive or Dropbox, which may copy it half-written. The Excel file can be in
 such a folder.
 
-Close a CSV file in Excel before saving from the extension, because Windows locks it.
+Close the CSV files in Excel before you use JobMarmot, because Windows locks them.
 
 ## Database servers
 
@@ -48,8 +66,9 @@ CREATE USER orp@localhost IDENTIFIED BY '…';
 GRANT ALL ON jobmarmot.* TO orp@localhost;
 ```
 
-Then enter the server, port, database, user and password, and click **Tester et
-enregistrer**. The table `orp_applications` is created on first use.
+Then enter the server, port, database, user and password, and click **Save**. The tables are
+created on first use. If the account may not create them, the message shows the command for an
+administrator.
 
 (password)=
 ### Who can read the password
@@ -78,9 +97,36 @@ or pretend to be the server and receive the password.
 | *permission denied* | Run the command shown with an administrator account |
 | *did not answer* | Check the server name, the port, the firewall and the VPN |
 
-## The table
+(tables)=
+## The tables
 
-One row per post; dates are of type `DATE`, the other columns are texts.
+Dates are of type `DATE` and numbers of type `INTEGER`; the other columns are texts. Each table has a
+column `uid` that identifies the row. The CSV files have the same columns.
+
+| Table | CSV file | Content |
+| --- | --- | --- |
+| `orp_applications` | `postulations.csv` | Applications, and posts saved in the browser |
+| `orp_posts` | `…_posts.csv` | Posts read from the sites, and those you kept |
+| `orp_post_texts` | `…_post_texts.csv` | Their texts, one row for each language |
+| `orp_post_decisions` | `…_post_decisions.csv` | Posts you kept or dismissed, and when each was first shown |
+| `orp_ai_notes` | `…_ai_notes.csv` | What an AI has said about a post |
+| `orp_profile` | `…_profile.csv` | Your profile, one row for each occupation, skill or language |
+| `orp_jobroom` | `…_jobroom.csv` | The month prepared for the Job-Room |
+| `orp_settings` | `…_settings.csv` | Search criteria, sites and chats of an AI, as JSON |
+
+For example, the posts you kept, with the opinion of an AI:
+
+```sql
+SELECT t.title, t.company, p.closes, n.score
+FROM orp_post_decisions d
+JOIN orp_posts p ON p.uid = d.uid
+JOIN orp_post_texts t ON t.post_uid = p.uid
+LEFT JOIN orp_ai_notes n ON n.uid = p.uid
+WHERE d.decision = 'kept'
+ORDER BY p.closes;
+```
+
+### Applications
 
 | Column | Content |
 | --- | --- |
@@ -94,4 +140,20 @@ One row per post; dates are of type `DATE`, the other columns are texts.
 | `reason`, `notes` | Your remarks |
 | `created_at`, `updated_at` | UTC time, as text |
 
-The CSV file has the same columns.
+### Posts
+
+| Column | Content |
+| --- | --- |
+| `post_key` | Site and number of the post. `uid` is the same, shortened if it is long |
+| `source`, `cantons`, `abroad`, `country`, `low`, `high`, `published`, `closes`, `ref`, `contact`, `contact_info` | From the site; `low` and `high` are the workload in percent |
+| `complete` | 0 while only the title is known |
+| `listed` | 0 once the site has removed a post that you kept |
+
+## What stays on the computer
+
+The settings folder keeps what belongs to one computer: the language and the look, the paths of your
+files, how to reach the database, the signature, added forms, and the folder `ai` with the files for
+an AI. Your applications are also in the Excel file, as before.
+
+The folder `before-1.9` holds the files from which version 1.9 took over your data. You can delete it
+once you have seen that everything is there.

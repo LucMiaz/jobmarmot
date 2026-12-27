@@ -20,8 +20,8 @@ nothing about you. The extension neither reads nor adds your documents: you add 
 ## The application
 
 It keeps your applications, name, AVS number, signature and forms in files on your
-computer. If you choose a MariaDB or PostgreSQL server, the applications go to that server,
-which you name yourself; see [Who can read the password](storage.md#password).
+computer. If you choose a MariaDB or PostgreSQL server, the applications, the job posts, your
+decisions, your profile and your search criteria go to that server, which you name yourself; see [Who can read the password](storage.md#password).
 
 It connects to the Internet in three cases only:
 
@@ -37,7 +37,7 @@ It connects to the Internet in three cases only:
 
 ## Your profile and an AI
 
-The [profile](search.md#profile) made from your CV stays in the settings folder. JobMarmot contacts no
+The [profile](search.md#profile) made from your CV is kept in the [storage](storage.md) you chose. JobMarmot contacts no
 AI itself; it opens the page of the one you choose in your browser. If you give your CV or cover
 letters to an AI, its provider receives them as they are. The files of the folder `ai` hold the
 profile, the job posts, and the date, title, employer and result of your applications, but no name,
@@ -48,7 +48,8 @@ contact, note or AVS number.
 
 Uninstalling keeps the data, so that a new version finds it. Delete the folder
 `%APPDATA%\JobMarmot` on Windows, `~/Library/Application Support/JobMarmot` on macOS or
-`~/.config/JobMarmot` on Linux, and the Excel and PDF files. Removing the extension
+`~/.config/JobMarmot` on Linux, and the Excel and PDF files. If you chose CSV files or a server,
+delete the files or the tables `orp_…` there as well. Removing the extension
 deletes what it keeps in the browser. A database password is deleted in the password
 store of the system, under *JobMarmot*.
 

@@ -1,18 +1,17 @@
 """
 What the user can do, and how well a post fits it.
 
-The profile is a JSON file with occupations, fields, skills, languages and a degree. An AI
-writes it from a CV and cover letters, with the instructions of ``data/ai/cv_to_profile.md``;
-it holds neither a name nor an employer. It is then used in two ways:
+A profile lists occupations, fields, skills, languages and a degree. An AI writes it as JSON
+from a CV and cover letters, with the instructions of ``data/ai/cv_to_profile.md``; it holds neither a name nor an employer. It is then used in two ways:
 
 - :meth:`Profile.fit` compares it with a post on this computer, without any AI. It only
   counts words, so it is quick and can be explained, but does not understand a text.
 - :func:`export` writes a folder that the user can give to an AI of their choice, with the
   instructions of ``data/ai/match_jobs.md``. Its answer is read by :func:`read_notes`.
 
-Nothing is sent anywhere by JobMarmot itself. Everything is in the settings folder:
-``profile.json``, ``ai_notes.json`` with the remarks of the AI, and the folder ``ai`` with
-the files for it.
+Nothing is sent anywhere by JobMarmot itself. The profile and the remarks of the AI are in the
+storage, see :mod:`jobmarmot.userdata`. The files for the AI are in the folder ``ai`` of the
+settings.
 
 The points of a post are added up as follows. An occupation only counts in the title:
 
@@ -353,11 +352,6 @@ def _item(entry) -> Item | None:
 
 # ── Files ─────────────────────────────────────────────────────────────
 
-def profile_path() -> Path:
-    """Where the profile is kept."""
-    return config_dir() / "profile.json"
-
-
 #: What :func:`export` writes for an AI.
 AI_FILES: tuple[str, ...] = ("INSTRUCTIONS.md", "profile.json", "jobs.json", "applications.json")
 
@@ -374,18 +368,11 @@ def _write(path: Path, data) -> None:
     os.replace(tmp, path)
 
 
-def load() -> Profile | None:
-    """The profile of the user; None without one, or if it was damaged by hand."""
-    try:
-        return Profile.from_text(profile_path().read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return None
-
-
-def save(profile: Profile) -> None:
-    """Keep a profile."""
-    profile.updated = profile.updated or dt.date.today().isoformat()
-    _write(profile_path(), profile.as_data())
+def write_copy(profile: Profile) -> Path:
+    """Write the profile for the user to read or change, and return the file."""
+    path = ai_folder() / "profile.json"
+    _write(path, profile.as_data())
+    return path
 
 
 def instructions(name: str) -> str:
@@ -442,10 +429,6 @@ def export(profile: Profile, found: Iterable[Match], apps: Iterable[Application]
     return folder
 
 
-def _notes_path() -> Path:
-    return config_dir() / "ai_notes.json"
-
-
 def read_notes(text: str) -> dict[str, Note]:
     """The answer of an AI, by the key of the post.
 
@@ -465,20 +448,6 @@ def read_notes(text: str) -> dict[str, Note]:
     if not notes:
         raise ValueError(tr("La réponse ne juge aucune annonce."))
     return notes
-
-
-def load_notes() -> dict[str, Note]:
-    """The remarks kept; empty if there are none."""
-    try:
-        data = json.loads(_notes_path().read_text(encoding="utf-8"))
-        return {key: Note(**note) for key, note in data.items()}
-    except (OSError, ValueError, TypeError, AttributeError):
-        return {}
-
-
-def save_notes(notes: dict[str, Note]) -> None:
-    """Keep the remarks."""
-    _write(_notes_path(), {key: dataclasses.asdict(note) for key, note in notes.items()})
 
 
 def new_answer(since: float) -> tuple[str, float] | None:

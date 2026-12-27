@@ -15,23 +15,18 @@ ending, so that *Biblioth\\** finds "Bibliotheken". The posts that fit are sorte
 The description of the employer is not searched, because the same one is below every
 post of an office.
 
-Everything stays in two files of the settings folder: ``posts.json`` holds the decisions
-of the user, ``posts_cache.json`` the posts last read, which can be read again.
+:mod:`jobmarmot.userdata` keeps them in the storage.
 """
 
 from __future__ import annotations
 
 import datetime as dt
 import functools
-import json
-import os
 import re
 import unicodedata
 from collections.abc import Callable
-from dataclasses import asdict, dataclass, field
-from pathlib import Path
+from dataclasses import dataclass, field
 
-from .config import config_dir
 from .models import Application, canonical_uid, parse_date
 from .places import COUNTRIES, cantons_of, country_of
 
@@ -527,7 +522,7 @@ class PostBox:
         ISO date of the last search, or "".
     saved : dict of str to Post
         Posts saved in the browser without an application yet, see :func:`from_record`.
-        They belong to the storage and are not written here.
+        They are written with the applications.
     """
 
     def __init__(self):
@@ -538,45 +533,11 @@ class PostBox:
         self.last = ""
         self.saved: dict[str, Post] = {}
 
-    @staticmethod
-    def _files() -> tuple[Path, Path]:
-        return config_dir() / "posts.json", config_dir() / "posts_cache.json"
-
-    @classmethod
-    def load(cls) -> PostBox:
-        """Read both files; one that is missing or damaged counts as empty."""
-        box = cls()
-        mine, cache = (_read(path) for path in cls._files())
-        try:
-            box.kept = {k: Post.from_dict(p) for k, p in mine.get("kept", {}).items()}
-            box.dismissed, box.seen = mine.get("dismissed", {}), mine.get("seen", {})
-        except (TypeError, KeyError, AttributeError):
-            pass  # written by another version: the user decides again
-        try:
-            box.posts = {k: Post.from_dict(p) for k, p in cache.get("posts", {}).items()}
-            box.last = cache.get("last", "")
-        except (TypeError, KeyError, AttributeError):
-            box.posts = {}  # they are read again
-        return box
-
-    def save(self) -> None:
-        """Write the decisions of the user."""
-        limit = (dt.date.today() - dt.timedelta(days=FORGET_AFTER)).isoformat()
-        _write(self._files()[0], {
-            "kept": {k: asdict(p) for k, p in self.kept.items()},
-            "dismissed": {k: d for k, d in self.dismissed.items() if d > limit},
-            "seen": {k: d for k, d in self.seen.items() if d > limit}})
-
     def replace(self, posts: dict[str, Post], day: dt.date | None = None) -> None:
-        """Take over the posts just read, and write them."""
+        """Take over the posts just read."""
         self.posts, self.last = posts, (day or dt.date.today()).isoformat()
         for key in self.kept.keys() & posts.keys():
             self.kept[key] = posts[key]  # the closing date may have changed
-        self._write_posts()
-
-    def _write_posts(self) -> None:
-        _write(self._files()[1], {"last": self.last,
-                                  "posts": {k: asdict(p) for k, p in self.posts.items()}})
 
     def _taken(self) -> set[str]:
         """Addresses of the posts already saved in the browser."""
@@ -584,10 +545,7 @@ class PostBox:
 
     def forget(self, sources: set[str]) -> None:
         """Drop the posts of sites that were removed; those kept by the user stay."""
-        left = {k: p for k, p in self.posts.items() if p.source not in sources}
-        if len(left) != len(self.posts):
-            self.posts = left
-            self._write_posts()
+        self.posts = {k: p for k, p in self.posts.items() if p.source not in sources}
 
     def matches(self, search: Search, apps: list[Application], language: str = "fr",
                 today: dt.date | None = None,
@@ -690,19 +648,3 @@ def shown_deadline(post: Post, today: dt.date | None = None) -> dt.date | None:
     day = parse_date(post.closes)
     limit = (today or dt.date.today()) + dt.timedelta(days=180)
     return day if day and day <= limit else None
-
-
-def _read(path: Path) -> dict:
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
-    return data if isinstance(data, dict) else {}
-
-
-def _write(path: Path, data: dict) -> None:
-    """Replace a file in one step, so that a crash never leaves half of it."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(".tmp")
-    tmp.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
-    os.replace(tmp, path)

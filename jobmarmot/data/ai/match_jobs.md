@@ -81,18 +81,25 @@ JobMarmot reads it when the tab of the posts is opened, or at the next start.
 ## For an agent with access to the computer
 
 JobMarmot renews these files after each search once the folder exists. They are enough for the
-task. If you need more, its data are in the settings folder: `%APPDATA%\JobMarmot` on Windows,
-`~/Library/Application Support/JobMarmot` on macOS, `~/.config/JobMarmot` on Linux. The folder of
-these files is `ai` in there. Read only; JobMarmot may be writing at the same time.
+task. If you need more, all data are in one storage, which the person chose under **Settings → Data
+storage…**. Read only; JobMarmot may be writing at the same time.
 
-| File | Content |
+- **SQLite**, the usual case: `postulations.sqlite3` in the settings folder, which is `%APPDATA%\JobMarmot`
+  on Windows, `~/Library/Application Support/JobMarmot` on macOS and `~/.config/JobMarmot` on Linux.
+  Open it with `file:…?mode=ro`.
+- **CSV files**: `postulations.csv` for the applications, and beside it one file for each other table,
+  such as `postulations_posts.csv` for `orp_posts`.
+- **MariaDB or PostgreSQL**: ask the person for access. Do not look for a password, and do not ask
+  for one.
+
+| Table | Content |
 | --- | --- |
-| `posts_cache.json` | `last`, the day of the search, and `posts`: every post by its key, with `versions` by language (`title`, `company`, `location`, `url`, `text`, `description`), `cantons`, `abroad`, `low`, `high`, `published`, `closes`, `complete` |
-| `posts.json` | Decisions: `kept` (whole posts), `dismissed` and `seen` (key and day). Do not judge dismissed posts |
-| `postulations.sqlite3` | Table `orp_applications`: posts saved in the browser and applications, with `status` (`saved`, `applied`, `interview`, `hired`, `rejected`, `withdrawn`), `title`, `company`, `url`, `description`, `date_applied`. Open it read-only: `file:…?mode=ro` |
+| `orp_posts` | Every post by its `post_key`: `cantons`, `abroad`, `low`, `high` (workload), `published`, `closes`, `complete`; `listed` is 0 when the site no longer has it |
+| `orp_post_texts` | Its texts by `language`: `title`, `company`, `location`, `url`, `text`, `description`. `post_uid` is the `uid` of `orp_posts` |
+| `orp_post_decisions` | `decision` is `kept`, `dismissed` or empty; `seen` is the day the post was first shown. Do not judge dismissed posts |
+| `orp_ai_notes` | What an AI has said before |
+| `orp_applications` | Posts saved in the browser and applications, with `status` (`saved`, `applied`, `interview`, `hired`, `rejected`, `withdrawn`), `title`, `company`, `url`, `description`, `date_applied` |
 
-- The applications may be in MariaDB, PostgreSQL or a CSV file instead. Use `applications.json`
-  then. Do not look for a password, and do not ask for one.
-- `config.json` holds personal settings that you do not need. Do not open it.
-- A useful extra is to look through `posts_cache.json` for posts that fit the profile but are missing
-  in `jobs.json`, because no word matched. Add at most twenty, by their key.
+- `config.json` in the settings folder holds personal settings that you do not need. Do not open it.
+- A useful extra is to look through `orp_posts` for posts that fit the profile but are missing
+  in `jobs.json`, because no word matched. Add at most twenty, by their `post_key`.

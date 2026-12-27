@@ -53,7 +53,7 @@ class ProfilePage(Page):
         self.profile_btns = self._buttons(
             mine, (tr("Coller le profil"), lambda: self._paste(self.use_profile)),
             (tr("Choisir un fichier…"), lambda: self._pick(self.use_profile)),
-            (tr("Ouvrir le profil"), lambda: self.app.open_path(profiles.profile_path())),
+            (tr("Ouvrir le profil"), self.open_profile),
             (tr("Supprimer le profil"), self.remove))[2:]
         self._label(mine, tr("Le fournisseur de l'IA voit vos documents. Le profil ne contient ni "
                              "votre nom ni vos employeurs.")).configure(font="SunValleyCaptionFont")
@@ -135,8 +135,6 @@ class ProfilePage(Page):
                 text += " · " + dt.date.fromisoformat(profile.updated).strftime("%d.%m.%Y")
             except ValueError:
                 pass  # written by an AI, which may have put anything there
-        elif profiles.profile_path().exists():
-            text = tr("Le fichier du profil ne peut pas être lu.")
         else:
             text = tr("Pas encore de profil.")
         self.profile_lbl.configure(text=text, font="SunValleyBodyStrongFont")
@@ -245,6 +243,17 @@ class ProfilePage(Page):
             return
         self.app.profile_changed(profile)
         self._tell(tr("Le profil est enregistré."))
+
+    def open_profile(self):
+        """Show a copy of the profile, which can be changed and taken back."""
+        try:
+            path = profiles.write_copy(self.app.profile)
+        except OSError as exc:
+            self._tell(str(exc), bad=True)
+            return
+        self.app.open_path(path)
+        self._tell(tr("C'est une copie: {path}. Si vous la modifiez, enregistrez-la et reprenez-la "
+                      "avec « Choisir un fichier… ».").format(path=path))
 
     def remove(self):
         """Delete the profile, after a question."""

@@ -12,7 +12,7 @@
    - Votre **nom**, votre numéro AVS et votre **canton**. Le canton détermine la langue du
      formulaire 716.007, qui est le même dans toute la Suisse. Pour l'allemand et l'italien,
      JobMarmot vous demande une fois le fichier officiel.
-   - La **base de données**. SQLite convient sans réglage.
+   - Le **stockage des données**. SQLite convient sans réglage.
    - Les **mots à trouver** dans les nouvelles annonces, et les **sites** à lire. Quatre sites
      généraux sont cochés. Cochez aussi ceux de vos domaines: environnement, recherche, hautes
      écoles, informatique ou pharma. Laissez les mots vides si vous ne cherchez pas d'annonces.
@@ -182,7 +182,10 @@ Fermez l'Excel avant d'utiliser ce menu, car JobMarmot y écrit.
 - **Nom, No AVS et canton…**: ce qui est imprimé sur les formulaires. Le nom et le numéro sont
   gardés dans l'Excel, qui doit être fermé pour les changer.
 - **Fichiers et dossiers…**: le fichier Excel, le dossier des PDF et celui des lettres.
-- **Base de données…**: où les postulations sont enregistrées.
+- **Stockage des données…**: où sont gardés vos postulations, les annonces, vos choix, votre profil
+  et vos critères: dans une base de données (SQLite, MariaDB ou PostgreSQL) ou dans des fichiers
+  CSV. Vous pouvez changer à tout moment. JobMarmot copie alors toutes les données, sans effacer
+  l'ancien stockage.
 - **Navigateur et extension…**: installe l'extension et relie le navigateur.
 - **Signature…**: dessine votre signature ou la prend d'une image.
 - **Langue**: **Français**, **Deutsch**, **Italiano** ou **English**. La fenêtre change tout de

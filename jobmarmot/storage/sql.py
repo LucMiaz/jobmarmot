@@ -1,25 +1,30 @@
 """
 SQL back ends: SQLite, MariaDB/MySQL and PostgreSQL.
 
-All three use one table, :data:`TABLE`, with one column per field of
-:data:`~jobmarmot.models.RECORD_FIELDS`. Dates are real ``DATE`` columns, so
-the table can be queried directly. The drivers are pure Python (``PyMySQL``,
+All three use the tables of :mod:`jobmarmot.storage.tables`, each created when it is first
+needed. Dates are real ``DATE`` columns, so the tables can be queried directly. The drivers are pure Python (``PyMySQL``,
 ``pg8000``), which keeps the packaged application free of compiled client
 libraries, including on Windows ARM64.
 """
 
 from __future__ import annotations
 
+import contextlib
 import sqlite3
 import ssl
+from collections.abc import Iterator
 from pathlib import Path
 
 from ..i18n import tr
-from ..models import DATE_FIELDS, RECORD_FIELDS
 from .base import Store, StoreError
+from .tables import APPLICATIONS, Table
 
-#: Name of the table, in every database.
-TABLE = "orp_applications"
+#: Name of the table of the applications, in every database.
+TABLE = APPLICATIONS.sql_name
+
+#: Most rows, and about the most characters, in one statement. A server refuses a statement
+#: above some size (16 MB in MariaDB), and SQLite one with many parameters.
+BATCH_ROWS, BATCH_TEXT = 50, 1_000_000
 
 #: Seconds before giving up on a server that does not answer. Firefox shows
 #: the extension's window while it waits, so this stays short.
@@ -30,6 +35,20 @@ CONNECT_TIMEOUT = 8
 #: up to a year (MariaDB). Below CONNECT_TIMEOUT, so that the server names the
 #: lock before the connection is given up without a reason.
 LOCK_TIMEOUT = 5
+
+
+def _batches(rows: list[dict[str, str]]) -> Iterator[list[dict[str, str]]]:
+    """Parts of *rows* that fit into one statement."""
+    batch, size = [], 0
+    for row in rows:
+        length = sum(map(len, row.values()))
+        if batch and (len(batch) == BATCH_ROWS or size + length > BATCH_TEXT):
+            yield batch
+            batch, size = [], 0
+        batch.append(row)
+        size += length
+    if batch:
+        yield batch
 
 
 class SQLStore(Store):
@@ -56,6 +75,12 @@ class SQLStore(Store):
     code_locked: frozenset = frozenset()
 
     _db = None
+    #: Name of the table in use, for the messages.
+    _name = TABLE
+
+    def __init__(self):
+        #: Tables that were found or created since the store was opened.
+        self._ready: set[str] = set()
 
     def _code(self, exc: BaseException | None):
         """The server's code of a driver error, or None."""
@@ -80,7 +105,7 @@ class SQLStore(Store):
         if code in self.code_locked:
             text = (tr("la table {table} est verrouillée par un autre programme. "
                        "Terminez la transaction ouverte (COMMIT ou ROLLBACK), puis "
-                       "réessayez.").format(table=TABLE))
+                       "réessayez.").format(table=self._name))
         elif any(isinstance(e, ssl.SSLCertVerificationError) for e in chain):
             text = tr("le certificat du serveur n'a pas pu être vérifié ({error}).").format(
                 error=exc
@@ -115,34 +140,48 @@ class SQLStore(Store):
         except self.errors as exc:
             raise self._failure(exc) from exc
 
-    def _column_type(self, field: str) -> str:
+    def _column_type(self, table: Table, field: str) -> str:
         if field == "uid":
             return self.uid_type
-        if field in DATE_FIELDS:
+        if field in table.dates:
             return "DATE"
-        return self.long_type if field in ("description", "notes") else self.text_type
+        if field in table.numbers:
+            return "INTEGER"
+        return self.long_type if field in table.longs else self.text_type
 
     def _is_missing(self, exc: BaseException | None) -> bool:
         """Whether a statement failed because the table does not exist yet."""
         return self._code(exc) in self.code_missing
 
     def _prepare(self) -> None:
-        """Get the table ready, and close the connection if that fails.
+        """Get the first table ready, and close the connection if that fails.
 
         A connection left open by a failed attempt could hold a lock that
         makes the next attempt fail as well.
         """
         try:
-            self._prepare_table()
+            self._use(APPLICATIONS)
         except BaseException:
             self.close()
             raise
 
-    def _prepare_table(self) -> None:
+    def _use(self, table: Table) -> str:
+        """Get a table ready once, and return its name.
+
+        The bridge only needs one or two of them, so the others do not make it slower.
+        """
+        self._name = table.sql_name
+        if table.name not in self._ready:
+            self._prepare_table(table)
+            self._ready.add(table.name)
+        return table.sql_name
+
+    def _prepare_table(self, table: Table) -> None:
         """Create the table, or add the columns a newer version introduced."""
-        probe = f"SELECT * FROM {TABLE} WHERE 1 = 0"
+        name = table.sql_name
+        probe = f"SELECT * FROM {name} WHERE 1 = 0"
         user = getattr(self, "user", "")
-        rights = f"GRANT ALL ON {TABLE} TO {user};"
+        rights = f"GRANT ALL ON {name} TO {user};"
         try:
             cur = self._run(probe, hint=rights)
         except StoreError as exc:
@@ -152,49 +191,65 @@ class SQLStore(Store):
             # CREATE right even with IF NOT EXISTS, and an account limited to
             # reading and writing the table must work.
             self._rollback()
-            columns = ", ".join(f"{f} {self._column_type(f)}" for f in RECORD_FIELDS)
-            self._run(f"CREATE TABLE IF NOT EXISTS {TABLE} ({columns}) {self.table_options}",
+            columns = ", ".join(f"{f} {self._column_type(table, f)}" for f in table.fields)
+            self._run(f"CREATE TABLE IF NOT EXISTS {name} ({columns}) {self.table_options}",
                       hint=f"GRANT ALL ON SCHEMA public TO {user};")
             cur = self._run(probe, hint=rights)
         present = {d[0].decode() if isinstance(d[0], bytes) else d[0] for d in cur.description}
         cur.fetchall()
-        for f in RECORD_FIELDS:
+        for f in table.fields:
             if f not in present:
-                self._run(f"ALTER TABLE {TABLE} ADD COLUMN {f} {self._column_type(f)}",
-                          hint=f"ALTER TABLE {TABLE} OWNER TO {user};")
+                self._run(f"ALTER TABLE {name} ADD COLUMN {f} {self._column_type(table, f)}",
+                          hint=f"ALTER TABLE {name} OWNER TO {user};")
         self._commit()
 
-    def _select(self, where: str = "", args: tuple = ()) -> list[dict[str, str]]:
-        cur = self._run(f"SELECT {', '.join(RECORD_FIELDS)} FROM {TABLE} {where}", args)
+    def rows(self, table: Table, uid: str | None = None) -> list[dict[str, str]]:
+        name = self._use(table)
+        where, args = (f" WHERE uid = {self.mark}", (uid,)) if uid is not None else ("", ())
+        cur = self._run(f"SELECT {', '.join(table.fields)} FROM {name}{where}", args)
         # str() turns the date objects of MariaDB and PostgreSQL into ISO text.
-        return [{k: "" if v is None else str(v) for k, v in zip(RECORD_FIELDS, row)}
+        rows = [{k: "" if v is None else str(v) for k, v in zip(table.fields, row)}
                 for row in cur.fetchall()]
+        self._commit()  # an open transaction would block a change of the table
+        return rows
 
-    def _read_all(self) -> list[dict[str, str]]:
-        return self._select()
+    def _put(self, table: Table, rows: list[dict[str, str]], alone: bool = False) -> None:
+        name = self._use(table)
+        marks = f"({', '.join([self.mark] * len(table.fields))})"
+        try:
+            if alone:
+                self._run(f"DELETE FROM {name}")
+            for batch in _batches(rows):
+                self._drop(name, [row["uid"] for row in batch])
+                # An empty text is not a valid DATE; NULL is used for every field.
+                self._run(f"INSERT INTO {name} ({', '.join(table.fields)}) VALUES "
+                          + ", ".join([marks] * len(batch)),
+                          tuple(row[f] or None for row in batch for f in table.fields))
+            self._commit()
+        except StoreError:
+            self._undo()
+            raise
 
-    def _read(self, uid: str) -> dict[str, str] | None:
-        rows = self._select(f"WHERE uid = {self.mark}", (uid,))
-        return rows[0] if rows else None
+    def _remove(self, table: Table, uids: list[str]) -> int:
+        name = self._use(table)
+        try:
+            n = sum(self._drop(name, uids[i:i + BATCH_ROWS])
+                    for i in range(0, len(uids), BATCH_ROWS))
+            self._commit()
+        except StoreError:
+            self._undo()
+            raise
+        return n
 
-    def _write(self, record: dict[str, str], exists: bool) -> None:
-        # An empty string is not a valid DATE; NULL is used for every field.
-        values = {k: v or None for k, v in record.items()}
-        if exists:
-            fields = [f for f in RECORD_FIELDS if f != "uid"]
-            sets = ", ".join(f"{f} = {self.mark}" for f in fields)
-            self._run(f"UPDATE {TABLE} SET {sets} WHERE uid = {self.mark}",
-                      tuple(values[f] for f in fields) + (record["uid"],))
-        else:
-            marks = ", ".join([self.mark] * len(RECORD_FIELDS))
-            self._run(f"INSERT INTO {TABLE} ({', '.join(RECORD_FIELDS)}) VALUES ({marks})",
-                      tuple(values[f] for f in RECORD_FIELDS))
-        self._commit()
+    def _drop(self, name: str, uids: list[str]) -> int:
+        """Delete some rows, without ending the transaction."""
+        return self._run(f"DELETE FROM {name} WHERE uid IN ({', '.join([self.mark] * len(uids))})",
+                         tuple(uids)).rowcount
 
-    def delete(self, uid: str) -> bool:
-        cur = self._run(f"DELETE FROM {TABLE} WHERE uid = {self.mark}", (uid,))
-        self._commit()
-        return cur.rowcount > 0
+    def _undo(self) -> None:
+        """Take back the changes after an error, which is the one to show."""
+        with contextlib.suppress(StoreError):
+            self._rollback()
 
     def close(self) -> None:
         if self._db is not None:
@@ -206,7 +261,7 @@ class SQLStore(Store):
 
 
 class SQLiteStore(SQLStore):
-    """Records in a local SQLite file.
+    """The tables in a local SQLite file.
 
     Parameters
     ----------
@@ -223,6 +278,7 @@ class SQLiteStore(SQLStore):
     errors = (sqlite3.Error, *SQLStore.errors)
 
     def __init__(self, path: Path):
+        super().__init__()
         self.label = f"SQLite — {path}"
         try:
             Path(path).parent.mkdir(parents=True, exist_ok=True)
@@ -238,12 +294,12 @@ class SQLiteStore(SQLStore):
 
 
 class MariaDBStore(SQLStore):
-    """Records in a MariaDB or MySQL database.
+    """The tables in a MariaDB or MySQL database.
 
     Parameters
     ----------
     host, port, database, user, password : str, int, str, str, str
-        Connection. The database must exist; the table is created if the
+        Connection. The database must exist; the tables are created if the
         account may do so.
     tls : bool, default False
         Encrypt the connection and check the server's certificate.
@@ -268,6 +324,7 @@ class MariaDBStore(SQLStore):
 
     def __init__(self, host: str, port: int, database: str, user: str, password: str,
                  tls: bool = False):
+        super().__init__()
         self.label, self.user = f"MariaDB — {user}@{host}:{port}/{database}", user
         try:
             import pymysql  # optional dependency: extra "mariadb"
@@ -288,7 +345,7 @@ class MariaDBStore(SQLStore):
 
 
 class PostgreSQLStore(SQLStore):
-    """Records in a PostgreSQL database.
+    """The tables in a PostgreSQL database.
 
     The parameters are those of :class:`MariaDBStore`.
 
@@ -305,6 +362,7 @@ class PostgreSQLStore(SQLStore):
 
     def __init__(self, host: str, port: int, database: str, user: str, password: str,
                  tls: bool = False):
+        super().__init__()
         self.label, self.user = f"PostgreSQL — {user}@{host}:{port}/{database}", user
         try:
             import pg8000.dbapi as pg  # optional dependency: extra "postgresql"

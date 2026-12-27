@@ -78,7 +78,7 @@ the release was made without a signature. If it holds a file named
 ## Linking the two
 
 1. Open the application. At the first start, an assistant asks its questions.
-2. On the page *Database*, choose where to store the posts (see [Storage](storage.md)).
+2. On the page *Data storage*, choose where to keep your data (see [Storage](storage.md)).
    SQLite works without any setting.
 3. The application links itself with every browser of the computer when it opens. If the
    window says that the browser is not linked, click **Link the browser** under

@@ -1,8 +1,8 @@
 """
-Storage back ends for the records sent by the Firefox extension.
+Storage back ends for the data of the user.
 
-Every back end is a :class:`~jobmarmot.storage.base.Store` with the same
-four operations (get, list, upsert, delete), so neither the bridge nor the
+Every back end is a :class:`~jobmarmot.storage.base.Store` with the same tables
+(:mod:`jobmarmot.storage.tables`) and operations, so neither the bridge nor the
 application knows which one is in use. :func:`open_store` picks it from the
 settings.
 """
@@ -18,7 +18,7 @@ __all__ = ["Store", "StoreError", "open_store"]
 
 
 def open_store(settings: dict | None = None, password: str | None = None) -> Store:
-    """Open the configured store, creating its table or folder if needed.
+    """Open the configured store, creating its tables or folder if needed.
 
     Parameters
     ----------

@@ -64,11 +64,11 @@ holds a name and an AVS number brings them along.
 
 ![Files and folders](images/files.png)
 
-**Database…** chooses where the browser and the application keep the posts. **Test the
-connection** changes nothing; **Save** tests too, and keeps the settings only if it works.
+**Data storage…** chooses where all your data are kept, in a database or in CSV files, and copies
+them there. **Test the connection** changes nothing; **Save** tests too, and changes only if it works.
 SQLite needs no setting; see [Storage](storage.md).
 
-![Database](images/settings.png)
+![Data storage](images/settings.png)
 
 **Browser and extension…** installs the extension and links the browser. The link is made by
 itself when the application opens; the button is for the case that it did not work. The

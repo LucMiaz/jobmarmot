@@ -1,8 +1,39 @@
 """Shared fixtures: every test gets its own settings folder."""
 
+import os
+import re
+
 import pytest
 
 from jobmarmot import i18n
+from jobmarmot.storage import open_store
+from jobmarmot.storage.tables import TABLES
+
+
+def server(kind):
+    """Settings and password of the test server *kind*; skips without one."""
+    dsn = os.environ.get(f"TEST_{kind.upper()}")
+    if not dsn:
+        pytest.skip(f"TEST_{kind.upper()} is not set")
+    user, password, host, port, database = re.fullmatch(r"(.+?):(.+)@(.+):(\d+)/(.+)", dsn).groups()
+    return {"backend": kind, "tls": False, "user": user, "host": host, "port": port,
+            "database": database}, password
+
+
+@pytest.fixture(params=["sqlite", "csv", "mariadb", "postgresql"])
+def opener(request, tmp_path):
+    """A function opening the same, initially empty, store again and again."""
+    kind = request.param
+    settings = {"backend": kind, "sqlite_path": tmp_path / "a" / "db.sqlite3",
+                "csv_path": tmp_path / "b" / "é.csv", "tls": False}
+    password = None
+    if kind in ("mariadb", "postgresql"):
+        settings, password = server(kind)
+        with open_store(settings, password) as store:
+            for table in TABLES:
+                store._run(f"DROP TABLE IF EXISTS {table.sql_name}")
+            store._commit()
+    return lambda: open_store(settings, password)
 
 
 @pytest.fixture(autouse=True)

@@ -30,7 +30,5 @@ def test_empty_month_keeps_the_one_prepared_before():
     assert jobroom.prepared()["month"] == "2026-12"
 
 
-def test_damaged_file_counts_as_nothing_prepared():
-    jobroom.month_file().parent.mkdir(parents=True, exist_ok=True)
-    jobroom.month_file().write_text("{", encoding="utf-8")
+def test_nothing_is_prepared_at_first():
     assert jobroom.prepared() == {"month": "", "entries": []}

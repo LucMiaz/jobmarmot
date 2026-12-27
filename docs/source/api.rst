@@ -13,6 +13,12 @@ Python modules
 .. automodule:: jobmarmot.storage.base
    :members:
 
+.. automodule:: jobmarmot.storage.tables
+   :members:
+
+.. automodule:: jobmarmot.userdata
+   :members:
+
 .. automodule:: jobmarmot.storage.sql
    :members:
 

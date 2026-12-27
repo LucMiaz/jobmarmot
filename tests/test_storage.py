@@ -6,42 +6,18 @@ as in the CI workflow.
 """
 
 import contextlib
-import os
-import re
 import socket
 import threading
 
 import pytest
+from conftest import server
 
 from jobmarmot.models import RECORD_FIELDS
 from jobmarmot.storage import StoreError, open_store, sql
 from jobmarmot.storage.csvfile import CSVStore, format_csv, parse_csv
 from jobmarmot.storage.sql import TABLE
-
-
-def server(kind):
-    """Settings and password of the test server *kind*; skips without one."""
-    dsn = os.environ.get(f"TEST_{kind.upper()}")
-    if not dsn:
-        pytest.skip(f"TEST_{kind.upper()} is not set")
-    user, password, host, port, database = re.fullmatch(r"(.+?):(.+)@(.+):(\d+)/(.+)", dsn).groups()
-    return {"backend": kind, "tls": False, "user": user, "host": host, "port": port,
-            "database": database}, password
-
-
-@pytest.fixture(params=["sqlite", "csv", "mariadb", "postgresql"])
-def opener(request, tmp_path):
-    """A function opening the same, initially empty, store again and again."""
-    kind = request.param
-    settings = {"backend": kind, "sqlite_path": tmp_path / "a" / "db.sqlite3",
-                "csv_path": tmp_path / "b" / "é.csv", "tls": False}
-    password = None
-    if kind in ("mariadb", "postgresql"):
-        settings, password = server(kind)
-        with open_store(settings, password) as store:
-            store._run(f"DROP TABLE {TABLE}")
-            store._commit()
-    return lambda: open_store(settings, password)
+from jobmarmot.storage.tables import (APPLICATIONS, DECISIONS, JOBROOM, POST_TEXTS, PROFILE,
+                                      SETTINGS, TABLES)
 
 
 def test_round_trip(opener, record):
@@ -106,6 +82,59 @@ def test_missing_column_is_added(tmp_path, record):
         store._commit()
     with open_store(settings) as store:
         assert store.list()[0]["date_hired"] == ""
+
+
+def test_every_table_keeps_its_rows(opener):
+    rows = {t: [{f: "2026-12-04" if f in t.dates else "7" if f in t.numbers else f"é'{f}\n%s"
+                 for f in t.fields} | {"uid": f"{t.name}#{n}"} for n in range(120)] for t in TABLES}
+    with opener() as store:
+        for table in TABLES:
+            store.put(table, rows[table])
+    with opener() as store:
+        for table in TABLES:
+            assert sorted(store.rows(table), key=lambda r: r["uid"]) == sorted(
+                rows[table], key=lambda r: r["uid"])
+            assert store.remove(table, [f"{table.name}#{n}" for n in range(1, 130)]) == 119
+            assert store.rows(table) == rows[table][:1]
+        store.replace(JOBROOM, [{"uid": "x", "date_applied": "bientôt"}])
+        row, = store.rows(JOBROOM)
+        assert row["uid"] == "x" and row["date_applied"] == ""  # no date
+        store.replace(JOBROOM, [])
+        assert store.rows(JOBROOM) == []
+
+
+def test_texts_of_a_whole_search_fit_into_statements(opener):
+    """More than one statement may hold."""
+    with opener() as store:
+        store.put(POST_TEXTS, [{"uid": str(n), "description": "é" * 200_000} for n in range(12)])
+        assert {len(r["description"]) for r in store.rows(POST_TEXTS)} == {200_000}
+
+
+def test_copy_completes_the_other_storage(opener, record, tmp_path):
+    other = CSVStore(tmp_path / "other.csv")
+    with opener() as store:
+        old = store.upsert(record)
+        store.upsert({**record, "url": "https://a.ch/2"})
+        store.put(DECISIONS, [{"uid": "a", "decision": "kept"}, {"uid": "b"}, {"uid": "c"}])
+        store.put(PROFILE, [{"uid": "1", "name": "ancien"}, {"uid": "2"}])
+        store.put(SETTINGS, [{"uid": "search", "content": "1"}, {"uid": "x"}])
+        other.upsert(old)
+        newer = {**old, "status": "hired", "updated_at": "2099-01-01T00:00:00+00:00"}
+        other.put(APPLICATIONS, [newer])
+        other.put(DECISIONS, [{"uid": "a", "decision": "dismissed"},
+                              {"uid": "b", "decision": "dismissed"}, {"uid": "c"}, {"uid": "d"}])
+        other.put(PROFILE, [{"uid": "1", "name": "nouveau"}])
+        other.put(SETTINGS, [{"uid": "search", "content": "2"}])
+        assert store.add(DECISIONS, [{"uid": "a", "decision": "dismissed"}]) == 0
+        assert store.add(PROFILE, [{"uid": "3"}]) == 0  # not asked for: what is there wins
+        copied = store.copy_from(other)
+        assert copied["applications"] == 1 and copied["post_decisions"] == 3
+        assert store.get(old["uid"]) == newer and len(store.list()) == 2  # with its time
+        assert {r["uid"]: r["decision"] for r in store.rows(DECISIONS)} == {
+            "a": "dismissed", "b": "dismissed", "c": "", "d": ""}
+        assert [r["name"] for r in store.rows(PROFILE)] == ["nouveau"]
+        assert {r["uid"]: r["content"] for r in store.rows(SETTINGS)} == {"search": "2", "x": ""}
+        assert not any(store.copy_from(other).values())  # nothing left to do
 
 
 def test_csv_saved_by_excel_with_semicolons(record):

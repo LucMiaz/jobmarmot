@@ -68,7 +68,7 @@ opens this window:
 
 ### Making the profile
 
-The profile is a small JSON file with occupations, fields, skills, languages and a degree. An AI
+The profile lists occupations, fields, skills, languages and a degree. An AI
 writes it from your CV:
 
 1. Choose your AI at the top and click **Open** with its name.
@@ -85,8 +85,8 @@ To use another AI, type the address of its chat into **Other address** and click
 Cover letters help because they show what you are looking for, which a CV often does not say.
 
 The instructions tell the AI to leave out your name and employers. The documents themselves go to the
-provider of the AI, so use one you trust. **Open the profile** shows the file, which can also be
-changed by hand; JobMarmot reads it at the next start.
+provider of the AI, so use one you trust. **Open the profile** shows a copy. If you
+change it, save it and take it back with **Choose a file…**.
 
 ### What JobMarmot compares by itself
 
@@ -118,8 +118,8 @@ changes. The provider of the AI sees these files.
 
 An AI that works on your computer, such as Claude Code, can do this alone: name it the folder `ai`
 in the [settings folder](privacy.md#removing-your-data). JobMarmot renews the files after each search
-and reads the answer when you open the tab. The instructions also describe the other files of
-JobMarmot, which the AI may read but not change.
+and reads the answer when you open the tab. The instructions also describe the [tables](storage.md#tables)
+of JobMarmot, which the AI may read but not change.
 
 An AI can be wrong. Read a post before you dismiss it.
 

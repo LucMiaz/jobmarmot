@@ -31,7 +31,7 @@ BACKENDS: dict[str, str] = {
     "sqlite": "SQLite (fichier local)",
     "mariadb": "MariaDB / MySQL",
     "postgresql": "PostgreSQL",
-    "csv": "Fichier CSV",
+    "csv": "Fichiers CSV",
 }
 
 #: Standard port of each database server.

@@ -9,6 +9,7 @@ import os
 import sys
 import time
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -18,8 +19,8 @@ if sys.platform.startswith("linux") and not os.environ.get("DISPLAY"):
 
 from jobmarmot import (chatbots, config, dialogs, firefox, form, gui, i18n,  # noqa: E402
                        jobroom, moresites, posts, profilepage, profiles, searchpages, settings,
-                       signature, sources, theme, update, webpage)
-from jobmarmot.storage import open_store  # noqa: E402
+                       signature, sources, theme, update, userdata, webpage)
+from jobmarmot.storage import StoreError, open_store  # noqa: E402
 
 
 def offline():
@@ -74,6 +75,8 @@ def closed(window, dialog):
 
 
 def test_storage_is_tested_and_saved(window, tmp_path):
+    run_until(window, lambda: window.keeper.ready and not window._busy)
+    window.search_changed(posts.Search(exclude=["Praktikum"]))
     dialog = open_page(window, settings.StoragePage)
     page = dialog.page
     page.backend.set(i18n.tr(config.BACKENDS["mariadb"]))
@@ -86,7 +89,7 @@ def test_storage_is_tested_and_saved(window, tmp_path):
     dialog.save()
     assert run_until(window, lambda: "Échec" in dialog.message.cget("text"))
     assert config.store_settings()["backend"] == "sqlite"  # nothing was kept
-    page.backend.set(i18n.tr(config.BACKENDS["csv"]))
+    page.place.set("csv")
     page.show_fields(changed=True)
     page.vars["csv_path"].set(str(tmp_path / "x" / "p.csv"))
     page.test()
@@ -97,6 +100,63 @@ def test_storage_is_tested_and_saved(window, tmp_path):
     window._persist()  # the main window must not undo it
     assert config.store_settings()["backend"] == "csv"
     assert config.store_settings()["csv_path"].endswith("p.csv")
+    # Everything went along, and is used from there.
+    assert "Praktikum" in (tmp_path / "x" / "p_settings.csv").read_text(encoding="utf-8")
+    assert "Exemple SA" in (tmp_path / "x" / "p.csv").read_text(encoding="utf-8")
+    assert window.search.exclude == ["Praktikum"]
+    assert at_next_start().search.exclude == ["Praktikum"]
+    # Back, without copying: the database is as it was left.
+    window.search_changed(posts.Search(exclude=["Stage"]))
+    dialog = open_page(window, settings.StoragePage)
+    assert "p.csv" in dialog.page.body.winfo_children()[0].cget("text")
+    dialog.page.place.set("database")
+    dialog.page.show_fields(changed=True)
+    dialog.page.copy.set(False)
+    dialog.save()
+    assert closed(window, dialog)
+    assert window.search.exclude == ["Praktikum"]
+    assert "Stage" in (tmp_path / "x" / "p_settings.csv").read_text(encoding="utf-8")
+
+
+def at_next_start():
+    """What the next start would find: the posts, and the criteria."""
+    data = userdata.Keeper(print).load()
+    return SimpleNamespace(box=data.box, settings=data.settings,
+                           search=posts.Search.from_config(data.settings))
+
+
+def test_data_that_cannot_be_read_are_not_replaced(tmp_path, window, monkeypatch):
+    run_until(window, lambda: window.keeper.ready and not window._busy)
+    window.search_changed(posts.Search(exclude=["Praktikum"]))
+    window.keeper.flush()
+    told = []
+    monkeypatch.setattr(gui.messagebox, "showinfo", lambda _t, text: told.append(text))
+
+    def broken(*_args):
+        raise StoreError("hors service")
+    with monkeypatch.context() as patch:
+        patch.setattr(userdata, "open_store", broken)
+        window.keeper.ready = False
+        window.load_data()
+        assert run_until(window, lambda: "hors service" in window.log.get("1.0", "end"))
+        window.open_settings(searchpages.SearchPage)
+        assert told and not any(isinstance(w, settings.SettingsWindow)
+                                for w in window.winfo_children())
+        assert run_until(window, lambda: not window.loading)
+    window.load_data()  # the database answers again
+    assert run_until(window, lambda: window.keeper.ready)
+    assert window.search.exclude == ["Praktikum"]
+
+
+def test_the_user_may_stay_if_changes_are_not_written(window, monkeypatch):
+    run_until(window, lambda: window.keeper.ready and not window._busy)
+    asked = []
+    monkeypatch.setattr(gui.messagebox, "askyesno", lambda _t, text, **_k: asked.append(text))
+    with monkeypatch.context() as patch:
+        patch.setattr(window.keeper, "waiting", lambda: True)
+        patch.setattr(window.keeper, "flush", lambda: 1 / 0)
+        window.close()
+    assert len(asked) == 1 and window.winfo_exists()
 
 
 def test_canton_chooses_the_document(window):
@@ -135,6 +195,7 @@ def test_month_is_generated_signed_and_prepared(window, tmp_path, monkeypatch):
     window.folder_btn.invoke()
     assert opened == [tmp_path / "PDF"]
     window.prepare_jobroom()
+    assert run_until(window, lambda: not window._busy)
     assert jobroom.prepared()["month"] == "2026-12"
 
 
@@ -575,7 +636,8 @@ def searching(window, monkeypatch):
         say("lu")
         return found_posts()
     monkeypatch.setattr(sources, "read_all", read_all)
-    run_until(window, lambda: window.tree.get_children() and not window._busy)
+    run_until(window, lambda: window.tree.get_children() and window.keeper.ready
+              and not window._busy)
     return window, calls
 
 
@@ -632,7 +694,8 @@ def test_posts_are_searched_kept_and_applied_to(searching, monkeypatch):
     assert run_until(window, lambda: titles(dialog) == [])  # no longer to be done
     window.tabs.select(0)
     window.update()
-    assert posts.PostBox.load().seen
+    window.keeper.flush()
+    assert at_next_start().box.seen
 
 
 def test_new_posts_are_announced_once(searching):
@@ -655,7 +718,8 @@ def test_new_posts_are_announced_once(searching):
     run_until(window, lambda: not window._busy)
     assert len(calls) == 1
     assert [m.version.title for m in window.matches()] == ["Documentaliste"]
-    assert posts.Search.from_config(config.load_config()).cantons == ["GE"]
+    window.keeper.flush()
+    assert at_next_start().search.cantons == ["GE"]
 
 
 def test_an_empty_list_says_why(searching):
@@ -795,7 +859,8 @@ def test_sites_are_added_changed_and_removed(searching, monkeypatch):
     sites.remove()
     dialog.save()
     assert closed(window, dialog)
-    saved = posts.Search.from_config(config.load_config())
+    window.keeper.flush()
+    saved = at_next_start().search
     assert saved.sites == [] and saved.words == ["RFID"]
     # Its posts go with it, and nothing has to be read again.
     assert "x" not in window.box.posts and len(calls) == 2
@@ -851,7 +916,8 @@ def test_profile_sorts_the_posts_and_an_ai_judges_them(searching, monkeypatch):
     window.show_by_profile(True)  # the box was ticked
     values = [dialog.tree.item(row, "values") for row in dialog.tree.get_children()]
     assert values[0][2] == "Juriste" and int(values[0][0]) >= profiles.GOOD
-    assert posts.Search.from_config(config.load_config()).by_profile
+    window.keeper.flush()
+    assert at_next_start().search.by_profile
 
     page.prepare()
     jobs = json.loads((profiles.ai_folder() / "jobs.json").read_text(encoding="utf-8"))["jobs"]
@@ -903,9 +969,11 @@ def test_the_chat_of_an_ai_is_opened(searching, monkeypatch):
     assert opened[1:] == ["https://ai.example.org/new"]
     left = chatbots.waiting()
     assert left["folder"] == str(profiles.ai_folder()) and left["files"] == list(profiles.AI_FILES)
-    assert config.load_config()["chatbots"] == ["https://ai.example.org/new"]
+    window.keeper.flush()
+    assert at_next_start().settings["chatbots"] == ["https://ai.example.org/new"]
     page.remove_bot()
-    assert page.bot_box.get() == "Euria" and not config.load_config()["chatbots"]
+    window.keeper.flush()
+    assert page.bot_box.get() == "Euria" and not at_next_start().settings["chatbots"]
     page.bot_box.current(1)
     page.choose_bot()
     assert "Claude" in page.open_btns[0].cget("text")

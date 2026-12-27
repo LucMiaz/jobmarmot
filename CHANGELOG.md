@@ -3,6 +3,22 @@
 All notable changes to JobMarmot are listed here, newest first. Versions
 follow [semantic versioning](https://semver.org/).
 
+## 1.9 (2026-12-27)
+
+### Added
+- **Settings → Data storage…** (before: **Database…**) switches between a database and CSV
+  files at any time. It copies all data to the new storage if you wish, and never deletes the old
+  one.
+
+### Changed
+- All your data are now in the storage you chose: besides the applications also the job posts, your
+  decisions, your profile, the opinions of an AI, the search criteria and the month prepared for the
+  Job-Room. A database has a table for each, listed under
+  [Storage](https://jobmarmot.readthedocs.io/en/latest/storage.html). With CSV, each is a file.
+- At the first start, the JSON files of version 1.8 are taken over and moved to the folder
+  `before-1.9` of the settings. Several computers with the same database now share these data.
+- **Open the profile** shows a copy. Take it back with **Choose a file…** after a change.
+
 ## 1.8 (2026-12-27)
 
 ### Added

@@ -117,7 +117,5 @@ block, go back to JobMarmot and click the button that takes it:
 
 If they ask for a change later, give the whole JSON again, not only the part that changed.
 
-An AI working on the computer can save the file directly as `profile.json` in the settings folder:
-`%APPDATA%\JobMarmot` on Windows, `~/Library/Application Support/JobMarmot` on macOS,
-`~/.config/JobMarmot` on Linux. JobMarmot reads it at its next start. Never overwrite an existing
-profile without asking.
+An AI working on the computer can save the file where the person wants it, and ask them to take it
+with the button for a file. It must not write into the data of JobMarmot itself.

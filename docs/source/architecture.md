@@ -70,6 +70,16 @@ just opened, and which files the user should add. The extension asks the bridge 
 `lib/chat.js` finds the message field by what it is and not by the site. Adding the files and sending the
 message is left to the user, so no document passes through the extension.
 
+## Data in the storage
+
+`storage/tables.py` lists the tables, the same for every back end. `userdata.py` turns the objects of
+the application into rows and back. Its `Keeper` reads everything once after the start, then writes only
+the rows that have changed, in a thread, so that a slow server never blocks the window. Until the data
+were read it writes nothing: an unreachable database must not be replaced by empty lists. The bridge
+opens only the table it needs.
+
+A new kind of data is a new `Table`, a function that makes its rows, and a line in `_data`.
+
 ## Drafts
 
 Browsers destroy the popup without telling it. The popup therefore sends the whole form
@@ -94,7 +104,7 @@ form in another language is matched with the French one field by field, by posit
 
 ## Job-Room
 
-`jobroom.py` writes the month to `jobroom.json`; the bridge gives it to the extension, and
+`jobroom.py` writes the month to the storage; the bridge gives it to the extension, and
 `lib/jobroom.js` fills the open form. The fields are found by the stable part of
 their names on the website. After a redesign of the site, a field that is not found is
 listed for the user, never guessed, and `lib/jobroom.js` is the only file to correct. The
@@ -110,7 +120,7 @@ download. It does not protect against someone who can publish releases in the re
 
 Write a sub-class of {py:class}`jobmarmot.storage.base.Store`, add it to
 `open_store` and to `config.BACKENDS`, and to the `opener` fixture of
-`tests/test_storage.py`, which runs every storage through the same tests.
+`tests/conftest.py`, which runs every storage through the same tests.
 
 ## Adding a site
 
