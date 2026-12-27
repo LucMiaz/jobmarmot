@@ -3,6 +3,17 @@
 All notable changes to JobMarmot are listed here, newest first. Versions
 follow [semantic versioning](https://semver.org/).
 
+## 1.10 (2026-12-27)
+
+### Added
+- **Job posts → Letters for the posts kept…** gives the posts you kept to an AI of your choice, with
+  instructions to adapt your cover letter to each of them. Tick the posts, open the AI and
+  add your letter. The same window opens from the tab of the posts, under **Kept**.
+
+### Changed
+- The tables of a new database are named `jobmarmot_…`. They were named `orp_…`, after the form.
+  An existing database keeps its names.
+
 ## 1.9 (2026-12-27)
 
 ### Added

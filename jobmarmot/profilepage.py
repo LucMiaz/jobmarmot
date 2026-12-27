@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import datetime as dt
 import tkinter as tk
-import webbrowser
 from collections.abc import Callable
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
@@ -172,19 +171,10 @@ class ProfilePage(Page):
 
     def _open_chat(self, text: str, folder: Path | None = None, files: tuple[str, ...] = ()):
         """Open the chat, with a text that waits for the extension."""
-        bot = chatbots.chosen(self.app.cfg)
         try:
-            chatbots.leave(bot, text, folder, files)
+            self._tell(self.app.open_chat(text, folder, files))
         except OSError as exc:
             self._tell(str(exc), bad=True)
-            return
-        # For a browser without the extension.
-        self.clipboard_clear()
-        self.clipboard_append(text)
-        self._tell(tr("Sur la page de {name}, connectez-vous si nécessaire, puis cliquez sur le "
-                      "bouton JobMarmot du navigateur. Sans l'extension, collez le texte, qui est "
-                      "déjà copié. Ajoutez ensuite les fichiers.").format(name=bot.name))
-        webbrowser.open(bot.url)
 
     def open_for_profile(self):
         """Open the chat to make a profile. The user adds the documents there."""

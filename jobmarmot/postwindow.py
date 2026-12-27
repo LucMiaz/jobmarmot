@@ -16,6 +16,7 @@ from urllib.parse import urlsplit
 
 from . import posts, theme
 from .i18n import mark, tr
+from .letterpage import LettersPage
 from .profilepage import KIND_NAMES, ProfilePage
 from .searchpages import SearchPage
 
@@ -75,6 +76,8 @@ class PostsPanel(ttk.Frame):
                 ("back", tr("Remettre à voir"), lambda: self._decide(self.app.box.put_back))):
             self.buttons[name] = ttk.Button(foot, text=label, command=command)
             self.buttons[name].pack(side="left", **pad)
+        self.letters_btn = ttk.Button(foot, text=tr("Lettres avec une IA") + "…",
+                                      command=lambda: self.app.open_settings(LettersPage))
         self.buttons["applied"] = ttk.Button(foot, text=tr("J'ai postulé…"),
                                              style="Accent.TButton", command=self.applied)
         self.buttons["applied"].pack(side="right", **pad)
@@ -168,6 +171,11 @@ class PostsPanel(ttk.Frame):
         if rows:
             self.tree.selection_set(same or rows[:1])
             self.tree.see((same or rows)[0])
+        # Letters are for the posts kept, so the button is not in the way elsewhere.
+        if self.view.get() == "kept" and lists["kept"]:
+            self.letters_btn.pack(side="left", padx=4, pady=4)
+        else:
+            self.letters_btn.pack_forget()
         self._show()
         self._status()
 

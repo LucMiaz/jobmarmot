@@ -34,11 +34,6 @@ class Table:
     numbers: frozenset[str] = frozenset()
     longs: frozenset[str] = frozenset()
 
-    @property
-    def sql_name(self) -> str:
-        """The name in a database, which may hold tables of other programs."""
-        return f"orp_{self.name}"
-
     def clean(self, row: dict) -> dict[str, str]:
         """A row as every back end gives it back.
 

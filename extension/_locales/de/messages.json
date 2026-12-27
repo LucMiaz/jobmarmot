@@ -587,5 +587,11 @@
   },
   "chatFolderHelp": {
     "message": "Fügen Sie ihn unter Windows im Fenster zum Hinzufügen von Dateien als Dateinamen ein und drücken Sie die Eingabetaste. Der Ordner öffnet sich dann."
+  },
+  "chatLetter": {
+    "message": "Fügen Sie auch Ihr Bewerbungsschreiben hinzu, am besten als Word-Datei, und auf Wunsch Ihren Lebenslauf."
+  },
+  "chatLetterHelp": {
+    "message": "Lesen Sie die Nachricht und senden Sie sie selbst. Lesen Sie jedes Schreiben, bevor Sie es verwenden."
   }
 }

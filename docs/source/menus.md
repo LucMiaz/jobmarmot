@@ -45,6 +45,8 @@ sides, and how to name the letters.
   pages and RSS feeds of your own, see [Sites](search.md#sites).
 - **Profile and matching…**: compares the posts with your qualifications, alone or with the help
   of an AI, see [Matching with your profile](search.md#profile).
+- **Letters for the posts kept…**: has an AI adapt your cover letter to each post you kept, see
+  [Cover letters](search.md#letters).
 - **Search every day**: when ticked, reads the sites the first time JobMarmot opens each day.
   Nothing is read as long as you have given no words.
 

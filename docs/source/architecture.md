@@ -61,8 +61,9 @@ in `FIELDS` of `moresites.py`, where it stays unticked; `Listing` reads the page
 with nothing more than its address and the form of its links.
 
 `profiles.py` compares the posts with the profile of the user and exchanges files with an AI;
-`profilepage.py` is its window. JobMarmot never calls an AI. The two texts of `data/ai/` are the
-instructions for it: change them together with what `Profile.from_text`, `export` and `read_notes`
+`profilepage.py` is its window. `coverletters.py` and `letterpage.py` do the same for cover letters.
+JobMarmot never calls an AI. The texts of `data/ai/` are the
+instructions for it: change them together with what `Profile.from_text`, both functions `export` and `read_notes`
 read and write.
 
 `chatbots.py` holds the chats proposed, and notes in `chat.json` which text belongs into the one

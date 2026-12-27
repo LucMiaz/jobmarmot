@@ -587,5 +587,11 @@
   },
   "chatFolderHelp": {
     "message": "Sous Windows, collez-le comme nom de fichier dans la fenêtre d'ajout de fichiers, puis appuyez sur Entrée. Le dossier s'ouvre alors."
+  },
+  "chatLetter": {
+    "message": "Ajoutez aussi votre lettre de motivation, de préférence en Word, et votre CV si vous le souhaitez."
+  },
+  "chatLetterHelp": {
+    "message": "Lisez le message et envoyez-le vous-même. Relisez chaque lettre avant de l'utiliser."
   }
 }

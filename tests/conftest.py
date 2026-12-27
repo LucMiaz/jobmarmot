@@ -7,6 +7,7 @@ import pytest
 
 from jobmarmot import i18n
 from jobmarmot.storage import open_store
+from jobmarmot.storage.sql import OLD_PREFIX, PREFIX
 from jobmarmot.storage.tables import TABLES
 
 
@@ -31,7 +32,8 @@ def opener(request, tmp_path):
         settings, password = server(kind)
         with open_store(settings, password) as store:
             for table in TABLES:
-                store._run(f"DROP TABLE IF EXISTS {table.sql_name}")
+                for prefix in (PREFIX, OLD_PREFIX):
+                    store._run(f"DROP TABLE IF EXISTS {prefix}{table.name}")
             store._commit()
     return lambda: open_store(settings, password)
 

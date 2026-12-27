@@ -18,6 +18,7 @@ import sys
 import threading
 import traceback
 import webbrowser
+from collections.abc import Sequence
 from pathlib import Path
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
@@ -28,6 +29,7 @@ from . import (__version__, browsers, chatbots, config, documents, fonts, form, 
 from .dialogs import MappingWindow, SignatureWindow
 from .editor import STATUS_LABELS, EditWindow
 from .i18n import mark, tr
+from .letterpage import LettersPage
 from .models import (
     APP_NAME,
     EXAMPLE_SOURCE,
@@ -69,7 +71,7 @@ ASSISTANT_PAGES = (settings.LanguagePage, settings.FilesPage, settings.PersonPag
                    settings.StoragePage, SearchPage, SitesPage, settings.BrowserPage)
 
 #: Pages that change what is in the storage.
-DATA_PAGES = (SearchPage, SitesPage, ProfilePage)
+DATA_PAGES = (SearchPage, SitesPage, ProfilePage, LettersPage)
 
 
 class App(tk.Tk):
@@ -198,6 +200,8 @@ class App(tk.Tk):
                             command=lambda: self.open_settings(SitesPage))
         entries.add_command(label=tr(ProfilePage.TITLE) + "…",
                             command=lambda: self.open_settings(ProfilePage))
+        entries.add_command(label=tr(LettersPage.TITLE) + "…",
+                            command=lambda: self.open_settings(LettersPage))
         entries.add_checkbutton(label=tr("Chercher chaque jour"), variable=self.daily_search,
                                 command=self._persist)
 
@@ -1159,6 +1163,35 @@ class App(tk.Tk):
 
     def _keep_chatbots(self, bots: list[chatbots.Chatbot]):
         self.remember(chatbots=[b.url for b in bots if b not in chatbots.CHATBOTS])
+
+    def open_chat(self, text: str, folder: Path | None = None, files: Sequence[str] = (),
+                  letter: bool = False) -> str:
+        """Open the chosen chat, with a text that waits there for the extension.
+
+        Parameters
+        ----------
+        text, folder, files, letter
+            See :func:`jobmarmot.chatbots.leave`.
+
+        Returns
+        -------
+        str
+            What the user has to do now.
+
+        Raises
+        ------
+        OSError
+            If the text cannot be left for the extension.
+        """
+        bot = chatbots.chosen(self.cfg)
+        chatbots.leave(bot, text, folder, files, letter)
+        # For a browser without the extension.
+        self.clipboard_clear()
+        self.clipboard_append(text)
+        webbrowser.open(bot.url)
+        return tr("Sur la page de {name}, connectez-vous si nécessaire, puis cliquez sur le "
+                  "bouton JobMarmot du navigateur. Sans l'extension, collez le texte, qui est "
+                  "déjà copié. Ajoutez ensuite les fichiers.").format(name=bot.name)
 
     def open_path(self, path: Path):
         """Open a file or a folder with the program of the system."""

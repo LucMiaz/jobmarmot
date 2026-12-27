@@ -587,5 +587,11 @@
   },
   "chatFolderHelp": {
     "message": "On Windows, paste it as the file name in the window for adding files, and press Enter. The folder then opens."
+  },
+  "chatLetter": {
+    "message": "Also add your cover letter, best as a Word file, and your CV if you like."
+  },
+  "chatLetterHelp": {
+    "message": "Read the message and send it yourself. Read every letter before you use it."
   }
 }

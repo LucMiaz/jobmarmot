@@ -543,5 +543,13 @@
  "Vos derniers changements n'ont pas pu être enregistrés. {error}\n\nQuitter quand même ?": "Ihre letzten Änderungen konnten nicht gespeichert werden. {error}\n\nTrotzdem beenden?",
  "Actuellement: {place}": "Zurzeit: {place}",
  "Vos annonces, votre profil et vos critères n'ont pas pu être lus. {error}": "Ihre Stelleninserate, Ihr Profil und Ihre Kriterien konnten nicht gelesen werden. {error}",
- "L'ancien stockage n'est jamais effacé. Si le nouveau contient déjà des données, elles sont complétées.": "Der alte Speicher wird nie gelöscht. Enthält der neue schon Daten, werden sie ergänzt."
+ "L'ancien stockage n'est jamais effacé. Si le nouveau contient déjà des données, elles sont complétées.": "Der alte Speicher wird nie gelöscht. Enthält der neue schon Daten, werden sie ergänzt.",
+ "Vous n'avez pas encore gardé d'annonce. Cliquez sur « Garder » dans l'onglet des annonces trouvées.": "Sie haben noch kein Inserat behalten. Klicken Sie im Tab der gefundenen Stellen auf «Behalten».",
+ "Une IA de votre choix adapte votre lettre de motivation à chaque annonce cochée. JobMarmot prépare les annonces et les instructions. Vous ajoutez votre lettre, relisez le résultat et envoyez vous-même.": "Eine KI Ihrer Wahl passt Ihr Bewerbungsschreiben an jedes angekreuzte Inserat an. JobMarmot bereitet die Inserate und die Anleitung vor. Sie fügen Ihr Schreiben hinzu, prüfen das Ergebnis und versenden es selbst.",
+ "L'IA reçoit les annonces cochées et votre profil, sans votre nom. Elle voit aussi la lettre et le CV que vous ajoutez. Vous choisissez l'IA sous « Profil et comparaison… ».": "Die KI erhält die angekreuzten Inserate und Ihr Profil, ohne Ihren Namen. Sie sieht auch das Schreiben und den Lebenslauf, die Sie hinzufügen. Sie wählen die KI unter «Profil und Vergleich…».",
+ "Lettres avec une IA": "Schreiben mit einer KI",
+ "Suivez les instructions du fichier INSTRUCTIONS.md pour adapter ma lettre de motivation à chaque annonce de kept_posts.json. J'ajoute ma lettre et, si possible, mon CV.": "Folgen Sie der Anleitung in der Datei INSTRUCTIONS.md, um mein Bewerbungsschreiben an jedes Inserat in kept_posts.json anzupassen. Ich füge mein Schreiben und wenn möglich meinen Lebenslauf hinzu.",
+ "Lettres pour les annonces gardées": "Schreiben für die behaltenen Stellen",
+ "Tout cocher ou décocher": "Alle an- oder abwählen",
+ "{n} annonce(s) préparée(s). Donnez à votre IA les fichiers du dossier et votre lettre de motivation, et demandez-lui de suivre « INSTRUCTIONS.md ».": "{n} Inserat(e) vorbereitet. Geben Sie Ihrer KI die Dateien des Ordners und Ihr Bewerbungsschreiben, und bitten Sie sie, «INSTRUCTIONS.md» zu befolgen."
 }

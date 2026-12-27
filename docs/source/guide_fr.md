@@ -73,6 +73,22 @@ Les annonces reçoivent alors de 0 à 100 points et les meilleures viennent en p
 fait cela seul, en comptant des mots. Pour un avis plus fin, cliquez sur **Ouvrir** sous *Avis d'une
 IA*, puis sur le bouton de l'extension, et ajoutez les quatre fichiers qu'elle nomme. Copiez la réponse et cliquez sur **Coller la réponse**.
 
+### Adapter votre lettre de motivation
+
+**Annonces → Lettres pour les annonces gardées…** demande à votre IA d'adapter votre lettre à chaque
+annonce que vous avez gardée.
+
+![Lettres pour les annonces gardées](images/letters_fr.png)
+
+1. Cochez les annonces voulues. La première à se fermer est en haut.
+2. Cliquez sur **Ouvrir** suivi du nom de votre IA, puis sur le bouton de l'extension dans la page.
+3. Ajoutez les fichiers nommés, votre lettre de motivation, de préférence en Word, et votre CV si
+   vous le souhaitez. Envoyez.
+
+L'IA demande d'abord ce qui manque, puis montre une première lettre et attend votre avis. Ses
+instructions lui interdisent d'inventer quoi que ce soit sur vous. Relisez tout de même chaque
+lettre avant de l'envoyer.
+
 Sans l'extension, cliquez sur **Copier les instructions** ou **Voir les fichiers**, et donnez le tout à
 votre IA vous-même. Pour une autre IA, tapez l'adresse de son chat et cliquez sur **Ajouter**.
 
@@ -174,6 +190,8 @@ Fermez l'Excel avant d'utiliser ce menu, car JobMarmot y écrit.
   supprimez vos propres pages web et flux RSS.
 - **Profil et comparaison…**: compare les annonces avec vos qualifications, seul ou avec l'aide
   d'une IA.
+- **Lettres pour les annonces gardées…**: fait adapter votre lettre de motivation par une IA à
+  chaque annonce gardée.
 - **Chercher chaque jour**: si la case est cochée, lit les sites à la première ouverture de la
   journée. Rien n'est lu tant que vous n'avez pas indiqué de mots.
 

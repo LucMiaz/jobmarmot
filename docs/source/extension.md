@@ -77,12 +77,12 @@ If fields stay empty, please open an issue.
 (chat)=
 ## Filling the chat of an AI
 
-Under **Job posts → Profile and matching…**, the application opens the chat of your AI. Sign in there if
+Under **Job posts → Profile and matching…** or **Letters for the posts kept…**, the application opens the chat of your AI. Sign in there if
 necessary, then click the button of the extension. It inserts the text and says which files to add: your
-CV and cover letters for a profile, or the four files that the application has prepared. It adds no file
+CV and cover letters for a profile, or the files that the application has prepared. It adds no file
 and never sends the message.
 
-For the four files, **Copy the folder** copies the place where they are. On Windows, paste it as the file
+For these files, **Copy the folder** copies the place where they are. On Windows, paste it as the file
 name in the window for adding files and press Enter: the folder opens.
 
 This works for an hour after you opened the chat from JobMarmot, and only on its site. Many AIs take

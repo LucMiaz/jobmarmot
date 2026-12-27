@@ -361,7 +361,8 @@ def ai_folder() -> Path:
     return config_dir() / "ai"
 
 
-def _write(path: Path, data) -> None:
+def write_json(path: Path, data) -> None:
+    """Write a file for an AI in one step, creating its folder."""
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".tmp")
     tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
@@ -371,12 +372,13 @@ def _write(path: Path, data) -> None:
 def write_copy(profile: Profile) -> Path:
     """Write the profile for the user to read or change, and return the file."""
     path = ai_folder() / "profile.json"
-    _write(path, profile.as_data())
+    write_json(path, profile.as_data())
     return path
 
 
 def instructions(name: str) -> str:
-    """The instructions for an AI, ``"cv_to_profile"`` or ``"match_jobs"``."""
+    """The instructions for an AI, ``"cv_to_profile"``, ``"match_jobs"`` or
+    ``"cover_letters"``."""
     return (AI_DIR / f"{name}.md").read_text(encoding="utf-8")
 
 
@@ -417,11 +419,11 @@ def export(profile: Profile, found: Iterable[Match], apps: Iterable[Application]
             "words_found": [*hit.in_title, *hit.in_text], "basic_score": fit.score,
             "text_complete": hit.post.complete and bool(version.text or version.description),
             "text": (version.description or version.text)[:6000]})
-    _write(folder / "profile.json", profile.as_data())
-    _write(folder / "jobs.json", {
+    write_json(folder / "profile.json", profile.as_data())
+    write_json(folder / "jobs.json", {
         "format": "jobmarmot-jobs", "version": 1, "date": today, "answer_language": language,
         "posts_read": read, "jobs": jobs})
-    _write(folder / "applications.json", {
+    write_json(folder / "applications.json", {
         "format": "jobmarmot-applications", "version": 1, "date": today, "applications": [
             {"date": a.date.isoformat() if a.date else None, "title": a.title,
              "company": a.company, "result": a.result} for a in apps]})

@@ -234,13 +234,15 @@ def test_chat_receives_the_text(chrome, tmp_path, query, posts):
     """Adding the files and sending the message are left to the user."""
     address = f"http://chat.example.org:{chrome.pages_port}/chat.html{query}"
     chatbots.leave(chatbots.Chatbot("Exemple", address), "Première ligne\nDeuxième ligne",
-                   *([tmp_path, ["jobs.json"]] if posts else []))
+                   *([tmp_path, ["jobs.json"], True] if posts else []))
     tab, popup = chrome.popup(address)
     assert wait_for(lambda: tab.run("return window.text")) == "Première ligne\nDeuxième ligne"
     assert not tab.run("return window.sent")
     view = wait_for(lambda: popup.run("return document.querySelector('#chat-messages .good')"
                                       " && document.getElementById('chat-view').innerText"))
     assert ("jobs.json" in view) == (str(tmp_path) in view) == posts
+    # The letter to adapt is asked for only then.
+    assert popup.run("return document.getElementById('chat-letter').hidden") != posts
 
 
 def test_chat_without_a_field(chrome):

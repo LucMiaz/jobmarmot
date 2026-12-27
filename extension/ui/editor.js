@@ -531,6 +531,9 @@ async function openChat(tab, chat) {
   $("chat-files").textContent = chat.folder ? t("chatFiles", chat.files.join(", ")) : t("chatDocuments");
   $("chat-folder").hidden = !chat.folder;
   $("chat-path").textContent = chat.folder;
+  $("chat-letter").hidden = !chat.letter;
+  // Letters are for the user; the other answers go back to the application.
+  $("chat-help").textContent = t(chat.letter ? "chatLetterHelp" : "chatHelp");
   $("chat-copy").addEventListener("click", async () => {
     await navigator.clipboard.writeText(chat.folder);
     $("chat-copy").textContent = t("chatCopied");

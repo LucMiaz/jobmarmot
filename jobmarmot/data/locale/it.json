@@ -543,5 +543,13 @@
  "Vos derniers changements n'ont pas pu être enregistrés. {error}\n\nQuitter quand même ?": "Non è stato possibile salvare le Sue ultime modifiche. {error}\n\nUscire comunque?",
  "Actuellement: {place}": "Attualmente: {place}",
  "Vos annonces, votre profil et vos critères n'ont pas pu être lus. {error}": "Non è stato possibile leggere i Suoi annunci, il Suo profilo e i Suoi criteri. {error}",
- "L'ancien stockage n'est jamais effacé. Si le nouveau contient déjà des données, elles sont complétées.": "Il vecchio archivio non viene mai cancellato. Se il nuovo contiene già dei dati, vengono completati."
+ "L'ancien stockage n'est jamais effacé. Si le nouveau contient déjà des données, elles sont complétées.": "Il vecchio archivio non viene mai cancellato. Se il nuovo contiene già dei dati, vengono completati.",
+ "Vous n'avez pas encore gardé d'annonce. Cliquez sur « Garder » dans l'onglet des annonces trouvées.": "Non ha ancora conservato nessun annuncio. Clicchi su «Conserva» nella scheda degli annunci trovati.",
+ "Une IA de votre choix adapte votre lettre de motivation à chaque annonce cochée. JobMarmot prépare les annonces et les instructions. Vous ajoutez votre lettre, relisez le résultat et envoyez vous-même.": "Un'IA di Sua scelta adatta la Sua lettera di motivazione a ogni annuncio spuntato. JobMarmot prepara gli annunci e le istruzioni. Lei aggiunge la Sua lettera, rilegge il risultato e lo invia.",
+ "L'IA reçoit les annonces cochées et votre profil, sans votre nom. Elle voit aussi la lettre et le CV que vous ajoutez. Vous choisissez l'IA sous « Profil et comparaison… ».": "L'IA riceve gli annunci spuntati e il Suo profilo, senza il Suo nome. Vede anche la lettera e il CV che Lei aggiunge. Sceglie l'IA in «Profilo e confronto…».",
+ "Lettres avec une IA": "Lettere con un'IA",
+ "Suivez les instructions du fichier INSTRUCTIONS.md pour adapter ma lettre de motivation à chaque annonce de kept_posts.json. J'ajoute ma lettre et, si possible, mon CV.": "Segua le istruzioni del file INSTRUCTIONS.md per adattare la mia lettera di motivazione a ogni annuncio di kept_posts.json. Aggiungo la mia lettera e, se possibile, il mio CV.",
+ "Lettres pour les annonces gardées": "Lettere per gli annunci conservati",
+ "Tout cocher ou décocher": "Spuntare tutto o niente",
+ "{n} annonce(s) préparée(s). Donnez à votre IA les fichiers du dossier et votre lettre de motivation, et demandez-lui de suivre « INSTRUCTIONS.md ».": "{n} annuncio/i preparato/i. Dia alla Sua IA i file della cartella e la Sua lettera di motivazione, e le chieda di seguire «INSTRUCTIONS.md»."
 }

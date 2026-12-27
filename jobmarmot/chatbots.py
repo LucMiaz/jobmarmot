@@ -111,7 +111,8 @@ def _path() -> Path:
     return config_dir() / "chat.json"
 
 
-def leave(bot: Chatbot, text: str, folder: Path | None = None, files: Iterable[str] = ()) -> None:
+def leave(bot: Chatbot, text: str, folder: Path | None = None, files: Iterable[str] = (),
+          letter: bool = False) -> None:
     """Note what the extension is to put into the chat, in place of what waited before.
 
     Parameters
@@ -125,6 +126,8 @@ def leave(bot: Chatbot, text: str, folder: Path | None = None, files: Iterable[s
         CV and cover letters.
     files : iterable of str
         Their names, to show them.
+    letter : bool, default False
+        Whether the user should also add the cover letter to adapt.
 
     Raises
     ------
@@ -136,7 +139,8 @@ def leave(bot: Chatbot, text: str, folder: Path | None = None, files: Iterable[s
     tmp = path.with_suffix(".tmp")
     tmp.write_text(json.dumps({
         "id": uuid.uuid4().hex, "time": time.time(), "url": bot.url, "name": bot.name,
-        "text": text, "folder": str(folder) if folder else "", "files": list(files)},
+        "text": text, "folder": str(folder) if folder else "", "files": list(files),
+        "letter": letter},
         ensure_ascii=False), encoding="utf-8")
     os.replace(tmp, path)
 
@@ -147,7 +151,8 @@ def waiting() -> dict | None:
     Returns
     -------
     dict or None
-        ``id``, ``time``, ``url``, ``name``, ``text``, ``folder`` and ``files``, see :func:`leave`.
+        ``id``, ``time``, ``url``, ``name``, ``text``, ``folder``, ``files`` and
+        ``letter``, see :func:`leave`.
     """
     try:
         note = json.loads(_path().read_text(encoding="utf-8"))

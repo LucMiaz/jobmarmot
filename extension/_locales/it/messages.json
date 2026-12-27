@@ -587,5 +587,11 @@
   },
   "chatFolderHelp": {
     "message": "In Windows, lo incolli come nome del file nella finestra per aggiungere file e prema Invio. La cartella si apre."
+  },
+  "chatLetter": {
+    "message": "Aggiunga anche la Sua lettera di motivazione, preferibilmente in Word, e se vuole il Suo CV."
+  },
+  "chatLetterHelp": {
+    "message": "Legga il messaggio e lo invii Lei. Rilegga ogni lettera prima di usarla."
   }
 }

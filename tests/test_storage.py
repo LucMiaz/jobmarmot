@@ -15,9 +15,11 @@ from conftest import server
 from jobmarmot.models import RECORD_FIELDS
 from jobmarmot.storage import StoreError, open_store, sql
 from jobmarmot.storage.csvfile import CSVStore, format_csv, parse_csv
-from jobmarmot.storage.sql import TABLE
+from jobmarmot.storage.sql import OLD_PREFIX, PREFIX
 from jobmarmot.storage.tables import (APPLICATIONS, DECISIONS, JOBROOM, POST_TEXTS, PROFILE,
                                       SETTINGS, TABLES)
+
+TABLE = PREFIX + APPLICATIONS.name
 
 
 def test_round_trip(opener, record):
@@ -67,7 +69,7 @@ def test_uid_is_case_sensitive(opener):
 
 
 def test_quotes_are_data(opener, record):
-    title = "x'); DROP TABLE orp_applications; --"
+    title = "x'); DROP TABLE jobmarmot_applications; --"
     with opener() as store:
         uid = store.upsert({**record, "title": title})["uid"]
         assert store.get(uid)["title"] == title
@@ -82,6 +84,45 @@ def test_missing_column_is_added(tmp_path, record):
         store._commit()
     with open_store(settings) as store:
         assert store.list()[0]["date_hired"] == ""
+
+
+def names(store):
+    """The tables of JobMarmot in a database."""
+    query = ("SELECT name FROM sqlite_master WHERE type = 'table'" if "SQLite" in store.label
+             else "SELECT table_name FROM information_schema.tables")
+    return {n for n, in store._run(query).fetchall() if n.startswith((PREFIX, OLD_PREFIX))}
+
+
+def test_old_names_are_kept(opener, record, monkeypatch):
+    """A database made up to version 1.9 keeps its tables, a new one gets the new names."""
+    with opener() as store:
+        if isinstance(store, CSVStore):
+            pytest.skip("a CSV file has no such name")
+        assert names(store) == {TABLE}
+        store._run(f"DROP TABLE {TABLE}")
+        store._commit()
+    with monkeypatch.context() as patch:
+        patch.setattr(sql, "PREFIX", OLD_PREFIX)  # as version 1.9 did
+        with opener() as store:
+            store.upsert(record)
+    with opener() as store:
+        assert len(store.list()) == 1
+        store.replace(SETTINGS, [{"uid": "x", "content": "1"}])
+        assert names(store) == {"orp_applications", "orp_settings"}
+
+
+def test_an_older_version_does_not_hide_the_data(opener, record, monkeypatch):
+    """Version 1.9 opens a new database and adds its own empty table."""
+    with opener() as store:
+        if isinstance(store, CSVStore):
+            pytest.skip("a CSV file has no such name")
+        store.upsert(record)
+    with monkeypatch.context() as patch:
+        patch.setattr(sql, "PREFIX", OLD_PREFIX)
+        with opener() as store:
+            assert store.list() == []
+    with opener() as store:
+        assert len(store.list()) == 1
 
 
 def test_every_table_keeps_its_rows(opener):

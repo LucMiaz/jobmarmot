@@ -88,18 +88,21 @@ storage…**. Read only; JobMarmot may be writing at the same time.
   on Windows, `~/Library/Application Support/JobMarmot` on macOS and `~/.config/JobMarmot` on Linux.
   Open it with `file:…?mode=ro`.
 - **CSV files**: `postulations.csv` for the applications, and beside it one file for each other table,
-  such as `postulations_posts.csv` for `orp_posts`.
+  such as `postulations_posts.csv` for `jobmarmot_posts`.
 - **MariaDB or PostgreSQL**: ask the person for access. Do not look for a password, and do not ask
   for one.
 
+In a database first used with version 1.9 or older, the names of the tables start with `orp_` instead of
+`jobmarmot_`.
+
 | Table | Content |
 | --- | --- |
-| `orp_posts` | Every post by its `post_key`: `cantons`, `abroad`, `low`, `high` (workload), `published`, `closes`, `complete`; `listed` is 0 when the site no longer has it |
-| `orp_post_texts` | Its texts by `language`: `title`, `company`, `location`, `url`, `text`, `description`. `post_uid` is the `uid` of `orp_posts` |
-| `orp_post_decisions` | `decision` is `kept`, `dismissed` or empty; `seen` is the day the post was first shown. Do not judge dismissed posts |
-| `orp_ai_notes` | What an AI has said before |
-| `orp_applications` | Posts saved in the browser and applications, with `status` (`saved`, `applied`, `interview`, `hired`, `rejected`, `withdrawn`), `title`, `company`, `url`, `description`, `date_applied` |
+| `jobmarmot_posts` | Every post by its `post_key`: `cantons`, `abroad`, `low`, `high` (workload), `published`, `closes`, `complete`; `listed` is 0 when the site no longer has it |
+| `jobmarmot_post_texts` | Its texts by `language`: `title`, `company`, `location`, `url`, `text`, `description`. `post_uid` is the `uid` of `jobmarmot_posts` |
+| `jobmarmot_post_decisions` | `decision` is `kept`, `dismissed` or empty; `seen` is the day the post was first shown. Do not judge dismissed posts |
+| `jobmarmot_ai_notes` | What an AI has said before |
+| `jobmarmot_applications` | Posts saved in the browser and applications, with `status` (`saved`, `applied`, `interview`, `hired`, `rejected`, `withdrawn`), `title`, `company`, `url`, `description`, `date_applied` |
 
 - `config.json` in the settings folder holds personal settings that you do not need. Do not open it.
-- A useful extra is to look through `orp_posts` for posts that fit the profile but are missing
+- A useful extra is to look through `jobmarmot_posts` for posts that fit the profile but are missing
   in `jobs.json`, because no word matched. Add at most twenty, by their `post_key`.

@@ -64,6 +64,12 @@ Python modules
 .. automodule:: jobmarmot.searchpages
    :members:
 
+.. automodule:: jobmarmot.coverletters
+   :members:
+
+.. automodule:: jobmarmot.letterpage
+   :members:
+
 .. automodule:: jobmarmot.profiles
    :members:
 

@@ -8,6 +8,7 @@ import pytest
 
 from jobmarmot import i18n, posts, profiles
 from jobmarmot.models import Application
+from jobmarmot.storage.sql import PREFIX
 from jobmarmot.storage.tables import TABLES
 from jobmarmot.profiles import Item, Profile
 
@@ -143,7 +144,7 @@ def test_the_examples_of_the_instructions_can_be_read(name, read):
 def test_the_instructions_name_the_real_tables():
     text = profiles.instructions("match_jobs")
     for table in TABLES:
-        assert f"`{table.sql_name}`" in text or table.name in ("jobroom", "settings", "profile")
+        assert f"`{PREFIX}{table.name}`" in text or table.name in ("jobroom", "settings", "profile")
     assert "`postulations.sqlite3`" in text
 
 

@@ -19,8 +19,11 @@ from ..i18n import tr
 from .base import Store, StoreError
 from .tables import APPLICATIONS, Table
 
-#: Name of the table of the applications, in every database.
-TABLE = APPLICATIONS.sql_name
+#: Start of the names of the tables, since a database may hold those of other programs.
+PREFIX = "jobmarmot_"
+
+#: The same up to version 1.9. A database that has such tables keeps them.
+OLD_PREFIX = "orp_"
 
 #: Most rows, and about the most characters, in one statement. A server refuses a statement
 #: above some size (16 MB in MariaDB), and SQLite one with many parameters.
@@ -76,7 +79,9 @@ class SQLStore(Store):
 
     _db = None
     #: Name of the table in use, for the messages.
-    _name = TABLE
+    _name = PREFIX + APPLICATIONS.name
+    #: Start of the names of the tables in this database.
+    _prefix = PREFIX
 
     def __init__(self):
         #: Tables that were found or created since the store was opened.
@@ -160,30 +165,55 @@ class SQLStore(Store):
         makes the next attempt fail as well.
         """
         try:
+            self._prefix = self._find_prefix()
             self._use(APPLICATIONS)
         except BaseException:
             self.close()
             raise
+
+    def _find_prefix(self) -> str:
+        """Whether the database has tables named by this version or by an older one."""
+        denied = None
+        # The new name comes first: if version 1.9 opens a database made by this one, it adds
+        # empty tables of its own, which must not hide the data.
+        for prefix in (PREFIX, OLD_PREFIX):
+            self._name = prefix + APPLICATIONS.name
+            try:
+                self._probe(self._name).fetchall()
+                return prefix
+            except StoreError as exc:
+                # MariaDB does not tell an account limited to some tables that another one is
+                # missing, only that it is denied.
+                if self._code(exc.__cause__) in self.code_denied:
+                    denied = denied or exc
+                elif not self._is_missing(exc.__cause__):
+                    raise
+                self._rollback()
+        if denied:
+            raise denied
+        return PREFIX
+
+    def _probe(self, name: str):
+        """A cursor that has the columns of a table and no rows."""
+        return self._run(f"SELECT * FROM {name} WHERE 1 = 0",
+                         hint=f"GRANT ALL ON {name} TO {getattr(self, 'user', '')};")
 
     def _use(self, table: Table) -> str:
         """Get a table ready once, and return its name.
 
         The bridge only needs one or two of them, so the others do not make it slower.
         """
-        self._name = table.sql_name
+        self._name = self._prefix + table.name
         if table.name not in self._ready:
-            self._prepare_table(table)
+            self._prepare_table(table, self._name)
             self._ready.add(table.name)
-        return table.sql_name
+        return self._name
 
-    def _prepare_table(self, table: Table) -> None:
+    def _prepare_table(self, table: Table, name: str) -> None:
         """Create the table, or add the columns a newer version introduced."""
-        name = table.sql_name
-        probe = f"SELECT * FROM {name} WHERE 1 = 0"
         user = getattr(self, "user", "")
-        rights = f"GRANT ALL ON {name} TO {user};"
         try:
-            cur = self._run(probe, hint=rights)
+            cur = self._probe(name)
         except StoreError as exc:
             if not self._is_missing(exc.__cause__):
                 raise
@@ -194,7 +224,7 @@ class SQLStore(Store):
             columns = ", ".join(f"{f} {self._column_type(table, f)}" for f in table.fields)
             self._run(f"CREATE TABLE IF NOT EXISTS {name} ({columns}) {self.table_options}",
                       hint=f"GRANT ALL ON SCHEMA public TO {user};")
-            cur = self._run(probe, hint=rights)
+            cur = self._probe(name)
         present = {d[0].decode() if isinstance(d[0], bytes) else d[0] for d in cur.description}
         cur.fetchall()
         for f in table.fields:

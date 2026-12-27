@@ -123,6 +123,31 @@ of JobMarmot, which the AI may read but not change.
 
 An AI can be wrong. Read a post before you dismiss it.
 
+(letters)=
+### Cover letters for the posts kept
+
+An AI can adapt your cover letter to each post you kept. Open **Job posts → Letters for the posts
+kept…**, or click **Letters with an AI…** in the tab of the posts, under **Kept**.
+
+![Letters for the posts kept](images/letters.png)
+
+1. Tick the posts to write for. The first to close is at the top.
+2. Click **Open** with the name of your AI. JobMarmot prepares the texts of the posts, your profile if
+   there is one, and the instructions.
+3. On the page of the AI, click the button of the extension. Add the files it names, your cover
+   letter, best as a Word file, and your CV if you like. Then send the message.
+
+The instructions tell the AI to ask you first for what is missing, to keep your tone and layout, to
+write in the language of the post, and to invent nothing about you. It shows the first letter and waits
+for your opinion. With each letter it lists what you should check. Not every AI can make Word
+files; the others give the text to copy.
+
+If you save the letters in your folder for letters, **Import → Complete from the letters** finds the
+contact, reference and date in them.
+
+Read each letter before you send it: an AI can still get a fact wrong. Its provider sees everything
+you give it. Without the extension, click **Show the files** and add them yourself.
+
 ## Sites
 
 **Job posts → Sites and RSS feeds…** lists the sites that are read. Click the first column to

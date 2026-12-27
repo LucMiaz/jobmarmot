@@ -41,7 +41,8 @@ The [profile](search.md#profile) made from your CV is kept in the [storage](stor
 AI itself; it opens the page of the one you choose in your browser. If you give your CV or cover
 letters to an AI, its provider receives them as they are. The files of the folder `ai` hold the
 profile, the job posts, and the date, title, employer and result of your applications, but no name,
-contact, note or AVS number.
+contact, note or AVS number. The folder `ai-letters` holds the posts you ticked for a cover letter,
+as the employers published them, and the profile. The letter you add yourself holds your name and address.
 
 (removing-your-data)=
 ## Removing your data
@@ -49,7 +50,8 @@ contact, note or AVS number.
 Uninstalling keeps the data, so that a new version finds it. Delete the folder
 `%APPDATA%\JobMarmot` on Windows, `~/Library/Application Support/JobMarmot` on macOS or
 `~/.config/JobMarmot` on Linux, and the Excel and PDF files. If you chose CSV files or a server,
-delete the files or the tables `orp_…` there as well. Removing the extension
+delete the files or the tables `jobmarmot_…` (`orp_…` in
+older databases) there as well. Removing the extension
 deletes what it keeps in the browser. A database password is deleted in the password
 store of the system, under *JobMarmot*.
 

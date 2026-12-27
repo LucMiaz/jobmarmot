@@ -543,5 +543,13 @@
  "Vos derniers changements n'ont pas pu être enregistrés. {error}\n\nQuitter quand même ?": "Your last changes could not be saved. {error}\n\nQuit anyway?",
  "Actuellement: {place}": "At present: {place}",
  "Vos annonces, votre profil et vos critères n'ont pas pu être lus. {error}": "Your job posts, your profile and your criteria could not be read. {error}",
- "L'ancien stockage n'est jamais effacé. Si le nouveau contient déjà des données, elles sont complétées.": "The old storage is never deleted. If the new one already holds data, they are completed."
+ "L'ancien stockage n'est jamais effacé. Si le nouveau contient déjà des données, elles sont complétées.": "The old storage is never deleted. If the new one already holds data, they are completed.",
+ "Vous n'avez pas encore gardé d'annonce. Cliquez sur « Garder » dans l'onglet des annonces trouvées.": "You have not kept a post yet. Click “Keep” in the tab of the posts found.",
+ "Une IA de votre choix adapte votre lettre de motivation à chaque annonce cochée. JobMarmot prépare les annonces et les instructions. Vous ajoutez votre lettre, relisez le résultat et envoyez vous-même.": "An AI of your choice adapts your cover letter to each post you tick. JobMarmot prepares the posts and the instructions. You add your letter, check the result and send it yourself.",
+ "L'IA reçoit les annonces cochées et votre profil, sans votre nom. Elle voit aussi la lettre et le CV que vous ajoutez. Vous choisissez l'IA sous « Profil et comparaison… ».": "The AI receives the ticked posts and your profile, without your name. It also sees the letter and the CV you add. You choose the AI under “Profile and matching…”.",
+ "Lettres avec une IA": "Letters with an AI",
+ "Suivez les instructions du fichier INSTRUCTIONS.md pour adapter ma lettre de motivation à chaque annonce de kept_posts.json. J'ajoute ma lettre et, si possible, mon CV.": "Follow the instructions in the file INSTRUCTIONS.md to adapt my cover letter to each post of kept_posts.json. I am adding my letter and, if possible, my CV.",
+ "Lettres pour les annonces gardées": "Letters for the posts kept",
+ "Tout cocher ou décocher": "Tick or untick all",
+ "{n} annonce(s) préparée(s). Donnez à votre IA les fichiers du dossier et votre lettre de motivation, et demandez-lui de suivre « INSTRUCTIONS.md ».": "{n} post(s) prepared. Give your AI the files of the folder and your cover letter, and ask it to follow “INSTRUCTIONS.md”."
 }

@@ -946,7 +946,7 @@ def test_the_chat_of_an_ai_is_opened(searching, monkeypatch):
     """JobMarmot leaves the text for the extension, and opens the page."""
     window, _calls = searching
     opened = []
-    monkeypatch.setattr(profilepage.webbrowser, "open", opened.append)
+    monkeypatch.setattr(gui.webbrowser, "open", opened.append)
     search_for(window, "RFID")
     window.open_settings(profilepage.ProfilePage)
     page = next(w for w in window.winfo_children() if isinstance(w, settings.SettingsWindow)
@@ -977,3 +977,42 @@ def test_the_chat_of_an_ai_is_opened(searching, monkeypatch):
     page.bot_box.current(1)
     page.choose_bot()
     assert "Claude" in page.open_btns[0].cget("text")
+
+
+def test_letters_are_asked_for_the_posts_kept(searching, monkeypatch):
+    window, _calls = searching
+    opened = []
+    monkeypatch.setattr(gui.webbrowser, "open", opened.append)
+    monkeypatch.setattr(gui, "open_path", opened.append)
+    dialog = search_for(window, "RFID, Archiv*")
+
+    def page():
+        for old in window.winfo_children():
+            if isinstance(old, settings.SettingsWindow):
+                old.destroy()
+        window.menus["Annonces"].invoke("Lettres pour les annonces gardées…")
+        return next(w for w in window.winfo_children()
+                    if isinstance(w, settings.SettingsWindow)).page
+    empty = page()
+    assert empty.open_btn.instate(["disabled"]) and "Garder" in empty.message.cget("text")
+    assert not dialog.letters_btn.winfo_manager()
+    dialog.buttons["keep"].invoke()
+    dialog.buttons["keep"].invoke()
+    dialog.tabs["kept"].invoke()
+    assert dialog.letters_btn.winfo_manager()
+
+    letters = page()
+    assert len(letters.tree.get_children()) == 2
+    letters.toggle_all()
+    assert letters.open_btn.instate(["disabled"])
+    letters.toggle_all()
+    letters.toggle(letters.tree.get_children()[0])
+    letters.open_chat()
+    left = chatbots.waiting()
+    assert opened == ["https://euria.infomaniak.com/"] and left["letter"]
+    assert left["files"] == ["INSTRUCTIONS.md", "kept_posts.json"]  # there is no profile
+    data = json.loads((Path(left["folder"]) / "kept_posts.json").read_text(encoding="utf-8"))
+    assert [p["title"] for p in data["posts"]] == [
+        letters.tree.item(letters.tree.get_children()[1], "values")[1]]
+    letters.show_files()
+    assert opened[1:] == [Path(left["folder"])]

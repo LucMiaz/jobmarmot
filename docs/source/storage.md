@@ -103,25 +103,28 @@ or pretend to be the server and receive the password.
 Dates are of type `DATE` and numbers of type `INTEGER`; the other columns are texts. Each table has a
 column `uid` that identifies the row. The CSV files have the same columns.
 
+In a database first used with version 1.9 or older, the names start with `orp_` instead of
+`jobmarmot_`, for example `orp_posts`. JobMarmot keeps using them.
+
 | Table | CSV file | Content |
 | --- | --- | --- |
-| `orp_applications` | `postulations.csv` | Applications, and posts saved in the browser |
-| `orp_posts` | `…_posts.csv` | Posts read from the sites, and those you kept |
-| `orp_post_texts` | `…_post_texts.csv` | Their texts, one row for each language |
-| `orp_post_decisions` | `…_post_decisions.csv` | Posts you kept or dismissed, and when each was first shown |
-| `orp_ai_notes` | `…_ai_notes.csv` | What an AI has said about a post |
-| `orp_profile` | `…_profile.csv` | Your profile, one row for each occupation, skill or language |
-| `orp_jobroom` | `…_jobroom.csv` | The month prepared for the Job-Room |
-| `orp_settings` | `…_settings.csv` | Search criteria, sites and chats of an AI, as JSON |
+| `jobmarmot_applications` | `postulations.csv` | Applications, and posts saved in the browser |
+| `jobmarmot_posts` | `…_posts.csv` | Posts read from the sites, and those you kept |
+| `jobmarmot_post_texts` | `…_post_texts.csv` | Their texts, one row for each language |
+| `jobmarmot_post_decisions` | `…_post_decisions.csv` | Posts you kept or dismissed, and when each was first shown |
+| `jobmarmot_ai_notes` | `…_ai_notes.csv` | What an AI has said about a post |
+| `jobmarmot_profile` | `…_profile.csv` | Your profile, one row for each occupation, skill or language |
+| `jobmarmot_jobroom` | `…_jobroom.csv` | The month prepared for the Job-Room |
+| `jobmarmot_settings` | `…_settings.csv` | Search criteria, sites and chats of an AI, as JSON |
 
 For example, the posts you kept, with the opinion of an AI:
 
 ```sql
 SELECT t.title, t.company, p.closes, n.score
-FROM orp_post_decisions d
-JOIN orp_posts p ON p.uid = d.uid
-JOIN orp_post_texts t ON t.post_uid = p.uid
-LEFT JOIN orp_ai_notes n ON n.uid = p.uid
+FROM jobmarmot_post_decisions d
+JOIN jobmarmot_posts p ON p.uid = d.uid
+JOIN jobmarmot_post_texts t ON t.post_uid = p.uid
+LEFT JOIN jobmarmot_ai_notes n ON n.uid = p.uid
 WHERE d.decision = 'kept'
 ORDER BY p.closes;
 ```
