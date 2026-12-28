@@ -254,7 +254,7 @@ def test_form_is_filled(store, xlsx, record, tmp_path):
     sync_store(xlsx, store)
     apps, _ = workbook.load_workbook_data(xlsx)
     (pdf,) = form.generate_month_pdf(apps, {"name": "Test", "avs": "756.0000.0000.00"}, "2026-12",
-                                     tmp_path / "PDF", form.find_template())
+                                     tmp_path / "PDF", form.find_template(), editable=True)
     reader = PdfReader(pdf)
     fields = reader.get_fields()
     assert fields["jour-mois 1"]["/V"] == "0412"

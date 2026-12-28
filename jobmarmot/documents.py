@@ -95,7 +95,7 @@ def existing(out_dir: Path, month: str) -> list[Path]:
 
 def generate(document: Document, apps: list[Application], params: dict, month: str,
              out_dir: Path, with_annex: bool = True, signed: bool = False,
-             extra_dirs: list[Path] = ()) -> list[Path]:
+             extra_dirs: list[Path] = (), editable: bool = False) -> list[Path]:
     """Write one month as the chosen document.
 
     Parameters
@@ -106,6 +106,9 @@ def generate(document: Document, apps: list[Application], params: dict, month: s
         See :func:`jobmarmot.form.generate_month_pdf`.
     extra_dirs : list of pathlib.Path, optional
         Folders where a newer French form is looked for first.
+    editable : bool, default False
+        Whether the fields of a form can still be changed in a PDF reader. Otherwise the values are
+        printed on the page and the fields removed.
 
     Returns
     -------
@@ -134,14 +137,14 @@ def generate(document: Document, apps: list[Application], params: dict, month: s
         if received is not None and not received.exists():
             received = None
         return form.generate_month_pdf(apps, params, month, out_dir, found[0], with_annex,
-                                       document.name, found[1], signed, received)
+                                       document.name, found[1], signed, received, editable)
     own = next((f for f in pdfforms.saved_forms() if f.title == document.name), None)
     if own is None:
         raise FileNotFoundError(tr("{label}: formulaire introuvable.").format(label=document.label))
-    return _custom(own, apps, params, month, out_dir, with_annex, signed)
+    return _custom(own, apps, params, month, out_dir, with_annex, signed, editable)
 
 
-def _custom(own: pdfforms.CustomForm, apps, params, month, out_dir, with_annex, signed):
+def _custom(own: pdfforms.CustomForm, apps, params, month, out_dir, with_annex, signed, editable):
     """Fill a form of the user's own; see :func:`generate`."""
     rows = apps_for_month(apps, month)
     if not rows:
@@ -154,7 +157,7 @@ def _custom(own: pdfforms.CustomForm, apps, params, month, out_dir, with_annex, 
     files = []
     for n, chunk in enumerate(chunks, start=1):
         writer = pdfforms.fill(own.path, pdfforms.values(own, chunk, params, month, with_annex),
-                               own.on)
+                               own.on, editable)
         if places:
             pdfforms.hide(writer, {n for n, e in own.entries.items() if e == "signature"})
         for page, box in places:

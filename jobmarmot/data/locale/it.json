@@ -557,5 +557,7 @@
  "Ajouter le PDF reçu de l'ORP…": "Aggiungi il PDF ricevuto dall'URC…",
  "PDF reçus de l'ORP, un par mois": "PDF ricevuti dall'URC, uno al mese",
  "PDF de l'ORP ajouté pour {month}. Il sera rempli tel quel, avec son code-barres.": "PDF dell'URC aggiunto per {month}. Sarà compilato così com'è, con il suo codice a barre.",
- "Attention: pas de PDF de l'ORP pour {month}. Le formulaire vierge, sans code-barres, est utilisé.": "Attenzione: nessun PDF dell'URC per {month}. Si usa il modulo vuoto, senza codice a barre."
+ "Attention: pas de PDF de l'ORP pour {month}. Le formulaire vierge, sans code-barres, est utilisé.": "Attenzione: nessun PDF dell'URC per {month}. Si usa il modulo vuoto, senza codice a barre.",
+ "Garder modifiable": "Lascia modificabile",
+ "garder les champs du formulaire modifiables": "lasciare modificabili i campi del modulo"
 }

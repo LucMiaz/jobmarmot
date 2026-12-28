@@ -151,6 +151,12 @@ mois et remplit ensuite ce PDF-là, sans rien changer à ce que l'ORP a imprimé
 Le code-barres change chaque mois: ajoutez donc le PDF de chaque mois. S'il manque, JobMarmot
 utilise le formulaire vierge et vous le dit.
 
+### Garder le PDF modifiable
+
+JobMarmot imprime les valeurs sur le formulaire et retire les champs: le PDF a ainsi le même aspect
+partout. Cochez **Garder modifiable** si vous voulez encore corriger le PDF vous-même. L'aspect dépend
+alors du programme qui l'ouvre.
+
 ### Hors de Suisse
 
 Choisissez **Hors de Suisse** comme canton pour obtenir une liste simple, en quatre

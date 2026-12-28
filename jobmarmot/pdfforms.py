@@ -41,7 +41,7 @@ from collections import defaultdict
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
-from . import texts
+from . import cells, texts
 from .config import config_dir
 from .i18n import tr
 from .models import Application
@@ -731,7 +731,19 @@ def _shrink(annot, text: str) -> None:
             look[:size.start(1)] + f"{smaller:.1f}" + look[size.end(1):])
 
 
-def fill(path: Path, filled: dict[str, str | bool], on: dict[str, str]):
+def _show_as_asked(writer, annot, value: str) -> None:
+    """Draw a text with the font size and the cells that the form asks for."""
+    flags, limit = int(_inherited(annot, "/Ff") or 0), int(_inherited(annot, "/MaxLen") or 0)
+    wrap = bool(flags & 1 << 12)
+    size = re.search(r"([\d.]+)\s+Tf", str(_inherited(annot, "/DA") or ""))
+    # A size of 0 means "as large as fits".
+    points = float(size.group(1)) if size else 0
+    show(writer, annot, value[:limit] if limit else value, points or (9 if wrap else 12),
+         limit if flags & 1 << 24 else 0, wrap)
+
+
+def fill(path: Path, filled: dict[str, str | bool], on: dict[str, str],
+         editable: bool = True):
     """Write values into the fields of a PDF.
 
     Parameters
@@ -742,6 +754,8 @@ def fill(path: Path, filled: dict[str, str | bool], on: dict[str, str]):
         Full field name → text, or whether a box is ticked.
     on : dict of str to str
         Name of the ticked state of each check box.
+    editable : bool, default True
+        Whether to keep the fields; see :func:`flatten`.
 
     Returns
     -------
@@ -768,6 +782,15 @@ def fill(path: Path, filled: dict[str, str | bool], on: dict[str, str]):
                 _shrink(annot, here[name])
         if here:
             writer.update_page_form_field_values(page, here, auto_regenerate=False)
+    if not editable:
+        for page in writer.pages:
+            for ref in page.get("/Annots") or []:
+                annot = ref.get_object()
+                value = filled.get(_qualified(annot)) if annot.get("/Subtype") == "/Widget" else None
+                if isinstance(value, str) and value:
+                    _show_as_asked(writer, annot, value)
+        flatten(writer)
+        return writer
     root = writer._root_object
     if "/AcroForm" in root:
         acro = root["/AcroForm"].get_object()
@@ -776,6 +799,124 @@ def fill(path: Path, filled: dict[str, str | bool], on: dict[str, str]):
         # Let PDF viewers redraw the text with proper wrapping and rotation.
         acro[NameObject("/NeedAppearances")] = BooleanObject(True)
     return writer
+
+
+def show(writer, annot, value: str, size: float, comb: int = 0, wrap: bool = False) -> None:
+    """Draw the value of a text field, instead of leaving it to pypdf or the PDF reader.
+
+    Parameters
+    ----------
+    writer : pypdf.PdfWriter
+        The form.
+    annot : pypdf.generic.DictionaryObject
+        The field on the page; changed in place.
+    value : str
+        Its text.
+    size : float
+        Font size wanted, in points.
+    comb : int, default 0
+        Number of cells for one character each, 0 for a plain text.
+    wrap : bool, default False
+        Whether the text may take several lines.
+    """
+    from io import BytesIO
+    from pypdf import PdfReader
+    from pypdf.generic import (ArrayObject, DictionaryObject, FloatObject, NameObject,
+                               StreamObject)
+    from reportlab.pdfgen.canvas import Canvas
+
+    x0, y0, x1, y1 = (float(v) for v in annot["/Rect"])
+    turn = int((annot.get("/MK") or {}).get("/R", 0)) % 360
+    width, height = abs(x1 - x0), abs(y1 - y0)
+    if turn in (90, 270):  # the text runs along the page as the reader sees it
+        width, height = height, width
+    buffer = BytesIO()
+    canvas = Canvas(buffer, pagesize=(width, height))
+    if comb:
+        cells.digits(canvas, (0, 0, width, height), value, comb, size)
+    else:
+        cells.text(canvas, (0, 0, width, height), value, size, wrap)
+    canvas.save()
+    drawn = PdfReader(buffer).pages[0]
+
+    look = StreamObject()
+    look.set_data(drawn.get_contents().get_data())
+    matrix = {0: (1, 0, 0, 1, 0, 0), 90: (0, 1, -1, 0, height, 0),
+              180: (-1, 0, 0, -1, width, height), 270: (0, -1, 1, 0, 0, width)}[turn]
+    look.update({
+        NameObject("/Type"): NameObject("/XObject"), NameObject("/Subtype"): NameObject("/Form"),
+        NameObject("/BBox"): ArrayObject(FloatObject(v) for v in (0, 0, width, height)),
+        NameObject("/Matrix"): ArrayObject(FloatObject(v) for v in matrix),
+        NameObject("/Resources"): drawn["/Resources"].clone(writer)})
+    annot[NameObject("/AP")] = DictionaryObject(
+        {NameObject("/N"): writer._add_object(look)})
+
+
+def flatten(writer) -> None:
+    """Print the values of the fields on the pages, and remove the fields.
+
+    Some PDF readers, Firefox among them, draw the content of a field in their own way, even
+    when the PDF says how it looks. What is printed on the page is the same everywhere, but can
+    no longer be changed.
+
+    Parameters
+    ----------
+    writer : pypdf.PdfWriter
+        The filled form; changed in place. Fields without a value leave no trace.
+    """
+    from pypdf.generic import (ArrayObject, DictionaryObject, NameObject, StreamObject,
+                               TextStringObject)
+    for page in writer.pages:
+        kept, looks, commands = ArrayObject(), DictionaryObject(), []
+        for ref in page.get("/Annots") or []:
+            annot = ref.get_object()
+            if annot.get("/Subtype") != "/Widget":
+                kept.append(ref)
+                continue
+            look = ((annot.get("/AP") or {}).get("/N") or DictionaryObject()).get_object()
+            if not isinstance(look, StreamObject):  # one look for each state of a check box
+                state = annot.get("/AS", "/Off")
+                look = look[state].get_object() if state != "/Off" and state in look else None
+            elif _inherited(annot, "/V") in (None, TextStringObject("")):
+                look = None
+            if look is None or int(annot.get("/F", 0)) & 2:  # 2: hidden
+                continue
+            name = f"/JobMarmot{len(looks)}"
+            looks[NameObject(name)] = look.indirect_reference or writer._add_object(look)
+            place = " ".join(f"{v:.4f}" for v in _placement(annot, look))
+            commands.append(f"q {place} cm {name} Do Q")
+        if "/Annots" in page:
+            page[NameObject("/Annots")] = kept
+        if not commands:
+            continue
+        # Copies: the pages may share these dictionaries.
+        resources = DictionaryObject((_inherited(page, "/Resources") or {}).get_object())
+        pictures = DictionaryObject(resources.get("/XObject", DictionaryObject()).get_object())
+        pictures.update(looks)
+        resources[NameObject("/XObject")] = pictures
+        page[NameObject("/Resources")] = resources
+        printed, contents = StreamObject(), page.get_contents()
+        # q and Q keep the settings of the page away from the values.
+        # "is None": contents without entries of a dictionary count as false.
+        before = b"" if contents is None else contents.get_data()
+        printed.set_data(b"q\n" + before + b"\nQ\n" + "\n".join(commands).encode())
+        page[NameObject("/Contents")] = writer._add_object(printed)
+    writer._root_object.pop("/AcroForm", None)
+
+
+def _placement(annot, look) -> tuple[float, ...]:
+    """Matrix that brings the look of a field into its rectangle (PDF 32000-1, 12.5.5)."""
+    a, b, c, d, e, f = (float(v) for v in look.get("/Matrix", (1, 0, 0, 1, 0, 0)))
+    left, bottom, right, top = (float(v) for v in look["/BBox"])
+    corners = [(a * x + c * y + e, b * x + d * y + f)
+               for x in (left, right) for y in (bottom, top)]
+    x0, x1 = min(x for x, _ in corners), max(x for x, _ in corners)
+    y0, y1 = min(y for _, y in corners), max(y for _, y in corners)
+    r = [float(v) for v in annot["/Rect"]]
+    rx0, rx1, ry0, ry1 = min(r[0], r[2]), max(r[0], r[2]), min(r[1], r[3]), max(r[1], r[3])
+    # A look without a surface shows nothing, whatever its size.
+    sx, sy = (rx1 - rx0) / (x1 - x0 or 1), (ry1 - ry0) / (y1 - y0 or 1)
+    return sx, 0, 0, sy, rx0 - x0 * sx, ry0 - y0 * sy
 
 
 def hide(writer, names: set[str]) -> None:

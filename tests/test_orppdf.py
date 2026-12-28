@@ -58,7 +58,7 @@ def test_a_barcode_is_never_used_for_another_month(apps, tmp_path):
     assert orppdf.any_kept()
     [first, _] = documents.generate(ORP, apps, ME, "2026-12", tmp_path / "out", False)
     text = PdfReader(first).pages[0].extract_text()
-    assert "ARB" not in text and PdfReader(first).get_fields()["Mois et année"]["/V"] == "décembre 2026"
+    assert "ARB" not in text and "décembre 2026" in text
 
 
 def test_another_layout_is_refused(tmp_path):
@@ -70,15 +70,28 @@ def test_another_layout_is_refused(tmp_path):
     assert not orppdf.any_kept()
 
 
+def test_fields_are_removed_unless_asked(apps, tmp_path):
+    """Firefox draws the fields that are left in its own way."""
+    [first, _] = documents.generate(ORP, apps, ME, "2026-12", tmp_path / "a", False)
+    reader = PdfReader(first)
+    assert not reader.get_fields() and not any(p.get("/Annots") for p in reader.pages)
+    text = reader.pages[0].extract_text()
+    assert ME["name"] in text and "décembre 2026" in text and "Muster 0 AG" in text
+    assert "Assurance-chômage" in text  # the form itself is still there
+    [first, _] = documents.generate(ORP, apps, ME, "2026-12", tmp_path / "b", False, editable=True)
+    assert PdfReader(first).get_fields()["Mois et année"]["/V"] == "décembre 2026"
+
+
 def test_each_digit_of_the_avs_number_is_in_its_cell(apps, tmp_path):
-    """Some versions of pypdf put the digits 2 points apart, on top of each other."""
-    [first, _] = documents.generate(ORP, apps, ME, "2026-12", tmp_path, False)
+    """No cells made by the PDF reader, but digits drawn at the right distance."""
+    from pypdf.generic import ContentStream
+    [first, _] = documents.generate(ORP, apps, ME, "2026-12", tmp_path, False, editable=True)
     reader = PdfReader(first)
     assert not reader.trailer["/Root"]["/AcroForm"].get("/NeedAppearances")
     field = next(a.get_object() for a in reader.pages[0]["/Annots"]
                  if a.get_object().get("/T") == "No AVS")
+    assert not int(field["/Ff"]) & 1 << 24  # the flag of a "comb"
     look = field["/AP"]["/N"].get_object()
-    from pypdf.generic import ContentStream
     places = [float(operands[4]) for operands, operator in ContentStream(look, reader).operations
               if operator == b"Tm"]
     assert len(places) == 13

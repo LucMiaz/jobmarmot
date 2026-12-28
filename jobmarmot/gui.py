@@ -105,6 +105,7 @@ class App(tk.Tk):
         self.canton = tk.StringVar(value=self.cfg.get("canton", ""))  # code, not name
         self.document = tk.StringVar()
         self.sign = tk.BooleanVar(value=self.cfg.get("sign", False))
+        self.editable = tk.BooleanVar(value=self.cfg.get("editable", False))
         shown = self.cfg.get("theme")
         self.theme = tk.StringVar(value=shown if shown in theme.CHOICES else "system")
         self.check_updates = tk.BooleanVar(value=self.cfg.get("check_updates", True))
@@ -137,7 +138,7 @@ class App(tk.Tk):
         # 90 pixels for the title bar and the task bar.
         height = min(theme.px(self, 780), self.winfo_screenheight() - theme.px(self, 90))
         self.geometry(f"{width}x{height}")
-        self.minsize(min(theme.px(self, 1020), width), min(theme.px(self, 520), height))
+        self.minsize(min(theme.px(self, 1060), width), min(theme.px(self, 520), height))
 
     def _build_menus(self):
         """The menu bar of the system: files, import, settings and help.
@@ -304,6 +305,8 @@ class App(tk.Tk):
                         command=self._persist).pack(side="left", **pad)
         ttk.Checkbutton(gen, text=tr("Signer"), variable=self.sign,
                         command=self._sign_changed).pack(side="left", **pad)
+        ttk.Checkbutton(gen, text=tr("Garder modifiable"), variable=self.editable,
+                        command=self._persist).pack(side="left", **pad)
         self.generate_btn = ttk.Button(gen, text=tr("Générer le PDF"), command=self.generate)
         self.generate_btn.pack(side="left", **pad)
         self.folder_btn = ttk.Button(gen, text=tr("Ouvrir le dossier"),
@@ -402,6 +405,7 @@ class App(tk.Tk):
         self.cfg.update(xlsx=self.xlsx.get(), outdir=self.outdir.get(), annex=self.annex.get(),
                         letters_dir=self.letters_dir.get(), auto_sync=self.auto_sync.get(),
                         canton=self.canton.get(), sign=self.sign.get(),
+                        editable=self.editable.get(),
                         document=self.chosen().key, theme=self.theme.get(),
                         check_updates=self.check_updates.get(), language=i18n.current(),
                         daily_search=self.daily_search.get(),
@@ -1500,9 +1504,11 @@ class App(tk.Tk):
         self._persist()
 
         apps, out, annex, signed = self.apps, Path(self.outdir.get()), self.annex.get(), self.sign.get()
+        editable = self.editable.get()  # read here: Tk is not to be used in the other thread
 
         def work():
-            return documents.generate(document, apps, params, m, out, annex, signed, folder)
+            return documents.generate(document, apps, params, m, out, annex, signed, folder,
+                                      editable)
 
         def done(files):
             for f in files:

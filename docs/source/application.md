@@ -125,6 +125,14 @@ month has no such PDF, the form shipped is used and the messages say so. More th
 applications give a second copy of the same PDF. The files are kept in the folder `forms/orp` of the
 settings, on your computer only.
 
+### Fields that stay editable
+
+JobMarmot prints the values on the form and removes its fields, so that the PDF looks the same in
+every PDF reader and nobody changes it by accident. Tick **Keep editable** if you want to correct
+the PDF afterwards. Its look then depends on the reader: in Firefox, for example, the
+digits of the AVS number are not in their cells. The plain list and the PDF received from the ORP
+have no fields, so the tick changes nothing there.
+
 ### Signature
 
 Click **Settings → Signature…** and sign in the frame with the mouse, a finger or a pen, or choose

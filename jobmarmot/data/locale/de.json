@@ -557,5 +557,7 @@
  "Ajouter le PDF reçu de l'ORP…": "PDF des RAV hinzufügen…",
  "PDF reçus de l'ORP, un par mois": "PDF des RAV, eines pro Monat",
  "PDF de l'ORP ajouté pour {month}. Il sera rempli tel quel, avec son code-barres.": "PDF des RAV für {month} hinzugefügt. Es wird unverändert ausgefüllt, mit seinem Strichcode.",
- "Attention: pas de PDF de l'ORP pour {month}. Le formulaire vierge, sans code-barres, est utilisé.": "Achtung: kein PDF des RAV für {month}. Das leere Formular ohne Strichcode wird verwendet."
+ "Attention: pas de PDF de l'ORP pour {month}. Le formulaire vierge, sans code-barres, est utilisé.": "Achtung: kein PDF des RAV für {month}. Das leere Formular ohne Strichcode wird verwendet.",
+ "Garder modifiable": "Bearbeitbar lassen",
+ "garder les champs du formulaire modifiables": "die Felder des Formulars bearbeitbar lassen"
 }

@@ -66,6 +66,11 @@ def fields(path):
     return {n: str(f["/V"]) for n, f in found.items() if f.get("/V") not in (None, "", "/Off")}
 
 
+def printed(path):
+    """The text of the pages, without that of the fields."""
+    return "".join(p.extract_text() for p in PdfReader(path).pages)
+
+
 def pictures(path):
     """Number of images on the pages of a PDF."""
     return sum(len(p.images) for p in PdfReader(path).pages)
@@ -76,8 +81,7 @@ def test_official_form_is_split_and_signed(apps, tmp_path):
     files = documents.generate(documents.Document("orp", "fr"), apps, ME, MONTH, tmp_path, False, True)
     assert len(files) == 2
     assert pictures(files[0]) == BARCODE + 1
-    assert "Muster 0 AG" in " ".join(fields(files[0]).values())
-    assert "Muster 15 AG" in " ".join(fields(files[1]).values())
+    assert "Muster 0 AG" in printed(files[0]) and "Muster 15 AG" in printed(files[1])
 
 
 def test_nothing_is_signed_without_being_asked(apps, tmp_path):
@@ -108,7 +112,8 @@ def test_official_form_in_another_language(apps, tmp_path):
     source = tmp_path / "de.pdf"
     w.write(str(source))
     form.add_official("de", source)
-    files = documents.generate(german, apps, ME, MONTH, tmp_path / "out", False)
+    files = documents.generate(german, apps, ME, MONTH, tmp_path / "out", False,
+                               editable=True)
     filled = fields(files[0])
     assert "Dezember 2026" in filled.values()
     assert "/On" in filled.values()
@@ -141,11 +146,18 @@ def test_own_form(apps, foreign, tmp_path):
     signature.from_strokes([[(0, 0), (120, 60)]])
     document = documents.Document("custom", "Record")
     assert document in documents.available()
-    files = documents.generate(document, apps, ME, MONTH, tmp_path / "out", False, True)
+    files = documents.generate(document, apps, ME, MONTH, tmp_path / "out", False, True,
+                               editable=True)
     assert len(files) == 2 and pictures(files[0]) == 1
     filled = fields(files[0])
     assert filled["a"] == ME["name"] and filled["Text1"] == "01/12/2026"
     assert filled["Text2"] == "Muster 0 AG" and filled["Text6"] == "Muster 1 AG"
+
+    # Without the fields, the same values are printed, and the signature stays.
+    files = documents.generate(document, apps, ME, MONTH, tmp_path / "flat", False, True)
+    assert not fields(files[0]) and pictures(files[0]) == 1
+    for value in ("Employer", ME["name"], "01/12/2026", "Muster 0 AG"):
+        assert value in printed(files[0])
 
     pdfforms.delete(own)
     assert document not in documents.available()

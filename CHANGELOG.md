@@ -3,6 +3,17 @@
 All notable changes to JobMarmot are listed here, newest first. Versions
 follow [semantic versioning](https://semver.org/).
 
+## 1.12 (2026-12-28)
+
+### Added
+- **Keep editable**, next to **Sign**, decides whether the fields of a form can still be changed in
+  a PDF reader. Without the tick, which is the default, JobMarmot prints the values on the page and
+  removes the fields. The command `jobmarmot pdf` has the option `--editable`.
+
+### Fixed
+- Firefox still printed the digits of the AVS number on top of each other, and cut off the third line
+  of long texts, because it draws the fields of a form in its own way.
+
 ## 1.11 (2026-12-28)
 
 ### Added
