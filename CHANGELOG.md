@@ -3,6 +3,19 @@
 All notable changes to JobMarmot are listed here, newest first. Versions
 follow [semantic versioning](https://semver.org/).
 
+## 1.11 (2026-12-28)
+
+### Added
+- **My forms → Add the PDF received from the ORP…** keeps the form 716.007 f that an ORP sends for
+  a month, already printed with the name, the AVS number, the month and a barcode. JobMarmot fills
+  this very PDF, so that it keeps its look and its barcode. The barcode changes each month: add
+  the PDF of each month, several at once if you wish.
+
+### Fixed
+- The digits of the AVS number and of the dates could be printed on top of each other on
+  the form 716.007, depending on the version of the library pypdf. JobMarmot now draws all texts of
+  this form itself, so that they look the same in every PDF reader.
+
 ## 1.10 (2026-12-27)
 
 ### Added

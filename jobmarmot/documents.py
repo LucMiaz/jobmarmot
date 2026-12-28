@@ -12,7 +12,7 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import cantons, form, pdfforms, report, signature, texts
+from . import cantons, form, orppdf, pdfforms, report, signature, texts
 from .i18n import tr
 from .models import Application
 from .workbook import apps_for_month
@@ -129,8 +129,12 @@ def generate(document: Document, apps: list[Application], params: dict, month: s
         if found is None:
             raise FileNotFoundError(tr("{label}: ajoutez d'abord le fichier officiel.").format(
                 label=document.label))
+        # orppdf knows the layout of the French form only.
+        received = orppdf.path_for(month) if document.name == "fr" else None
+        if received is not None and not received.exists():
+            received = None
         return form.generate_month_pdf(apps, params, month, out_dir, found[0], with_annex,
-                                       document.name, found[1], signed)
+                                       document.name, found[1], signed, received)
     own = next((f for f in pdfforms.saved_forms() if f.title == document.name), None)
     if own is None:
         raise FileNotFoundError(tr("{label}: formulaire introuvable.").format(label=document.label))

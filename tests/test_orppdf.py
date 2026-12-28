@@ -1,0 +1,98 @@
+"""The PDF an ORP sends for a month: recognised by its layout, and filled without a change.
+
+The PDF is generated here with an invented person and barcode. Its headings are where the
+Word file of the ORP puts them.
+"""
+
+import datetime as dt
+
+import pytest
+from pypdf import PdfReader
+
+from jobmarmot import cells, documents, form, orppdf
+from jobmarmot.models import Application
+
+ME = {"name": "Exemple Marie", "avs": "756.1234.5678.97"}
+ORP = documents.Document("orp", "fr")
+
+
+def received(path, month="décembre 2026", code="*ARB-00000001*", shift=0):
+    """Write a PDF like the one of an ORP; *shift* moves its table to the right."""
+    from reportlab.pdfgen.canvas import Canvas
+    c = Canvas(str(path), pagesize=orppdf.PAGE)
+    height = orppdf.PAGE[1]
+    c.drawString(48.6, height - 102.3, "Nom et prénom")
+    c.drawString(48.6, height - 118.7, "PERSONNE IMPRIMÉE")
+    c.drawString(590, height - 118.7, month)
+    c.drawString(680.7 + shift, height - 206.2, "Motif")
+    c.drawString(486, 52, code)
+    c.showPage()
+    c.drawString(680.7 + shift, height - 113.4, "Motif")
+    c.save()
+    return path
+
+
+@pytest.fixture
+def apps():
+    """Sixteen applications in December: more than the 14 rows of the form."""
+    return [Application(dt.date(2026, 12, 1 + i), f"Muster {i} AG", "7000 Chur", "", "", f"Poste {i}",
+                        "plein temps", "100", "non", "électronique", "en suspens", "",
+                        description="Texte") for i in range(16)]
+
+
+def test_the_pdf_of_the_month_is_filled_as_it_is(apps, tmp_path):
+    source = received(tmp_path / "a.pdf")
+    assert orppdf.add(source) == "2026-12"
+    files = documents.generate(ORP, apps, ME, "2026-12", tmp_path / "out", False)
+    assert len(files) == 2
+    first, second = ("".join(p.extract_text() for p in PdfReader(f).pages) for f in files)
+    for text in (first, second):
+        assert "*ARB-00000001*" in text and "PERSONNE IMPRIMÉE" in text
+        assert ME["name"] not in text  # printed by the ORP already
+    assert "Muster 0 AG" in first and "Muster 13 AG" in first and "Muster 14 AG" in second
+
+
+def test_a_barcode_is_never_used_for_another_month(apps, tmp_path):
+    """January has no applications here; December must not take its PDF."""
+    assert orppdf.add(received(tmp_path / "b.pdf", "janvier 2027")) == "2027-01"
+    assert orppdf.any_kept()
+    [first, _] = documents.generate(ORP, apps, ME, "2026-12", tmp_path / "out", False)
+    text = PdfReader(first).pages[0].extract_text()
+    assert "ARB" not in text and PdfReader(first).get_fields()["Mois et année"]["/V"] == "décembre 2026"
+
+
+def test_another_layout_is_refused(tmp_path):
+    """Text would land in the wrong boxes."""
+    for source in (received(tmp_path / "c.pdf", shift=10), form.find_template(),
+                   received(tmp_path / "d.pdf", month="")):
+        with pytest.raises(ValueError):
+            orppdf.add(source)
+    assert not orppdf.any_kept()
+
+
+def test_each_digit_of_the_avs_number_is_in_its_cell(apps, tmp_path):
+    """Some versions of pypdf put the digits 2 points apart, on top of each other."""
+    [first, _] = documents.generate(ORP, apps, ME, "2026-12", tmp_path, False)
+    reader = PdfReader(first)
+    assert not reader.trailer["/Root"]["/AcroForm"].get("/NeedAppearances")
+    field = next(a.get_object() for a in reader.pages[0]["/Annots"]
+                 if a.get_object().get("/T") == "No AVS")
+    look = field["/AP"]["/N"].get_object()
+    from pypdf.generic import ContentStream
+    places = [float(operands[4]) for operands, operator in ContentStream(look, reader).operations
+              if operator == b"Tm"]
+    assert len(places) == 13
+    # 214.7 points for 13 cells.
+    assert all(16 < b - a < 17 for a, b in zip(places, places[1:]))
+
+
+def test_a_long_text_stays_in_its_box():
+    """The first line is kept, in the smallest size, and nothing is drawn outside."""
+    from io import BytesIO
+
+    from reportlab.pdfgen.canvas import Canvas
+    canvas = Canvas(BytesIO())
+    drawn = []
+    canvas.drawString = lambda x, y, line: drawn.append((y, line))
+    cells.text(canvas, (0, 0, 100, 30), "mot " * 200, 9, wrap=True)
+    assert drawn[0][1].startswith("mot") and all(0 < y < 30 for y, _ in drawn)

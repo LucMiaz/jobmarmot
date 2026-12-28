@@ -141,6 +141,16 @@ Job-Room prend les postulations une par une et n'importe pas de fichier.
    **Job-Room**. Le formulaire se remplit.
 4. Vérifiez et enregistrez vous-même, puis passez à la suivante.
 
+### Le PDF reçu de l'ORP
+
+Certains ORP envoient pour chaque mois le formulaire 716.007 f, déjà imprimé avec votre nom, votre
+No AVS, le mois et un code-barres, mais sans champs à remplir. Cliquez sur **Mes formulaires →
+Ajouter le PDF reçu de l'ORP…** et choisissez un ou plusieurs de ces fichiers. JobMarmot y lit le
+mois et remplit ensuite ce PDF-là, sans rien changer à ce que l'ORP a imprimé.
+
+Le code-barres change chaque mois: ajoutez donc le PDF de chaque mois. S'il manque, JobMarmot
+utilise le formulaire vierge et vous le dit.
+
 ### Hors de Suisse
 
 Choisissez **Hors de Suisse** comme canton pour obtenir une liste simple, en quatre
@@ -226,7 +236,7 @@ Fermez l'Excel avant d'utiliser ce menu, car JobMarmot y écrit.
 
 Un **clic droit sur une ligne** du tableau propose de modifier la postulation, d'ouvrir
 l'annonce ou de changer le statut. **Mes formulaires** ajoute, modifie ou supprime vos
-propres formulaires PDF.
+propres formulaires PDF, et ajoute le PDF reçu de l'ORP.
 
 ## Mises à jour
 

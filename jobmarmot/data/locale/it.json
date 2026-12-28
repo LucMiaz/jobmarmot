@@ -551,5 +551,11 @@
  "Suivez les instructions du fichier INSTRUCTIONS.md pour adapter ma lettre de motivation à chaque annonce de kept_posts.json. J'ajoute ma lettre et, si possible, mon CV.": "Segua le istruzioni del file INSTRUCTIONS.md per adattare la mia lettera di motivazione a ogni annuncio di kept_posts.json. Aggiungo la mia lettera e, se possibile, il mio CV.",
  "Lettres pour les annonces gardées": "Lettere per gli annunci conservati",
  "Tout cocher ou décocher": "Spuntare tutto o niente",
- "{n} annonce(s) préparée(s). Donnez à votre IA les fichiers du dossier et votre lettre de motivation, et demandez-lui de suivre « INSTRUCTIONS.md ».": "{n} annuncio/i preparato/i. Dia alla Sua IA i file della cartella e la Sua lettera di motivazione, e le chieda di seguire «INSTRUCTIONS.md»."
+ "{n} annonce(s) préparée(s). Donnez à votre IA les fichiers du dossier et votre lettre de motivation, et demandez-lui de suivre « INSTRUCTIONS.md ».": "{n} annuncio/i preparato/i. Dia alla Sua IA i file della cartella e la Sua lettera di motivazione, e le chieda di seguire «INSTRUCTIONS.md».",
+ "Ce fichier n'a pas la mise en page du PDF de l'ORP (716.007 f, sans champs).": "Questo file non ha la struttura del PDF dell'URC (716.007 f, senza campi).",
+ "Aucun mois n'est imprimé sur ce PDF.": "Su questo PDF non è stampato alcun mese.",
+ "Ajouter le PDF reçu de l'ORP…": "Aggiungi il PDF ricevuto dall'URC…",
+ "PDF reçus de l'ORP, un par mois": "PDF ricevuti dall'URC, uno al mese",
+ "PDF de l'ORP ajouté pour {month}. Il sera rempli tel quel, avec son code-barres.": "PDF dell'URC aggiunto per {month}. Sarà compilato così com'è, con il suo codice a barre.",
+ "Attention: pas de PDF de l'ORP pour {month}. Le formulaire vierge, sans code-barres, est utilisé.": "Attenzione: nessun PDF dell'URC per {month}. Si usa il modulo vuoto, senza codice a barre."
 }

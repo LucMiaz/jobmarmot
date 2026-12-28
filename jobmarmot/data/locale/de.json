@@ -551,5 +551,11 @@
  "Suivez les instructions du fichier INSTRUCTIONS.md pour adapter ma lettre de motivation à chaque annonce de kept_posts.json. J'ajoute ma lettre et, si possible, mon CV.": "Folgen Sie der Anleitung in der Datei INSTRUCTIONS.md, um mein Bewerbungsschreiben an jedes Inserat in kept_posts.json anzupassen. Ich füge mein Schreiben und wenn möglich meinen Lebenslauf hinzu.",
  "Lettres pour les annonces gardées": "Schreiben für die behaltenen Stellen",
  "Tout cocher ou décocher": "Alle an- oder abwählen",
- "{n} annonce(s) préparée(s). Donnez à votre IA les fichiers du dossier et votre lettre de motivation, et demandez-lui de suivre « INSTRUCTIONS.md ».": "{n} Inserat(e) vorbereitet. Geben Sie Ihrer KI die Dateien des Ordners und Ihr Bewerbungsschreiben, und bitten Sie sie, «INSTRUCTIONS.md» zu befolgen."
+ "{n} annonce(s) préparée(s). Donnez à votre IA les fichiers du dossier et votre lettre de motivation, et demandez-lui de suivre « INSTRUCTIONS.md ».": "{n} Inserat(e) vorbereitet. Geben Sie Ihrer KI die Dateien des Ordners und Ihr Bewerbungsschreiben, und bitten Sie sie, «INSTRUCTIONS.md» zu befolgen.",
+ "Ce fichier n'a pas la mise en page du PDF de l'ORP (716.007 f, sans champs).": "Diese Datei hat nicht den Aufbau des PDF des RAV (716.007 f, ohne Felder).",
+ "Aucun mois n'est imprimé sur ce PDF.": "Auf diesem PDF ist kein Monat gedruckt.",
+ "Ajouter le PDF reçu de l'ORP…": "PDF des RAV hinzufügen…",
+ "PDF reçus de l'ORP, un par mois": "PDF des RAV, eines pro Monat",
+ "PDF de l'ORP ajouté pour {month}. Il sera rempli tel quel, avec son code-barres.": "PDF des RAV für {month} hinzugefügt. Es wird unverändert ausgefüllt, mit seinem Strichcode.",
+ "Attention: pas de PDF de l'ORP pour {month}. Le formulaire vierge, sans code-barres, est utilisé.": "Achtung: kein PDF des RAV für {month}. Das leere Formular ohne Strichcode wird verwendet."
 }

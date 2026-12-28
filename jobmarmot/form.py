@@ -8,7 +8,8 @@ The empty French form is shipped in ``jobmarmot/data``.
 
 The German and Italian forms, 716.007 d and i, have the same layout but other
 field names. The user adds the official file once with :func:`add_official`,
-which finds each field by its place on the page.
+which finds each field by its place on the page. A French form received from the ORP for the
+month takes the place of the one shipped, see :mod:`jobmarmot.orppdf`.
 """
 
 from __future__ import annotations
@@ -20,7 +21,7 @@ import re
 import shutil
 from pathlib import Path
 
-from . import fonts, pdfforms, signature, texts
+from . import cells, fonts, orppdf, pdfforms, signature, texts
 from .i18n import tr
 from .models import ROWS_PER_FORM, Application
 from .workbook import apps_for_month
@@ -177,7 +178,7 @@ def fill_form(template: Path, values: dict[str, str], names: dict | None = None)
         Names of the fields in another language, from :func:`official_form`.
     """
     from pypdf import PdfWriter
-    from pypdf.generic import BooleanObject, NameObject, NumberObject
+    from pypdf.generic import NameObject, NumberObject, TextStringObject
 
     # Cells of one digit: French name, translated if needed, → number of cells.
     combs = {"No AVS": 13, **{n: 4 for n in values if n.startswith("jour-mois")}}
@@ -186,29 +187,78 @@ def fill_form(template: Path, values: dict[str, str], names: dict | None = None)
         values = {names[n][0]: names[n][1] if v == "/Ja" else v
                   for n, v in values.items() if n in names}
     w = PdfWriter(clone_from=str(template))
-    # The day/month and AVS boxes are drawn as separate cells: turn those
-    # fields into "comb" fields so each digit lands in its own cell.
     for page in w.pages:
-        for annot in page.get("/Annots", []) or []:
-            a = annot.get_object()
-            t = a.get("/T")
-            if t in combs:
-                a[NameObject("/MaxLen")] = NumberObject(combs[t])
-                a[NameObject("/Ff")] = NumberObject((int(a.get("/Ff", 0)) | (1 << 24)) & ~(1 << 12))
-    for page in w.pages:
-        page_vals = {}
-        for annot in page.get("/Annots", []) or []:
-            a = annot.get_object()
-            name = a.get("/T")
-            if name is None and a.get("/Parent") is not None:
-                name = a["/Parent"].get_object().get("/T")
-            if name in values:
-                page_vals[name] = values[name]
-        if page_vals:
-            w.update_page_form_field_values(page, page_vals, auto_regenerate=False)
-    # Let PDF viewers redraw the text with proper wrapping and rotation.
-    w._root_object["/AcroForm"][NameObject("/NeedAppearances")] = BooleanObject(True)
+        for ref in page.get("/Annots", []) or []:
+            annot = ref.get_object()
+            field = annot if annot.get("/T") is not None or annot.get("/Parent") is None \
+                else annot["/Parent"].get_object()
+            name = field.get("/T")
+            if name not in values:
+                continue
+            value = values[name]
+            if annot.get("/FT", field.get("/FT")) == "/Btn":
+                field[NameObject("/V")] = annot[NameObject("/AS")] = NameObject(value)
+                continue
+            field[NameObject("/V")] = TextStringObject(value)
+            if name in combs:
+                # The day/month and AVS boxes are printed as separate cells. A "comb" field
+                # keeps each digit in its cell when the user changes it in a PDF reader.
+                field[NameObject("/MaxLen")] = NumberObject(combs[name])
+                field[NameObject("/Ff")] = NumberObject(
+                    (int(field.get("/Ff", 0)) | (1 << 24)) & ~(1 << 12))
+            _show(w, annot, value, combs.get(name, 0), bool(int(field.get("/Ff", 0)) & 1 << 12))
+    # This flag would make PDF readers draw the texts anew, each in its own way.
+    w._root_object["/AcroForm"].get_object().pop("/NeedAppearances", None)
     return w
+
+
+def _show(writer, annot, value: str, comb: int, wrap: bool) -> None:
+    """Draw the value of a text field, instead of leaving it to pypdf or the PDF reader.
+
+    Parameters
+    ----------
+    writer : pypdf.PdfWriter
+        The form.
+    annot : pypdf.generic.DictionaryObject
+        The field on the page; changed in place.
+    value : str
+        Its text.
+    comb : int
+        Number of cells for one character each, 0 for a plain text.
+    wrap : bool
+        Whether the text may take several lines.
+    """
+    from io import BytesIO
+    from pypdf import PdfReader
+    from pypdf.generic import (ArrayObject, DictionaryObject, FloatObject, NameObject,
+                               StreamObject)
+    from reportlab.pdfgen.canvas import Canvas
+
+    x0, y0, x1, y1 = (float(v) for v in annot["/Rect"])
+    turn = int((annot.get("/MK") or {}).get("/R", 0)) % 360
+    width, height = abs(x1 - x0), abs(y1 - y0)
+    if turn in (90, 270):  # the text runs along the page as the reader sees it
+        width, height = height, width
+    buffer = BytesIO()
+    canvas = Canvas(buffer, pagesize=(width, height))
+    if comb:
+        cells.digits(canvas, (0, 0, width, height), value, comb, 14)
+    else:
+        cells.text(canvas, (0, 0, width, height), value, 9 if wrap else 12, wrap)
+    canvas.save()
+    drawn = PdfReader(buffer).pages[0]
+
+    look = StreamObject()
+    look.set_data(drawn.get_contents().get_data())
+    matrix = {0: (1, 0, 0, 1, 0, 0), 90: (0, 1, -1, 0, height, 0),
+              180: (-1, 0, 0, -1, width, height), 270: (0, -1, 1, 0, 0, width)}[turn]
+    look.update({
+        NameObject("/Type"): NameObject("/XObject"), NameObject("/Subtype"): NameObject("/Form"),
+        NameObject("/BBox"): ArrayObject(FloatObject(v) for v in (0, 0, width, height)),
+        NameObject("/Matrix"): ArrayObject(FloatObject(v) for v in matrix),
+        NameObject("/Resources"): drawn["/Resources"].clone(writer)})
+    annot[NameObject("/AP")] = DictionaryObject(
+        {NameObject("/N"): writer._add_object(look)})
 
 
 def build_annex(rows: list[Application], month: str, params: dict, lang: str = "fr") -> bytes:
@@ -284,7 +334,7 @@ def add_annex(writer, rows: list[Application], month: str, params: dict, lang: s
 def generate_month_pdf(apps: list[Application], params: dict, month: str,
                        out_dir: Path, template: Path, with_annex: bool = True,
                        lang: str = "fr", names: dict | None = None,
-                       signed: bool = False) -> list[Path]:
+                       signed: bool = False, received: Path | None = None) -> list[Path]:
     """Write the filled form(s) 716.007 for a month; returns the files created.
 
     Parameters
@@ -307,6 +357,8 @@ def generate_month_pdf(apps: list[Application], params: dict, month: str,
         Names of its fields, from :func:`official_form`.
     signed : bool, default False
         Whether to place the stored signature on the form.
+    received : pathlib.Path, optional
+        The PDF of the ORP for this month, used instead of *template*.
 
     Raises
     ------
@@ -321,9 +373,10 @@ def generate_month_pdf(apps: list[Application], params: dict, month: str,
     files = []
     for n, chunk in enumerate(chunks, start=1):
         note = texts.word("annex_note", lang) if with_annex else ""
-        writer = fill_form(template, form_values(chunk, params, month, note, lang), names)
+        values = form_values(chunk, params, month, note, lang)
+        writer = orppdf.fill(received, values) if received else fill_form(template, values, names)
         if signed:
-            page, place = SIGNATURE_PLACE
+            page, place = orppdf.SIGNATURE_PLACE if received else SIGNATURE_PLACE
             signature.stamp(writer.pages[page], place)
         if with_annex:
             add_annex(writer, chunk, month, params, lang)

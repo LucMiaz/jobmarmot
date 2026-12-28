@@ -24,7 +24,7 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
 from . import (__version__, browsers, chatbots, config, documents, fonts, form, i18n, importers,
-               jobroom, linkedin, moresites, pdfforms, posts, profiles, settings, signature, sources,
+               jobroom, linkedin, moresites, orppdf, pdfforms, posts, profiles, settings, signature, sources,
                sync, texts, theme, update, userdata, workbook)
 from .dialogs import MappingWindow, SignatureWindow
 from .editor import STATUS_LABELS, EditWindow
@@ -1358,6 +1358,7 @@ class App(tk.Tk):
                 label=tr("Supprimer « {name} »").format(name=chosen.name), command=self.delete_form
             )
         menu.add_separator()
+        menu.add_command(label=tr("Ajouter le PDF reçu de l'ORP…"), command=self.add_received)
         for lang in form.OFFICIAL_LANGUAGES[1:]:
             menu.add_command(label=tr("Ajouter le 716.007 officiel en {language}…").format(
                 language=tr(texts.LANGUAGES[lang])),
@@ -1388,6 +1389,24 @@ class App(tk.Tk):
         )
         if f:
             self._map_form(Path(f))
+
+    def add_received(self):
+        """Keep the PDFs an ORP sent, each for the month printed on it."""
+        files = filedialog.askopenfilenames(
+            title=tr("PDF reçus de l'ORP, un par mois"), filetypes=[("PDF", "*.pdf")]
+        )
+        months = []
+        for f in files:
+            try:
+                months.append(orppdf.add(Path(f)))
+            except (ValueError, OSError) as exc:
+                messagebox.showwarning(APP_NAME, f"{Path(f).name}\n\n{exc}")
+        if months:
+            for month in months:
+                self.say(tr("PDF de l'ORP ajouté pour {month}. Il sera rempli tel quel, avec son "
+                            "code-barres.").format(month=month))
+            self.refresh_documents("orp:fr")
+            self._document_changed()
 
     def _own_form(self) -> pdfforms.CustomForm | None:
         return next((f for f in pdfforms.saved_forms() if f.title == self.chosen().name), None)
@@ -1474,6 +1493,10 @@ class App(tk.Tk):
         if blank:
             self.say(tr("Attention: {n} ligne(s) sans « Activité » (plein temps / temps "
                         "partiel).").format(n=len(blank)))
+        # Only for those who receive such PDFs: the others have nothing to add.
+        if document.key == "orp:fr" and orppdf.any_kept() and not orppdf.path_for(m).exists():
+            self.say(tr("Attention: pas de PDF de l'ORP pour {month}. Le formulaire vierge, sans "
+                        "code-barres, est utilisé.").format(month=m))
         self._persist()
 
         apps, out, annex, signed = self.apps, Path(self.outdir.get()), self.annex.get(), self.sign.get()

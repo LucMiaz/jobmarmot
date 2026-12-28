@@ -100,6 +100,12 @@ Python modules
 .. automodule:: jobmarmot.form
    :members:
 
+.. automodule:: jobmarmot.orppdf
+   :members:
+
+.. automodule:: jobmarmot.cells
+   :members:
+
 .. automodule:: jobmarmot.documents
    :members:
 

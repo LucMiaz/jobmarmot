@@ -551,5 +551,11 @@
  "Suivez les instructions du fichier INSTRUCTIONS.md pour adapter ma lettre de motivation à chaque annonce de kept_posts.json. J'ajoute ma lettre et, si possible, mon CV.": "Follow the instructions in the file INSTRUCTIONS.md to adapt my cover letter to each post of kept_posts.json. I am adding my letter and, if possible, my CV.",
  "Lettres pour les annonces gardées": "Letters for the posts kept",
  "Tout cocher ou décocher": "Tick or untick all",
- "{n} annonce(s) préparée(s). Donnez à votre IA les fichiers du dossier et votre lettre de motivation, et demandez-lui de suivre « INSTRUCTIONS.md ».": "{n} post(s) prepared. Give your AI the files of the folder and your cover letter, and ask it to follow “INSTRUCTIONS.md”."
+ "{n} annonce(s) préparée(s). Donnez à votre IA les fichiers du dossier et votre lettre de motivation, et demandez-lui de suivre « INSTRUCTIONS.md ».": "{n} post(s) prepared. Give your AI the files of the folder and your cover letter, and ask it to follow “INSTRUCTIONS.md”.",
+ "Ce fichier n'a pas la mise en page du PDF de l'ORP (716.007 f, sans champs).": "This file does not have the layout of the PDF of the ORP (716.007 f, without fields).",
+ "Aucun mois n'est imprimé sur ce PDF.": "No month is printed on this PDF.",
+ "Ajouter le PDF reçu de l'ORP…": "Add the PDF received from the ORP…",
+ "PDF reçus de l'ORP, un par mois": "PDFs received from the ORP, one per month",
+ "PDF de l'ORP ajouté pour {month}. Il sera rempli tel quel, avec son code-barres.": "PDF of the ORP added for {month}. It will be filled as it is, with its barcode.",
+ "Attention: pas de PDF de l'ORP pour {month}. Le formulaire vierge, sans code-barres, est utilisé.": "Warning: no PDF of the ORP for {month}. The empty form, without barcode, is used."
 }

@@ -18,8 +18,8 @@ if sys.platform.startswith("linux") and not os.environ.get("DISPLAY"):
     pytest.skip("no display", allow_module_level=True)
 
 from jobmarmot import (chatbots, config, dialogs, firefox, form, gui, i18n,  # noqa: E402
-                       jobroom, moresites, posts, profilepage, profiles, searchpages, settings,
-                       signature, sources, theme, update, userdata, webpage)
+                       jobroom, moresites, orppdf, posts, profilepage, profiles, searchpages,
+                       settings, signature, sources, theme, update, userdata, webpage)
 from jobmarmot.storage import StoreError, open_store  # noqa: E402
 
 
@@ -210,6 +210,20 @@ def test_month_is_generated_signed_and_prepared(window, tmp_path, monkeypatch):
     window.prepare_jobroom()
     assert run_until(window, lambda: not window._busy)
     assert jobroom.prepared()["month"] == "2026-12"
+
+
+def test_pdf_received_from_the_orp_is_added(window, tmp_path, monkeypatch):
+    """Good files are kept although one of them is refused."""
+    from test_orppdf import received
+    good = received(tmp_path / "good.pdf", "janvier 2027")
+    warnings = []
+    monkeypatch.setattr(gui.messagebox, "showwarning", lambda _t, text: warnings.append(text))
+    monkeypatch.setattr(gui.filedialog, "askopenfilenames",
+                        lambda **_k: (str(form.find_template()), str(good)))
+    window.refresh_documents("list:de")
+    window.add_received()
+    assert len(warnings) == 1 and orppdf.path_for("2027-01").exists()
+    assert window.chosen().key == "orp:fr"
 
 
 def test_fields_of_a_form_are_confirmed(window, monkeypatch):

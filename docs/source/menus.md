@@ -102,5 +102,7 @@ The other entries:
 - **A right-click on a row** of the table offers **Edit…**, **Open the job post** and the
   five statuses, like the buttons above the table.
 - **My forms**, next to the document, adds a PDF form of your own and changes or deletes the
-  one that is chosen. It also adds the official form 716.007 in German or Italian. See
+  one that is chosen. It also adds the
+  official form 716.007 in German or Italian, and
+  [the PDF received from the ORP](application.md#the-pdf-received-from-the-orp). See
   [A form of your own](application.md#a-form-of-your-own).

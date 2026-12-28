@@ -113,6 +113,18 @@ choose the file; this is needed once.
 If a newer edition of the form is published with the same field names, put it next to
 the Excel file under its original name; it is then used instead of the one shipped.
 
+### The PDF received from the ORP
+
+Some ORP send the form 716.007 f for each month, with your name, AVS number, month and a barcode
+already printed, but without fields. Click **My forms → Add the PDF received from the ORP…** and choose
+one or more of these files. JobMarmot reads the month printed on each, and from then on
+fills this PDF when you create the one of that month. Nothing the ORP printed is changed.
+
+The barcode has another number each month, so JobMarmot never uses it for another month. If a
+month has no such PDF, the form shipped is used and the messages say so. More than 14
+applications give a second copy of the same PDF. The files are kept in the folder `forms/orp` of the
+settings, on your computer only.
+
 ### Signature
 
 Click **Settings → Signature…** and sign in the frame with the mouse, a finger or a pen, or choose

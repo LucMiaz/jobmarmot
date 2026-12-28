@@ -99,7 +99,8 @@ workbook, with a hash that names the store: a new store receives every row. See 
 
 `documents.py` offers every kind of document behind one function. `form.py` fills the
 official form, `report.py` draws the plain list, and `pdfforms.py` fills the forms added
-by the user. All positions are those of the page *as the reader sees it*, in points from
+by the user. `orppdf.py` draws on the PDF an ORP sent for the month, which has no fields, and
+`cells.py` draws the texts and digits. All positions are those of the page *as the reader sees it*, in points from
 the top left, because the pages of the form 716.007 are stored turned by 90°. An official
 form in another language is matched with the French one field by field, by position.
 
