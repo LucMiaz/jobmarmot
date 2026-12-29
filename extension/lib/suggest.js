@@ -3,6 +3,8 @@
  * for each field.
  */
 
+import { withoutIcons } from "./sections.js";
+
 /** Below this confidence the user is asked to check the value. */
 export const SURE = 0.8;
 
@@ -29,7 +31,8 @@ const same = (s) => s.normalize("NFKC").toLowerCase().replace(/[\s,;.:–-]+/g, 
  */
 export function rank(candidates, preferred = "") {
   const groups = new Map();
-  for (const c of candidates ?? []) {
+  for (const found of candidates ?? []) {
+    const c = { ...found, value: withoutIcons(found.value).trim() };
     const key = same(c.value);
     if (!key) continue;
     const conf = Math.min(0.97, c.conf + (c.source === preferred ? LEARNED : 0));

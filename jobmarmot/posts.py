@@ -27,8 +27,8 @@ import unicodedata
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
-from .models import Application, canonical_uid, parse_date
-from .places import COUNTRIES, cantons_of, country_of
+from .models import Application, canonical_uid, parse_date, without_icons
+from .places import COUNTRIES, abroad_in, cantons_in, cantons_of, country_of
 
 #: Languages tried for a post that has no version in the one of the user.
 LANGUAGE_ORDER = ("fr", "de", "en", "it", "")
@@ -62,6 +62,11 @@ class Version:
     text: str = ""
     description: str = ""
 
+    def __post_init__(self):
+        # Posts kept by an earlier version still hold them.
+        for name in ("title", "location", "text", "description"):
+            setattr(self, name, without_icons(getattr(self, name)))
+
 
 @dataclass
 class Post:
@@ -76,7 +81,8 @@ class Post:
         address of a site added by the user.
     cantons : list of str
         Codes of the cantons. The federal portal and the SBB only name the region, so
-        a post in Bern may carry the codes of five cantons. Empty when unknown.
+        a post in Bern may carry the codes of five cantons; :func:`is_near` then looks at
+        the town. Empty when unknown.
     abroad : bool
         Whether the place of work is outside Switzerland.
     country : str
@@ -135,7 +141,7 @@ class Search:
         Towns, regions and countries, or names of cantons. A post fits if it is in one of
         the cantons or one of the places; with neither, it may be anywhere.
     abroad : bool
-        Whether to show posts outside Switzerland, when none of the places is there.
+        Whether to show posts outside Switzerland, when neither cantons nor places are given.
     low, high : int
         Workload wanted, in percent. A post fits if the two ranges touch.
     by_profile : bool
@@ -334,15 +340,20 @@ def layout(text: str) -> list[tuple[str, str]]:
     >>> layout("Votre profil\\n• Latin\\n\\nLieu: Berne.")
     [('head', 'Votre profil'), ('bullet', 'Latin'), ('text', 'Lieu: Berne.')]
     """
-    lines = [line.strip() for line in text.splitlines()]
+    return [(kind, line) for _number, kind, line in numbered(text)]
+
+
+def numbered(text: str) -> list[tuple[int, str, str]]:
+    """The same as :func:`layout`, with the number of each line in the text, from 0."""
+    lines = [line.strip() for line in text.split("\n")]
     own = {h for pair in HEADINGS.values() for h in pair}
-    out: list[tuple[str, str]] = []
+    out: list[tuple[int, str, str]] = []
     for i, line in enumerate(lines):
         bullet = _BULLET.match(line)
         if not line:
             continue
         if bullet:
-            out.append(("bullet", line[bullet.end():]))
+            out.append((i, "bullet", line[bullet.end():]))
             continue
         following = next((x for x in lines[i + 1:] if x), "")
         starts = i == 0 or not lines[i - 1] or bool(_BULLET.match(lines[i - 1]))
@@ -351,11 +362,19 @@ def layout(text: str) -> list[tuple[str, str]]:
         head = line in own or (following and starts and short and (
             _BULLET.match(following) or line[-1] in ":?"
             or (len(following) > 40 and len(following) > 2 * len(line))))
-        out.append(("head" if head else "text", line))
+        out.append((i, "head" if head else "text", line))
     return out
 
 
 # ── Comparison ────────────────────────────────────────────────────────
+
+def own_country(post: Post) -> str:
+    """The ISO code of the country of a post; "" if it is not known.
+
+    The sites that JobMarmot proposes are Swiss, those of the user may be anywhere.
+    """
+    return post.country or ("" if post.abroad or post.source.startswith("http") else "CH")
+
 
 def is_near(post: Post, search: Search) -> bool:
     """Whether a post is in one of the cantons or places wanted.
@@ -365,22 +384,26 @@ def is_near(post: Post, search: Search) -> bool:
     >>> post = Post("x:1", "x", {"fr": Version("Chimiste", location="69000 Lyon")}, abroad=True)
     >>> is_near(post, Search(places=["Lyon"])), is_near(post, Search(places=["Alsace"]))
     (True, False)
+    >>> post = Post("x:1", "x", {"de": Version("Chemie", location="Zürich")}, cantons=["AG", "ZH"])
+    >>> is_near(post, Search(cantons=["AG"])), is_near(post, Search(cantons=["ZH"]))
+    (False, True)
     """
     where = [v.location for v in post.versions.values() if v.location]
     cantons = set(search.cantons)
     for place in search.places:
         cantons.update(cantons_of(place))
         country = country_of(place)
-        # The sites that JobMarmot proposes are Swiss, those of the user may be anywhere.
-        own = post.country or ("" if post.abroad or post.source.startswith("http") else "CH")
-        if country and country == ("CH" if post.cantons else own):
+        if country and country == ("CH" if post.cantons else own_country(post)):
             return True
         if any(found_in([place, *COUNTRIES.get(country, ())], text) for text in where):
             return True
-    if post.abroad:
-        return search.abroad and not search.places
-    if post.cantons:
-        return not (cantons or search.places) or bool(cantons & set(post.cantons))
+    if post.abroad or (not post.cantons and any(abroad_in(text) for text in where)):
+        return search.abroad and not search.places and not search.cantons
+    # The town is more precise than the region: for the SBB, Zürich is in "ZH/AG/SH/ZG".
+    named = {code for text in where for code in cantons_in(text, own_country(post) == "CH")}
+    at = named & set(post.cantons) or named or set(post.cantons)
+    if at:
+        return not (cantons or search.places) or bool(cantons & at)
     # Without a canton, only a place that is named and is none of those wanted is wrong.
     return bool(cantons or not search.places or not where)
 

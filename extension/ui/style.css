@@ -1,23 +1,21 @@
-/* Shared by the popup, the full tab and the options page. The colours keep at least
-   4.5:1 contrast in both themes. Inter comes with the extension (fonts/OFL.txt);
+/* Shared by the popup, the full tab and the options page. The colours are in palettes.css;
+   each text keeps at least 4.5:1 contrast. Inter comes with the extension (fonts/OFL.txt);
    Georgia is on Windows and macOS. */
 @font-face { font-family: Inter; font-weight: 400; src: url("../fonts/Inter-Regular.woff2") format("woff2"); }
 @font-face { font-family: Inter; font-weight: 600; src: url("../fonts/Inter-SemiBold.woff2") format("woff2"); }
-:root {
-  color-scheme: light dark;
-  --bg: #ffffff; --fg: #1c2328; --muted: #55616a; --line: #c3ccd3; --field: #ffffff;
-  --accent: #1f4e78; --on-accent: #ffffff; --soft: #eef3f7;
-  --warn: #8a4b00; --warn-bg: #fff4e0; --bad: #a3231f; --bad-bg: #fdecea;
-  --good: #1f6b3a; --good-bg: #e8f5ec;
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #1d2327; --fg: #eceff1; --muted: #a9b5bd; --line: #47535b; --field: #262d32;
-    --accent: #8fc1ea; --on-accent: #10202d; --soft: #2a3339;
-    --warn: #ffc97a; --warn-bg: #3b2e17; --bad: #ffaaa5; --bad-bg: #43211f;
-    --good: #9bdcb0; --good-bg: #1f3827;
-  }
-}
+
+/* What a section, a status or a message gives to what is inside it. */
+[data-kind="tasks"] { --hue: var(--tasks); --text: var(--tasks-text); --head: var(--tasks-head); --body: var(--tasks-body); }
+[data-kind="profile"] { --hue: var(--profile); --text: var(--profile-text); --head: var(--profile-head); --body: var(--profile-body); }
+[data-kind="offer"] { --hue: var(--offer); --text: var(--offer-text); --head: var(--offer-head); --body: var(--offer-body); }
+[data-kind="company"] { --hue: var(--company); --text: var(--company-text); --head: var(--company-head); --body: var(--company-body); }
+[data-kind="apply"] { --hue: var(--apply); --text: var(--apply-text); --head: var(--apply-head); --body: var(--apply-body); }
+[data-status="saved"], [data-status="withdrawn"] { --hue: var(--muted); --text: var(--muted-text); --head: var(--muted-head); }
+[data-status="applied"] { --hue: var(--accent); --text: var(--accent-text); --head: var(--accent-head); }
+[data-status="interview"] { --hue: var(--warn); --text: var(--warn-text); --head: var(--warn-head); }
+[data-status="hired"] { --hue: var(--good); --text: var(--good-text); --head: var(--good-head); }
+[data-status="rejected"] { --hue: var(--bad); --text: var(--bad-text); --head: var(--bad-head); }
+
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body { margin: 0; background: var(--bg); color: var(--fg); font: 14px/1.4 Inter, system-ui, sans-serif; }
@@ -25,7 +23,7 @@ h1, h2, legend { font-family: Georgia, Gelasio, serif; font-weight: 700; }
 /* Browsers limit a popup to 800 x 600 px; the footer must stay reachable. */
 body.editor { width: 440px; height: 590px; display: flex; flex-direction: column; }
 body.editor.in-tab { width: auto; max-width: 760px; height: 100vh; margin: 0 auto; }
-main { flex: 1; overflow-y: auto; padding: 10px 14px 16px; }
+main { position: relative; flex: 1; overflow-y: auto; padding: 10px 14px 16px; }
 header, footer { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: var(--soft); }
 header { border-bottom: 1px solid var(--line); }
 footer { border-top: 1px solid var(--line); }
@@ -40,13 +38,13 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 a.button { display: inline-block; background: var(--accent); color: var(--on-accent); font-weight: 600;
   border-radius: 5px; padding: 9px 16px; margin-right: 10px; text-decoration: none; }
 a.button:hover { text-decoration: underline; }
-a.hint { color: var(--accent); }
+a.hint { color: var(--link); }
 .steps li { margin: 10px 0; }
-button.danger { color: var(--bad); }
+button.danger { color: var(--bad-text); }
 button.icon { border: 0; background: none; font-size: 16px; padding: 3px 7px; }
-button.tab { border-color: transparent; background: none; }
-button.tab[aria-pressed="true"] { background: var(--field); border-color: var(--line); font-weight: 600; }
-button.link { border: 0; background: none; padding: 0; color: var(--accent); text-decoration: underline; }
+button.tab { border-color: transparent; background: none; color: var(--muted); }
+button.tab[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); font-weight: 600; }
+button.link { border: 0; background: none; padding: 0; color: var(--link); text-decoration: underline; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
 label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 2px; }
@@ -56,7 +54,11 @@ input[type="checkbox"], input[type="radio"] { width: auto; }
 textarea { resize: vertical; min-height: 54px; }
 textarea[name="description"] { min-height: 130px; }
 [data-field] { margin-bottom: 9px; }
-fieldset { min-width: 0; border: 1px solid var(--line); border-radius: 6px; margin: 12px 0; padding: 8px 12px 4px; }
+fieldset, details[data-kind] { min-width: 0; border: 1px solid var(--line); border-left: 4px solid var(--hue);
+  border-radius: 6px; margin: 12px 0; padding: 8px 12px 4px; }
+legend, details[data-kind] > summary { background: var(--head); color: var(--text); border-radius: 4px; padding: 1px 9px; }
+details[data-kind] > summary { font-family: Georgia, Gelasio, serif; font-weight: 700; width: fit-content; }
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 summary { font-weight: 600; }
 summary { cursor: pointer; margin: 4px 0 8px; }
 /* minmax(0, …): a date input is otherwise too wide for half of the popup. */
@@ -65,27 +67,33 @@ summary { cursor: pointer; margin: 4px 0 8px; }
 .label-line button { font-size: 12px; }
 
 /* A field to check: bar, tint and words, so it does not rely on colour. */
-.check { border-left: 4px solid var(--warn); background: var(--warn-bg); padding: 6px 8px; border-radius: 4px; }
+.check { border-left: 4px solid var(--warn); background: var(--warn-body); padding: 6px 8px; border-radius: 4px; }
 .check-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
-  color: var(--warn); font-size: 12px; font-weight: 600; margin-top: 4px; }
+  color: var(--warn-text); font-size: 12px; font-weight: 600; margin-top: 4px; }
 .chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; }
 .chips button { font-size: 12px; padding: 2px 8px; max-width: 100%; overflow: hidden;
   text-overflow: ellipsis; white-space: nowrap; border-radius: 11px; }
 
-.notice { margin: 0 0 10px; padding: 8px 11px; border-radius: 5px; background: var(--soft); overflow-wrap: anywhere; }
+.notice { border-left: 4px solid var(--accent); margin: 0 0 10px; padding: 8px 11px; border-radius: 5px; background: var(--soft); overflow-wrap: anywhere; }
 body > .notice { margin: 0; border-radius: 0; }
-.notice.warn { background: var(--warn-bg); color: var(--warn); }
-.notice.bad { background: var(--bad-bg); color: var(--bad); }
-.notice.good { background: var(--good-bg); color: var(--good); }
+.notice.warn { background: var(--warn-head); color: var(--warn-text); border-left-color: var(--warn); }
+.notice.bad { background: var(--bad-head); color: var(--bad-text); border-left-color: var(--bad); }
+.notice.good { background: var(--good-head); color: var(--good-text); border-left-color: var(--good); }
 .notice button { margin: 6px 6px 0 0; }
 
 ul.entries { list-style: none; margin: 0; padding: 0; }
-ul.entries button { display: block; width: 100%; text-align: left; border: 0;
-  border-bottom: 1px solid var(--line); border-radius: 0; padding: 8px 4px; }
+ul.entries button { display: block; width: 100%; text-align: left; border-left: 4px solid var(--hue, var(--line));
+  border-radius: 6px; padding: 8px 10px; margin-bottom: 6px; }
+ul.entries button:hover { background: var(--soft); }
+.badge { display: inline-block; background: var(--head); color: var(--text); font-weight: 600;
+  border-radius: 9px; padding: 0 8px; margin-right: 2px; }
+#filters { margin: 0 0 8px; }
+#filters button { background: var(--head); color: var(--text); border-color: transparent; font-weight: 600; }
+#filters button[aria-pressed="true"] { border-color: var(--text); box-shadow: inset 0 0 0 1px var(--text); }
 .item-title { font-weight: 600; }
 .item-info { color: var(--muted); font-size: 12px; }
 h1 { font-size: 20px; }
-h2 { font-size: 14px; margin: 4px 0; }
+h2 { font-size: 14px; margin: 4px 0; color: var(--link); }
 
 body.options { max-width: 720px; margin: 0 auto; padding: 24px; }
 body.options section { border-top: 1px solid var(--line); padding: 14px 0; }
@@ -94,5 +102,55 @@ body.options .choice label { font-size: 14px; color: var(--fg); }
 code { background: var(--soft); padding: 1px 4px; border-radius: 3px; }
 
 /* Applications already filled in on the Job-Room */
-#jr-entries .done .item-title::before { content: "✓ "; color: var(--good); }
+#jr-entries .done .item-title::before { content: "✓ "; color: var(--good-text); }
 #jobroom-view label { display: block; margin-top: 8px; }
+
+/* The status that is chosen has its colour, as in the list. */
+select[data-status] { background: var(--head); color: var(--text); border-color: var(--hue); font-weight: 600; }
+select[data-status] option { background: var(--field); color: var(--fg); font-weight: 400; }
+
+/* A description with its sections, each in the colour of its kind */
+#description-turn { float: right; font-size: 12px; margin: -2px 0 6px; }
+#description-view { clear: both; max-height: 320px; overflow-y: auto; overflow-wrap: anywhere; margin-bottom: 6px; }
+.in-tab #description-view { max-height: none; }
+#description-view section { background: var(--body, transparent); border-radius: 4px; margin-bottom: 8px; padding-bottom: 4px; }
+#description-view section:not([data-kind]) { --body: transparent; --head: var(--soft); --text: var(--link); --hue: var(--line); }
+#description-view h3 { font: 600 14px/1.4 Inter, system-ui, sans-serif; margin: 0 0 4px; padding: 4px 9px;
+  background: var(--head, var(--soft)); color: var(--text, var(--link));
+  border-left: 5px solid var(--hue, var(--line)); border-radius: 4px 4px 0 0; }
+#description-view p { margin: 0; padding: 3px 12px; }
+#description-view ul { margin: 0; padding: 2px 12px 2px 28px; }
+#description-view li { margin: 3px 0; }
+#description-view li::marker { color: var(--hue, var(--link)); }
+
+/* A line around the page: red while something is not saved, green once it is. It lies on top,
+   so nothing moves. The words are in the footer and in the messages. */
+body[data-saved]::after { content: ""; position: fixed; inset: 0; z-index: 9; pointer-events: none;
+  border: 3px solid transparent; transition: border-color 0.3s; }
+body[data-saved="no"]::after { border-color: var(--bad); }
+body[data-saved="waiting"]::after { border-color: var(--warn); }
+body[data-saved="yes"]::after { border-color: var(--good); }
+
+/* A star on its orbit while something is loaded, as on ChemCogitopia */
+.loading { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 40px 0; color: var(--muted); }
+.spinner, .busy::before { box-sizing: border-box; position: relative; width: 36px; height: 36px; border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); animation: orbit 2.4s linear infinite; }
+.spinner::after { content: ""; position: absolute; top: 0; left: 50%; width: 6px; height: 6px; border-radius: 50%;
+  transform: translate(-50%, -50%); background: radial-gradient(circle, #fff6d6 0%, #ceaf45 70%);
+  box-shadow: 0 0 4px #ceaf45, 0 0 10px rgb(206 175 69 / 80%); }
+/* Small, before the words of a button or a message: one element, so the star is a background. */
+.busy::before { content: ""; display: inline-block; vertical-align: -3px; width: 16px; height: 16px; margin-right: 7px;
+  border-color: transparent; background:
+    radial-gradient(circle at 50% 3px, #ceaf45 2.5px, transparent 3px),
+    radial-gradient(circle, transparent 5px, currentcolor 5.5px, transparent 6.5px); }
+@keyframes orbit { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spinner, .busy::before { animation: none; } }
+
+/* Choice of the colours */
+.palettes { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 12px; }
+.palettes label { display: flex; align-items: center; gap: 7px; margin: 0; padding: 7px 11px; font-size: 14px;
+  color: var(--fg); background: var(--field); border: 1px solid var(--line); border-radius: 6px; cursor: pointer; }
+.palettes label:has(:checked) { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.dots { display: flex; gap: 3px; }
+.dots i { width: 11px; height: 11px; border-radius: 50%; background: var(--hue); }
+select.short { width: auto; }

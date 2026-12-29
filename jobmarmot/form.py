@@ -23,7 +23,7 @@ from pathlib import Path
 
 from . import fonts, orppdf, pdfforms, signature, texts
 from .i18n import tr
-from .models import ROWS_PER_FORM, Application
+from .models import ROWS_PER_FORM, Application, without_icons
 from .workbook import apps_for_month
 
 TEMPLATE_NAME = "preuves-des-recherches-personnelles-effectuees-en-vue-de-trouver-emploi_716.007f.pdf"
@@ -128,12 +128,28 @@ def _clip(s: str, n: int) -> str:
     return s if len(s) <= n else s[:n - 1].rstrip() + "…"
 
 
+def avs_number(value: str) -> str:
+    """An AVS number as it is printed on the insurance card and on the papers of an ORP.
+
+    A value that does not have 13 digits is returned as it was typed.
+
+    Examples
+    --------
+    >>> avs_number("7560000000000")
+    '756.0000.0000.00'
+    """
+    found = re.sub(r"\D", "", value)
+    if len(found) != 13:
+        return value.strip()
+    return f"{found[:3]}.{found[3:7]}.{found[7:11]}.{found[11:]}"
+
+
 def form_values(rows: list[Application], params: dict, month: str,
                 annex_note: str = "", lang: str = "fr") -> dict[str, str]:
     """Field values for one form (max. 14 rows), by French field name."""
     v = {
         "Nom et prénoms": params.get("name", ""),
-        "No AVS": re.sub(r"\D", "", params.get("avs", ""))[:13],
+        "No AVS": avs_number(params.get("avs", "")),
         "Mois et année": texts.month_name(month, lang),
         "Date": dt.date.today().strftime("%d.%m.%Y"),
         "Justificatifs": annex_note,
@@ -178,13 +194,15 @@ def fill_form(template: Path, values: dict[str, str], names: dict | None = None,
     names : dict, optional
         Names of the fields in another language, from :func:`official_form`.
     editable : bool, default False
-        Whether to keep the fields; see :func:`jobmarmot.pdfforms.flatten`.
+        Whether to keep the fields; see :func:`jobmarmot.pdfforms.flatten`. The AVS number is
+        printed in any case, if there is one.
     """
     from pypdf import PdfWriter
     from pypdf.generic import NameObject, TextStringObject
 
     # Cells of one digit: French name, translated if needed, → number of cells.
-    combs = {"No AVS": 13, **{n: 4 for n in values if n.startswith("jour-mois")}}
+    combs = {n: 4 for n in values if n.startswith("jour-mois")}
+    avs = names["No AVS"][0] if names else "No AVS"
     if names:
         combs = {names[n][0]: size for n, size in combs.items()}
         values = {names[n][0]: names[n][1] if v == "/Ja" else v
@@ -203,16 +221,20 @@ def fill_form(template: Path, values: dict[str, str], names: dict | None = None,
                 field[NameObject("/V")] = annot[NameObject("/AS")] = NameObject(value)
                 continue
             field[NameObject("/V")] = TextStringObject(value)
+            if name == avs and not value:
+                continue  # left to be filled by hand
             wrap = name not in combs and bool(int(field.get("/Ff", 0)) & 1 << 12)
             if wrap:
                 # Firefox takes the size from here. Three lines of 8 points fit into a row.
                 field[NameObject("/DA")] = TextStringObject("/Helv 8 Tf 0 g")
-            # The day/month and AVS boxes are printed as separate cells. The field must not be
+            # The day/month boxes are printed as separate cells. The field must not be
             # a "comb" of cells: on a turned page, Firefox makes these as narrow as the field is
             # high and prints the digits on top of each other.
             pdfforms.show(w, annot, value, 14 if name in combs else 9 if wrap else 12,
-                          combs.get(name, 0), wrap)
+                          combs.get(name, 0), wrap, cover=name == avs)
     if editable:
+        if values.get(avs):
+            pdfforms.flatten(w, {avs})
         # This flag would make PDF readers draw the texts anew, each in its own way.
         w._root_object["/AcroForm"].get_object().pop("/NeedAppearances", None)
     else:
@@ -263,7 +285,7 @@ def build_annex(rows: list[Application], month: str, params: dict, lang: str = "
         if a.url:
             head.append(Paragraph(f'<link href="{html.escape(a.url)}">{esc(a.url)}</link>', small))
         story.append(KeepTogether(head + [Spacer(1, 2 * mm)]))
-        desc = a.description or say("no_text")
+        desc = without_icons(a.description) or say("no_text")
         for para in re.split(r"\n\s*\n", desc):
             story.append(Paragraph(esc(para.strip()), body))
             story.append(Spacer(1, 1.5 * mm))

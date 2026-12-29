@@ -5,32 +5,45 @@
 :width: 420px
 ```
 
-Track your job applications from Firefox or Edge, and fill the Swiss form 716.007 f
-(*Preuves des recherches personnelles effectuées en vue de trouver un emploi*)
-at the end of the month.
+[Français](fr/index.md){.language}
+[Deutsch](de/index.md){.language}
+[Italiano](it/index.md){.language}
+[English](en/index.md){.language}
 
-The project has two parts. The **browser extension** reads job posts and records
-the progress of your applications. The **application** stores them in a database
-or a CSV file, copies them to an Excel file, and fills the form.
+- **Français**: Suivre ses postulations et remplir le formulaire de l'ORP. [Installer](fr/install.md) · [Questions](fr/questions.md)
+- **Deutsch**: Bewerbungen verwalten und das Formular des RAV ausfüllen. [Installieren](de/install.md) · [Fragen](de/questions.md)
+- **Italiano**: Seguire le candidature e compilare il modulo dell'URC. [Installare](it/install.md) · [Domande](it/questions.md)
+- **English**: Follow your job applications and fill the form of the ORP/RAV. [Install](en/install.md) · [Questions](en/questions.md)
 
 ```{toctree}
 :maxdepth: 2
-:caption: Using it
+:hidden:
+:caption: Guide
+
+Français <fr/index>
+Deutsch <de/index>
+Italiano <it/index>
+English <en/index>
+```
+
+```{toctree}
+:maxdepth: 1
+:hidden:
+:caption: In detail (English)
 
 installation
 extension
 storage
 application
-search
-menus
-guide_fr
+job_posts
 privacy
 code_signing
 ```
 
 ```{toctree}
-:maxdepth: 2
-:caption: Inside
+:maxdepth: 1
+:hidden:
+:caption: For developers
 
 architecture
 development

@@ -82,21 +82,28 @@ def test_fields_are_removed_unless_asked(apps, tmp_path):
     assert PdfReader(first).get_fields()["Mois et année"]["/V"] == "décembre 2026"
 
 
-def test_each_digit_of_the_avs_number_is_in_its_cell(apps, tmp_path):
-    """No cells made by the PDF reader, but digits drawn at the right distance."""
-    from pypdf.generic import ContentStream
-    [first, _] = documents.generate(ORP, apps, ME, "2026-12", tmp_path, False, editable=True)
+@pytest.mark.parametrize("editable", [False, True])
+def test_avs_number_is_printed_in_one_piece(apps, tmp_path, editable):
+    """As on the PDF of an ORP, and never a field that somebody could change."""
+    person = {**ME, "avs": "7561234567897"}
+    [first, _] = documents.generate(ORP, apps, person, "2026-12", tmp_path, False,
+                                    editable=editable)
     reader = PdfReader(first)
-    assert not reader.trailer["/Root"]["/AcroForm"].get("/NeedAppearances")
-    field = next(a.get_object() for a in reader.pages[0]["/Annots"]
-                 if a.get_object().get("/T") == "No AVS")
-    assert not int(field["/Ff"]) & 1 << 24  # the flag of a "comb"
-    look = field["/AP"]["/N"].get_object()
-    places = [float(operands[4]) for operands, operator in ContentStream(look, reader).operations
-              if operator == b"Tm"]
-    assert len(places) == 13
-    # 214.7 points for 13 cells.
-    assert all(16 < b - a < 17 for a, b in zip(places, places[1:]))
+    assert ME["avs"] in reader.pages[0].extract_text()
+    fields = reader.get_fields() or {}
+    assert "No AVS" not in fields and ("Date" in fields) == editable
+    if editable:
+        assert not reader.trailer["/Root"]["/AcroForm"].get("/NeedAppearances")
+
+
+def test_avs_number_can_be_left_out(apps, tmp_path):
+    """Its box is empty, and can be filled if the fields are kept."""
+    person = {**ME, "avs": ""}
+    [first, _] = documents.generate(ORP, apps, person, "2026-12", tmp_path / "a", False)
+    assert "756" not in PdfReader(first).pages[0].extract_text()
+    [first, _] = documents.generate(ORP, apps, person, "2026-12", tmp_path / "b", False,
+                                    editable=True)
+    assert not PdfReader(first).get_fields()["No AVS"].get("/V")
 
 
 def test_a_long_text_stays_in_its_box():

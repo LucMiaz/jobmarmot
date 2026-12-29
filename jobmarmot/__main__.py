@@ -68,6 +68,8 @@ def _pdf(args: argparse.Namespace) -> int:
     if document is None:
         raise ValueError(tr("Document inconnu: {key}. Possibles: ").format(key=key)
                          + ", ".join(d.key for d in documents.available()))
+    if args.no_avs:
+        params["avs"] = ""
     files = documents.generate(document, apps, params, args.month, out, not args.no_annex,
                                args.signed, [path.parent], args.editable)
     print(*files, sep="\n")
@@ -131,6 +133,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--document", help=tr("p. ex. orp:fr, list:de ou « custom:Mon formulaire » "
                    "(par défaut celui de la fenêtre)"))
     p.add_argument("--signed", action="store_true", help=tr("avec la signature enregistrée"))
+    p.add_argument("--no-avs", action="store_true", help=tr("sans le No AVS"))
     p.add_argument("--editable", action="store_true",
                    help=tr("garder les champs du formulaire modifiables"))
     p = sub.add_parser("jobroom", help=tr("préparer un mois pour Job-Room"))

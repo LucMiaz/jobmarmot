@@ -15,6 +15,7 @@ from tkinter import filedialog, messagebox, ttk
 
 from . import chatbots, profiles, theme
 from .i18n import mark, tr
+from .palettes import SECTIONS
 from .settings import PAD, Page
 
 #: Lists of a profile, for the user.
@@ -95,7 +96,7 @@ class ProfilePage(Page):
 
     # ------------------------------------------------------------- widgets
     def _box(self, row: int, title: str, text: str = "") -> ttk.LabelFrame:
-        box = ttk.LabelFrame(self.body, text=title)
+        box = theme.section(self.body, title, SECTIONS[row % len(SECTIONS)])
         box.grid(row=row, column=0, sticky="ew", padx=8, pady=6)
         if text:
             self._label(box, text)

@@ -14,6 +14,7 @@ import { fillChat, sameSite } from "../lib/chat.js";
 import { send } from "../lib/messages.js";
 import { canonicalUid, FIELDS, STATUSES, statusFromDates, today } from "../lib/model.js";
 import { fillPage, isJobRoom, toJobRoom } from "../lib/jobroom.js";
+import { draw, withoutIcons } from "../lib/sections.js";
 import { mergeFrames, suggest, SURE } from "../lib/suggest.js";
 import { t, translate } from "../lib/i18n.js";
 
@@ -66,6 +67,8 @@ function buildForm() {
     const label = document.createElement("label");
     label.htmlFor = `f-${field}`;
     label.textContent = t(`field_${field}`);
+    // The title of their section already says it.
+    if (field === "description" || field === "notes") label.className = "unseen";
     const input = document.createElement(kind.tag ?? "input");
     input.id = `f-${field}`;
     input.name = field;
@@ -82,9 +85,43 @@ function buildForm() {
     } else {
       box.append(label, input);
     }
+    if (field === "description") {
+      const view = document.createElement("div");
+      view.id = "description-view";
+      const turn = button("", () => {
+        reading = !reading;
+        renderDescription();
+        if (!reading) input.focus();
+      }, "link");
+      turn.id = "description-turn";
+      box.prepend(turn, view);
+    }
     // "input" also fires for pasted text, date pickers and lists.
     input.addEventListener("input", () => edit(field, input.value, { fromControl: true }));
   }
+}
+
+/** Whether the description is shown in colour; otherwise it can be changed. */
+let reading = true;
+
+/** Show the description with its sections, unless it is empty, to be checked or being changed. */
+function renderDescription() {
+  const text = state.values.description ?? "";
+  const possible = !!text.trim() && !state.toCheck.has("description");
+  const shown = reading && possible;
+  $("description-view").hidden = !shown;
+  control("description").hidden = shown;
+  $("description-turn").hidden = !possible;
+  $("description-turn").textContent = t(shown ? "change" : "read");
+  if (shown) $("description-view").replaceChildren(...draw(text));
+}
+
+/**
+ * The line around the page: "no" while something is not saved, "yes" once it is, "waiting" if
+ * the application does not have it yet, "" before there is anything to save.
+ */
+function showSaved(saved) {
+  document.body.dataset.saved = saved;
 }
 
 function button(text, onClick, className = "") {
@@ -100,6 +137,7 @@ function button(text, onClick, className = "") {
 function edit(field, value, { fromControl = false } = {}) {
   state.values[field] = value;
   state.toCheck.delete(field);
+  if (field === "description" && fromControl) reading = false; // not while it is typed
   if (!fromControl) control(field).value = value;
   if (field === "status") {
     const date = DATE_OF_STATUS[value];
@@ -128,6 +166,7 @@ function keepDraft() {
 
 function renderActions() {
   $("draft-state").textContent = state.edited ? t("draftKept") : "";
+  if (state.edited) showSaved("no");
   $("discard").hidden = !state.edited;
   $("delete").hidden = !state.stored;
 }
@@ -165,11 +204,15 @@ function renderChecks() {
       box.append(chips);
     }
   }
+  control("status").dataset.status = state.values.status;
+  renderDescription();
   // A field to check must not stay hidden in the closed section.
   if ([...state.toCheck].some((f) => $("more").contains(control(f)))) $("more").open = true;
 }
 
 function showForm() {
+  reading = true;
+  showSaved("");
   for (const field of FIELDS) {
     const input = control(field);
     if (input) input.value = state.values[field] ?? "";
@@ -181,6 +224,7 @@ function showForm() {
 
 /** Show one of the views: "form", "list", "jobroom" or "chat". */
 function show(view) {
+  $("loading").hidden = true;
   $("chat-view").hidden = view !== "chat";
   $("show-chat").setAttribute("aria-pressed", String(view === "chat"));
   $("jobroom-view").hidden = view !== "jobroom";
@@ -259,7 +303,7 @@ async function fillFromPage(page) {
     // The text the user selected in the page is offered for doubtful fields.
     const selected = page.selection.replace(/\s+/g, " ");
     if (selected && (!s.sure || !s.value) && field !== "date_applied") {
-      const value = field === "description" ? page.selection : selected;
+      const value = withoutIcons(field === "description" ? page.selection : selected).trim();
       if (field === "description" || value.length <= 200) {
         s.options.unshift({ value, conf: 1, sources: ["selection"] });
       }
@@ -333,6 +377,7 @@ async function save(event) {
     return;
   }
   $("save").disabled = true;
+  $("save").classList.add("busy");
   try {
     const record = Object.fromEntries(FIELDS.map((f) => [f, (state.values[f] ?? "").trim()]));
     // Set by whoever stores the record.
@@ -343,6 +388,7 @@ async function save(event) {
     state.stored = true;
     state.session = Date.now();
     $("messages").replaceChildren();
+    showSaved(where === "queued" ? "waiting" : "yes");
     if (where === "queued") showMessage("warn", t("savedQueued", error || ""));
     else if (error) showMessage("warn", t("savedNoCsv", error));
     else showMessage("good", t(where === "csv" ? "savedCsv" : where === "app" ? "savedApp" : "savedLocal"));
@@ -350,6 +396,7 @@ async function save(event) {
   } catch (e) {
     showMessage("bad", t("saveFailed", e.message));
   } finally {
+    $("save").classList.remove("busy");
     $("save").disabled = false;
   }
 }
@@ -379,15 +426,26 @@ function askDelete() {
 
 let records = [];
 
-function item(record, info, onOpen) {
+/** Only the records with this status are listed; all if empty. */
+let onlyStatus = "";
+
+/** One line of a list. With a *status*, it has its colour and says it in a few words. */
+function item(record, info, onOpen, status = "") {
   const li = document.createElement("li");
+  if (status) li.dataset.status = status;
   const b = button("", onOpen);
   const title = document.createElement("div");
   title.className = "item-title";
   title.textContent = [record.title || t("untitled"), record.company].filter(Boolean).join(" — ");
   const sub = document.createElement("div");
   sub.className = "item-info";
-  sub.textContent = info;
+  if (status) {
+    const badge = document.createElement("span");
+    badge.className = "badge";
+    badge.textContent = t(`badge_${status}`);
+    sub.append(badge, " ");
+  }
+  sub.append(info);
   b.append(title, sub);
   li.append(b);
   return li;
@@ -395,11 +453,11 @@ function item(record, info, onOpen) {
 
 const formatDate = (iso) => (iso ? iso.split("-").reverse().join(".") : "");
 
-/** "Entretien 12.01.2027 · en attente d'envoi" */
+/** "12.01.2027 · Berne · en attente d'envoi" */
 function describe(r) {
   const date = { applied: r.date_applied, interview: r.date_interview, rejected: r.date_rejected,
     hired: r.date_hired }[r.status];
-  return [`${t(`status_${r.status}`)} ${formatDate(date)}`.trim(), r.location,
+  return [formatDate(date), r.location,
     r.waiting && waitingMatters ? t("waiting") : ""].filter(Boolean).join(" · ");
 }
 
@@ -409,15 +467,36 @@ let waitingMatters = true;
 function renderList() {
   const words = $("search").value.toLowerCase().split(/\s+/).filter(Boolean);
   const hits = records.filter((r) => {
+    if (onlyStatus && r.status !== onlyStatus) return false;
     const text = [r.title, r.company, r.location, r.ref, t(`status_${r.status}`)].join(" ").toLowerCase();
     return words.every((w) => text.includes(w));
   });
-  $("records").replaceChildren(...hits.map((r) => item(r, describe(r), () => openRecord(r.uid))));
+  $("records").replaceChildren(...hits.map((r) => item(r, describe(r), () => openRecord(r.uid), r.status)));
+  renderFilters();
   $("list-state").textContent = hits.length ? t("count", hits.length) : t("nothing");
+}
+
+/** One button for each status there is, with the number of records. */
+function renderFilters() {
+  const there = STATUSES.filter((s) => records.some((r) => r.status === s));
+  $("filters").replaceChildren(...(there.length > 1 ? there : []).map((status) => {
+    const n = records.filter((r) => r.status === status).length;
+    const b = button(`${t(`badge_${status}`)} ${n}`, () => {
+      onlyStatus = onlyStatus === status ? "" : status;
+      renderList();
+      // The buttons were made again; the keyboard stays where it was.
+      document.querySelector(`#filters [data-status="${status}"]`)?.focus();
+    });
+    b.dataset.status = status;
+    b.setAttribute("aria-pressed", String(onlyStatus === status));
+    return b;
+  }));
 }
 
 async function openList() {
   show("list");
+  showSaved("");
+  onlyStatus = "";
   const drafts = (await send("draft:list")).sort((a, b) => b.updated - a.updated);
   $("drafts").replaceChildren();
   if (drafts.length) {
@@ -428,8 +507,12 @@ async function openList() {
     ul.append(...drafts.map((d) => item(d.values, new Date(d.updated).toLocaleString(), () => openRecord(d.uid))));
     $("drafts").append(h, ul);
   }
-  $("list-state").textContent = t("loading");
+  $("list-state").textContent = "";
+  $("records").replaceChildren();
+  $("loading").hidden = false;
   const answer = await send("list");
+  // Another view may have been opened meanwhile, which has hidden it.
+  if (!$("list-view").hidden) $("loading").hidden = true;
   records = answer.records;
   renderList();
 }
@@ -566,7 +649,9 @@ async function putIntoChat(tab, chat) {
 
 /** Tell how the records reach the application, if something is wrong. */
 async function showLink() {
-  const { mode } = await send("settings:get");
+  const settings = await send("settings:get");
+  showLook(settings);
+  const { mode } = settings;
   waitingMatters = mode === "app";
   if (mode !== "app") return;
   const { linked, error } = await send("hello");

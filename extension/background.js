@@ -9,7 +9,8 @@
  *   rec:<uid>     saved records the application has not received. In "app"
  *                 mode they are sent as soon as it answers; in "csv" mode they
  *                 stay here and the CSV file is made from them;
- *   settings      { mode: "app" | "csv", autoCsv: boolean }.
+ *   settings      { mode: "app" | "csv", autoCsv: boolean, palette: one of PALETTES in
+ *                 lib/headings.js, theme: "system" | "light" | "dark" }.
  */
 
 import "./lib/browser.js";
@@ -17,7 +18,7 @@ import { findSimilar, toCsv, today } from "./lib/model.js";
 import { call, hello } from "./lib/bridge.js";
 import { serve } from "./lib/messages.js";
 
-const DEFAULTS = { mode: "app", autoCsv: true };
+const DEFAULTS = { mode: "app", autoCsv: true, palette: "simple", theme: "system" };
 
 /** Path of the CSV file, below the download folder. */
 const CSV_PATH = "jobmarmot/postulations.csv";

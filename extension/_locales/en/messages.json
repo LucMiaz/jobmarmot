@@ -24,7 +24,7 @@
     "message": "Progress"
   },
   "details": {
-    "message": "Contact, workload, reference, description"
+    "message": "Contact, workload, reference"
   },
   "search": {
     "message": "Search"
@@ -593,5 +593,44 @@
   },
   "chatLetterHelp": {
     "message": "Read the message and send it yourself. Read every letter before you use it."
+  },
+  "change": {
+    "message": "Edit"
+  },
+  "read": {
+    "message": "Read in colour"
+  },
+  "badge_saved": {
+    "message": "Saved"
+  },
+  "badge_applied": {
+    "message": "Applied"
+  },
+  "badge_interview": {
+    "message": "Interview"
+  },
+  "badge_hired": {
+    "message": "Hired"
+  },
+  "badge_rejected": {
+    "message": "Rejected"
+  },
+  "badge_withdrawn": {
+    "message": "Withdrawn"
+  },
+  "optColours": {
+    "message": "Colours"
+  },
+  "optTheme": {
+    "message": "Appearance"
+  },
+  "theme_system": {
+    "message": "Same as the system"
+  },
+  "theme_light": {
+    "message": "Light"
+  },
+  "theme_dark": {
+    "message": "Dark"
   }
 }

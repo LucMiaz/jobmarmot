@@ -24,7 +24,7 @@
     "message": "Seguito"
   },
   "details": {
-    "message": "Contatto, grado, riferimento, descrizione"
+    "message": "Contatto, grado, riferimento"
   },
   "search": {
     "message": "Cerca"
@@ -593,5 +593,44 @@
   },
   "chatLetterHelp": {
     "message": "Legga il messaggio e lo invii Lei. Rilegga ogni lettera prima di usarla."
+  },
+  "change": {
+    "message": "Modifica"
+  },
+  "read": {
+    "message": "Leggi a colori"
+  },
+  "badge_saved": {
+    "message": "Salvata"
+  },
+  "badge_applied": {
+    "message": "Inviata"
+  },
+  "badge_interview": {
+    "message": "Colloquio"
+  },
+  "badge_hired": {
+    "message": "Assunzione"
+  },
+  "badge_rejected": {
+    "message": "Negativa"
+  },
+  "badge_withdrawn": {
+    "message": "Ritirata"
+  },
+  "optColours": {
+    "message": "Colori"
+  },
+  "optTheme": {
+    "message": "Aspetto"
+  },
+  "theme_system": {
+    "message": "Come il sistema"
+  },
+  "theme_light": {
+    "message": "Chiaro"
+  },
+  "theme_dark": {
+    "message": "Scuro"
   }
 }

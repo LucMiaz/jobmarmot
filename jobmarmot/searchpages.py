@@ -41,10 +41,10 @@ class SearchPage(Page):
         self.places = tk.StringVar(value=", ".join([*search.cantons, *search.places]))
         self.entry(3, tr("Lieux"), self.places, width=46)
         self._note(4, tr("Cantons (BE, JU), villes, régions ou pays (Lyon, Alsace, Suède); rien pour "
-                         "tout montrer. FR est Fribourg: pour la France, écrivez « France ». La "
-                         "Confédération et les CFF n'indiquent que la grande région."))
+                         "tout montrer. FR est Fribourg: pour la France, écrivez « France »."))
         self.abroad = tk.BooleanVar(value=search.abroad)
-        ttk.Checkbutton(self.body, text=tr("Montrer aussi les postes à l'étranger"),
+        ttk.Checkbutton(self.body, text=tr(
+            "Sans lieu indiqué, montrer aussi les postes à l'étranger"),
                         variable=self.abroad).grid(row=5, column=1, sticky="w", padx=8)
 
         ttk.Label(self.body, text=tr("Taux (%)")).grid(row=6, column=0, sticky="w", **PAD)

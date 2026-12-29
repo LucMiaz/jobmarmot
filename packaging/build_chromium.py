@@ -2,7 +2,7 @@
 """
 build_chromium.py
 =================
-Make the extension for Edge, Chrome and other browsers based on Chromium.
+Make the extension for Edge, which is based on Chromium.
 
 The code is the one of ``extension/``, which Firefox uses as it is. Only the
 manifest differs: Chromium runs the background script as a service worker, does
@@ -116,7 +116,7 @@ def build(out: Path, test: bool = False) -> Path:
 
 def main(argv: list[str] | None = None) -> int:
     """Command line."""
-    parser = argparse.ArgumentParser(description="Make the extension for Edge and Chrome.")
+    parser = argparse.ArgumentParser(description="Make the extension for Edge.")
     parser.add_argument("--test", action="store_true",
                         help="a copy to load by hand, accepted by the application")
     parser.add_argument("--out", type=Path, default=ROOT / "dist", help="folder for the results")

@@ -14,7 +14,7 @@ import webbrowser
 from tkinter import ttk
 from urllib.parse import urlsplit
 
-from . import posts, theme
+from . import headings, posts, profiles, theme
 from .i18n import mark, tr
 from .letterpage import LettersPage
 from .profilepage import KIND_NAMES, ProfilePage
@@ -23,6 +23,11 @@ from .searchpages import SearchPage
 #: Lists of the window: key → label with the number of posts.
 VIEWS: dict[str, str] = {"new": mark("À voir ({n})"), "kept": mark("Gardées ({n})"),
                          "dismissed": mark("Écartées ({n})")}
+
+
+def _verdict(score: int) -> str:
+    """The colour that goes with how well a post fits."""
+    return "good" if score >= profiles.GOOD else "warn" if score >= profiles.RELATED else ""
 
 
 class PostsPanel(ttk.Frame):
@@ -64,7 +69,7 @@ class PostsPanel(ttk.Frame):
         ttk.Button(top, text=tr(ProfilePage.TITLE) + "…",
                    command=lambda: self.app.open_settings(ProfilePage)).pack(side="right", **pad)
 
-        self.status = ttk.Label(self, font="SunValleyCaptionFont")
+        self.status = ttk.Label(self, font="SunValleyCaptionFont", style="Muted.TLabel")
         self.status.pack(side="bottom", anchor="w", padx=10, pady=(0, 4))
         # The buttons are placed before the lists, which take the free space.
         foot = ttk.Frame(self)
@@ -120,21 +125,21 @@ class PostsPanel(ttk.Frame):
         def px(size):
             return theme.px(self, size)
         self.text.tag_configure("head", font="SunValleySubtitleFont", spacing3=px(4))
-        self.text.tag_configure("section", font="SunValleyBodyStrongFont", spacing1=px(10),
+        self.text.tag_configure("section", font="SunValleyBodyStrongFont", spacing1=px(4),
                                 spacing3=px(4))
         self.text.tag_configure("text", spacing1=px(3), spacing3=px(6))
         self.text.tag_configure("bullet", lmargin1=px(8), lmargin2=px(22), spacing3=px(3),
                                 tabs=(px(22),))
-        # An empty line of one pixel, whose background is drawn over the whole width.
-        self.text.tag_configure("rule", font=("TkDefaultFont", -1))
+        # An empty line between two sections.
+        self.text.tag_configure("gap", font=("TkDefaultFont", -px(6)))
+        theme.tag_sections(self.text)
+        self.star = theme.Star(self.text, 56)  # shown while there is nothing else to see
         self._colour()
 
     def _colour(self):
         """Give the lists and the text the colours of the theme."""
         self.tree.tag_configure("stripe", background=theme.colour(self, "stripe"))
-        self.text.tag_configure("rule", background=theme.colour(self, "rule"))
-        self.text.tag_configure("found", background=theme.colour(self, "selection"),
-                                foreground=theme.colour(self, "text"))
+        self.text.tag_configure("text", lmargin1=theme.px(self, 8), lmargin2=theme.px(self, 8))
 
     # ------------------------------------------------------------- content
     def refresh(self):
@@ -233,44 +238,56 @@ class PostsPanel(ttk.Frame):
             self.text.insert("end", " · ".join(f for f in facts if f) + "\n", "text")
             self._show_fit(found.post)
             self._show_note(found.post)
-            self.text.insert("end", "\n", "rule")
+            self._gap()
             start = self.text.index("end-1c")
-            lines = posts.layout(version.description or version.text or tr(
+            lines = headings.sections(version.description or version.text or tr(
                 "Le texte n'a pas été lu. Ouvrez l'annonce pour la voir en entier."))
-            for n, (kind, line) in enumerate(lines):
-                if kind == "head":
-                    self._section(line, rule=n > 0)
+            for form, kind, line in (found_line[1:] for found_line in lines):
+                if form == "head":
+                    self._section(line, kind)
                 else:
-                    self._line(line, kind)
+                    self._line(line, form, kind)
             self._highlight(start)
         else:
             self.text.insert("end", self._why_empty())
         self.text.configure(state="disabled")
+        waiting = not found and (self.app.loading or self.app.searching)
+        self.star.turn(waiting)
+        if waiting:
+            self.star.place(relx=0.5, rely=0.5, anchor="center")
+        else:
+            self.star.place_forget()
 
     def _highlight(self, start: str):
         """Colour the words searched from *start* to the end of the text."""
         for first, last in posts.spans(self.app.search.words, self.text.get(start, "end-1c")):
             self.text.tag_add("found", f"{start}+{first}c", f"{start}+{last}c")
 
-    def _section(self, title: str, rule: bool = True):
-        """Begin a section, below a thin line."""
-        if rule:
-            self.text.insert("end", "\n", "rule")
-        self.text.insert("end", title + "\n", "section")
+    def _gap(self):
+        self.text.insert("end", "\n", "gap")
 
-    def _line(self, line: str, kind: str = "bullet"):
-        self.text.insert("end", ("•\t" if kind == "bullet" else "") + line + "\n", kind)
+    def _section(self, title: str, kind: str = ""):
+        """Begin a section, in the colour of its kind."""
+        self._gap()
+        self.text.insert("end", " " + title + "\n", ("section", f"head-{kind}"))
+
+    def _line(self, line: str, form: str = "bullet", kind: str = ""):
+        body = f"body-{kind}"
+        if form == "bullet":
+            self.text.insert("end", "•", (form, body, f"mark-{kind}"), "\t", (form, body))
+        self.text.insert("end", line + "\n", (form, body))
 
     def _show_fit(self, post: posts.Post):
         """Say how well a post fits the profile, and why."""
         if not self.app.profile:
             return
         fit = self.app.profile.fit(post)
-        self._section(tr("Comparaison avec votre profil: {score} sur 100").format(score=fit.score))
+        self._section(tr("Comparaison avec votre profil: {score} sur 100").format(score=fit.score),
+                      _verdict(fit.score))
         for kind, names in fit.found.items():
             self._line(f"{tr(KIND_NAMES[kind])}: {', '.join(names)}")
         for gap in fit.gaps:
-            self._line(tr("À vérifier: {gap}").format(gap=gap))
+            self._line(tr("À vérifier: {gap}").format(gap=gap), kind="warn")
         if not fit.found and not fit.gaps:
             self._line(tr("Aucun mot de votre profil n'a été trouvé."), "text")
 
@@ -279,11 +296,12 @@ class PostsPanel(ttk.Frame):
         note = self.app.notes.get(post.key)
         if not note:
             return
-        self._section(tr("Avis de l'IA: {score} sur 100").format(score=note.score))
+        self._section(tr("Avis de l'IA: {score} sur 100").format(score=note.score),
+                      _verdict(note.score))
         for reason in note.reasons:
             self._line(reason)
         for gap in note.gaps:
-            self._line(tr("À vérifier: {gap}").format(gap=gap))
+            self._line(tr("À vérifier: {gap}").format(gap=gap), kind="warn")
         if note.advice:
             self._line(note.advice, "text")
 

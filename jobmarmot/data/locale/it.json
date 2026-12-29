@@ -383,7 +383,7 @@
  "Le taux va de 0 à 100, le plus petit d'abord.": "Il grado va da 0 a 100, prima il più piccolo.",
  "Le texte n'a pas été lu. Ouvrez l'annonce pour la voir en entier.": "Il testo non è stato letto. Aprite l'annuncio per vederlo per intero.",
  "Lieu": "Luogo",
- "Montrer aussi les postes à l'étranger": "Mostra anche i posti all'estero",
+ "Sans lieu indiqué, montrer aussi les postes à l'étranger": "Senza luogo indicato, mostrare anche i posti all'estero",
  "Mots cherchés": "Parole cercate",
  "Mots trouvés": "Parole trovate",
  "Recherche d'annonces": "Ricerca di annunci",
@@ -505,7 +505,7 @@
  "À éviter": "Da evitare",
  "Ce sont les instructions, et non la réponse de l'IA.": "Queste sono le istruzioni, non la risposta dell'IA.",
  "Lieux": "Luoghi",
- "Cantons (BE, JU), villes, régions ou pays (Lyon, Alsace, Suède); rien pour tout montrer. FR est Fribourg: pour la France, écrivez « France ». La Confédération et les CFF n'indiquent que la grande région.": "Cantoni (BE, JU), città, regioni o Paesi (Lione, Alsazia, Svezia); vuoto per mostrare tutto. FR è Friburgo: per la Francia scriva «Francia». La Confederazione e le FFS indicano solo la grande regione.",
+ "Cantons (BE, JU), villes, régions ou pays (Lyon, Alsace, Suède); rien pour tout montrer. FR est Fribourg: pour la France, écrivez « France ».": "Cantoni (BE, JU), città, regioni o Paesi (Lione, Alsazia, Svezia); vuoto per mostrare tutto. FR è Friburgo: per la Francia scriva «Francia».",
  "3. Copiez le profil qu'elle vous donne, ou enregistrez-le comme fichier, puis rapportez-le ici.": "3. Copi il profilo che riceve, o lo salvi come file, e lo riporti qui.",
  "Le fournisseur de l'IA voit vos documents. Le profil ne contient ni votre nom ni vos employeurs.": "Il fornitore dell'IA vede i suoi documenti. Il profilo non contiene né il suo nome né i suoi datori di lavoro.",
  "Copié. Collez maintenant les instructions dans votre IA et joignez votre CV.": "Copiato. Ora incolli le istruzioni nella sua IA e alleghi il CV.",
@@ -559,5 +559,13 @@
  "PDF de l'ORP ajouté pour {month}. Il sera rempli tel quel, avec son code-barres.": "PDF dell'URC aggiunto per {month}. Sarà compilato così com'è, con il suo codice a barre.",
  "Attention: pas de PDF de l'ORP pour {month}. Le formulaire vierge, sans code-barres, est utilisé.": "Attenzione: nessun PDF dell'URC per {month}. Si usa il modulo vuoto, senza codice a barre.",
  "Garder modifiable": "Lascia modificabile",
- "garder les champs du formulaire modifiables": "lasciare modificabili i campi del modulo"
+ "garder les champs du formulaire modifiables": "lasciare modificabili i campi del modulo",
+ "Insérer le No AVS": "Inserisci il n. AVS",
+ "sans le No AVS": "senza il n. AVS",
+ "Couleurs": "Colori",
+ "Mode d'emploi…": "Guida…",
+ "Tout est enregistré": "Tutto è salvato",
+ "Pas encore enregistré": "Non ancora salvato",
+ "JobMarmot n'a pas fini d'enregistrer. Quitter quand même ?": "JobMarmot non ha finito di salvare. Uscire comunque?",
+ "JobMarmot se fermera dès que tout sera enregistré.": "JobMarmot si chiuderà appena tutto sarà salvato."
 }

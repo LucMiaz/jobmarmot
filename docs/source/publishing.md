@@ -4,16 +4,19 @@
 
 Registration is free. Each release holds `jobmarmot-v…-edge.zip`, the file for the store.
 
-1. Register in the [Edge program](https://partner.microsoft.com/dashboard/microsoftedge/) of
-   Microsoft's Partner Center.
-2. Create a new extension and upload the file.
-3. Find its id: 32 letters between a and p, named *CRX ID* or shown at the end of the
-   listing's address. The *Product ID* and the *Store ID* are something else.
+The first publication is made by hand:
+
+1. Register in the [Edge program](https://partner.microsoft.com/dashboard/microsoftedge/public/login)
+   of Microsoft's Partner Center, with a personal Microsoft account and as *Individual*.
+2. Click *Create new extension* and upload the file.
+3. Find its id on the page *Extension overview*: 32 letters between a and p, named *CRX ID*. The
+   *Product ID* and the *Store ID* are something else.
 4. Write the id into `BROWSERS` in `jobmarmot/chromium.py`, and release a new version of the
    application. **Until then the application refuses the extension of the store**, because
    it only answers to ids it knows. The button **Install in Edge** then appears by itself.
-5. Complete the listing with the texts and the logo in `packaging/edge`, and submit it with
-   the file of that new version.
+5. Complete the listing with the texts, the logo and the screenshots in `packaging/edge`, and
+   submit it with the file of that new version. The store wants a description and a logo in each
+   of the four languages. The review takes up to seven business days.
 
 Answers to the questions of the store:
 
@@ -30,16 +33,30 @@ Answers to the questions of the store:
 
 Say in the description that the desktop application is a separate download.
 
-### Trying it in Edge or Chrome
+### Updating the store at each release
+
+The workflow `release.yml` sends the new version to the store by itself once these three values
+exist. It cannot make the first publication, nor change the texts of the listing.
+
+1. In Partner Center, open *Publish API*, click *Enable*, then *Create API credentials*.
+2. In the GitHub repository, under *Settings → Secrets and variables → Actions*, add:
+
+   | Kind | Name | Value |
+   | --- | --- | --- |
+   | Secret | `EDGE_API_KEY` | The API key |
+   | Secret | `EDGE_CLIENT_ID` | The Client ID |
+   | Variable | `EDGE_PRODUCT_ID` | The *Product ID* of the page *Extension overview*; starts the update |
+
+The API key expires after 72 days. Microsoft sends an e-mail before; create a new key then and
+replace the secret. If the key has expired, only the last job of the release fails: replace the
+secret and click *Re-run failed jobs*, or upload the file of the release by hand.
+
+### Trying it in Edge
 
 1. `python packaging/build_chromium.py --test` makes the folder `dist/chromium`.
-2. Open `chrome://extensions` or `edge://extensions`, turn on *Developer mode*, click *Load
-   unpacked* and choose that folder.
+2. Open `edge://extensions`, turn on *Developer mode*, click *Load unpacked* and choose that folder.
 
 This copy has an id of its own that the application knows.
-
-The extension is not in the Chrome Web Store, because Google charges a fee for the
-registration. Chrome users can only load it this way.
 
 ## Signing the Windows programs
 

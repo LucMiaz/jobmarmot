@@ -24,7 +24,7 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
 from . import (__version__, browsers, chatbots, config, documents, fonts, form, i18n, importers,
-               jobroom, linkedin, moresites, orppdf, pdfforms, posts, profiles, settings, signature, sources,
+               jobroom, linkedin, moresites, orppdf, palettes, pdfforms, posts, profiles, settings, signature, sources,
                sync, texts, theme, update, userdata, workbook)
 from .dialogs import MappingWindow, SignatureWindow
 from .editor import STATUS_LABELS, EditWindow
@@ -64,6 +64,10 @@ def default_workbook() -> Path:
 
 #: Icon of the windows, 128 px; ``packaging/icon.png`` is the same picture, larger.
 ICON_FILE = Path(__file__).resolve().parent / "data" / "icon.png"
+#: The guide for users, which exists in every language of the application.
+GUIDE = "https://jobmarmot.readthedocs.io/en/latest/{language}/index.html"
+#: Time between two looks at the theme of the desktop, in milliseconds.
+SYSTEM_EVERY = 10_000
 
 
 #: What the assistant asks at the first start, in this order.
@@ -91,7 +95,7 @@ class App(tk.Tk):
         #: The assistant asks its questions until it was finished once.
         self._first_start = self.cfg.get("assistant") == "open" or not self.cfg.get("xlsx")
         self.language = tk.StringVar(value=i18n.current())
-        theme.apply(self, self.cfg.get("theme", "system"))
+        theme.apply(self, self.cfg.get("theme", "system"), self.cfg.get("palette", ""))
         self._size()
         self.xlsx = tk.StringVar(value=self.cfg.get("xlsx", str(default_workbook())))
         self.outdir = tk.StringVar(value=self.cfg.get("outdir", str(Path(self.xlsx.get()).parent / "PDF")))
@@ -105,9 +109,17 @@ class App(tk.Tk):
         self.canton = tk.StringVar(value=self.cfg.get("canton", ""))  # code, not name
         self.document = tk.StringVar()
         self.sign = tk.BooleanVar(value=self.cfg.get("sign", False))
+        # Not chosen yet: ticked as soon as there is a number, see _avs_changed.
+        self.with_avs = tk.BooleanVar(value=self.cfg.get("with_avs", False))
+        self.avs.trace_add("write", self._avs_changed)
         self.editable = tk.BooleanVar(value=self.cfg.get("editable", False))
         shown = self.cfg.get("theme")
         self.theme = tk.StringVar(value=shown if shown in theme.CHOICES else "system")
+        shown = self.cfg.get("palette")
+        self.palette = tk.StringVar(value=shown if shown in theme.PALETTES
+                                    else palettes.DEFAULT)
+        self._dark = theme.means_dark(self.theme.get())
+        self._following = self.after(SYSTEM_EVERY, self._follow_system)
         self.check_updates = tk.BooleanVar(value=self.cfg.get("check_updates", True))
         self.daily_search = tk.BooleanVar(value=self.cfg.get("daily_search", True))
         # The next four are read from the storage once the window is open, see load_data().
@@ -125,9 +137,12 @@ class App(tk.Tk):
         self._editors: dict[int, EditWindow] = {}  # by row of the workbook
         self._newer: update.Release | None = None  # a version to offer
         self._busy = False
+        self._closing = False  # the user has asked to close while a step was running
         self._calls: queue.SimpleQueue = queue.SimpleQueue()
+        self.contour = theme.Contour(self)
         self._build()
         self._drain()
+        self._watch()
         self.protocol("WM_DELETE_WINDOW", self.close)
         self.after(100, self._first_load)
 
@@ -138,7 +153,7 @@ class App(tk.Tk):
         # 90 pixels for the title bar and the task bar.
         height = min(theme.px(self, 780), self.winfo_screenheight() - theme.px(self, 90))
         self.geometry(f"{width}x{height}")
-        self.minsize(min(theme.px(self, 1060), width), min(theme.px(self, 520), height))
+        self.minsize(min(theme.px(self, 1020), width), min(theme.px(self, 520), height))
 
     def _build_menus(self):
         """The menu bar of the system: files, import, settings and help.
@@ -221,6 +236,10 @@ class App(tk.Tk):
         for choice, name in theme.CHOICES.items():
             look.add_radiobutton(label=tr(name), variable=self.theme, value=choice,
                                  command=self._theme_chosen)
+        look = menu(mark("Couleurs"), entries)
+        for choice, name in theme.PALETTES.items():
+            look.add_radiobutton(label=name, variable=self.palette, value=choice,
+                                 command=self._theme_chosen)
         entries.add_separator()
         entries.add_checkbutton(
             label=tr("Synchroniser à chaque ouverture"),
@@ -233,6 +252,8 @@ class App(tk.Tk):
         entries.add_command(label=tr("Assistant de démarrage…"), command=self.open_assistant)
 
         entries = menu(mark("Aide"))
+        entries.add_command(label=tr("Mode d'emploi…"), command=lambda: webbrowser.open(
+            GUIDE.format(language=i18n.current())))
         entries.add_command(label=tr("Chercher une mise à jour…"), command=self.look_for_update)
         entries.add_separator()
         entries.add_command(label=tr("À propos de JobMarmot"), command=self._about)
@@ -247,18 +268,18 @@ class App(tk.Tk):
         self._build_menus()
 
         # Only shown once a newer version is found.
-        self.update_bar = ttk.Frame(self)
+        self.update_bar = ttk.Frame(self, style="Notice.TFrame")
         self.update_btn = ttk.Button(self.update_bar, style="Accent.TButton",
                                      command=self.look_for_update)
         self.update_btn.pack(side="right", **pad)
-        self.update_lbl = ttk.Label(self.update_bar)
+        self.update_lbl = ttk.Label(self.update_bar, style="Notice.TLabel")
         self.update_lbl.pack(side="right", **pad)
 
         # Only shown when posts were found that the user has not seen.
-        self.posts_bar = ttk.Frame(self)
+        self.posts_bar = ttk.Frame(self, style="Notice.TFrame")
         ttk.Button(self.posts_bar, text=tr("Voir…"), style="Accent.TButton",
                    command=self.open_posts).pack(side="right", **pad)
-        self.posts_lbl = ttk.Label(self.posts_bar)
+        self.posts_lbl = ttk.Label(self.posts_bar, style="Notice.TLabel")
         self.posts_lbl.pack(side="right", **pad)
 
         # The bottom is placed before the tabs, which take the free space.
@@ -266,7 +287,11 @@ class App(tk.Tk):
         status.pack(side="bottom", fill="x", padx=10, pady=(0, 6))
         self.ext_lbl = ttk.Label(status, font="SunValleyCaptionFont")
         self.ext_lbl.pack(side="right", padx=6)
-        ttk.Label(status, font="SunValleyCaptionFont",
+        self.star = theme.Star(status)
+        self.star.pack(side="left", padx=(4, 0))
+        self.state_lbl = ttk.Label(status, font="SunValleyCaptionFont")
+        self.state_lbl.pack(side="left", padx=6)
+        ttk.Label(status, font="SunValleyCaptionFont", style="Muted.TLabel",
                   textvariable=self.xlsx).pack(side="left", padx=6)
         self.log = tk.Text(self, height=6, wrap="word", state="disabled", relief="flat",
                            font="SunValleyCaptionFont", padx=8, pady=4)
@@ -280,7 +305,7 @@ class App(tk.Tk):
         self.tabs.add(self.posts_panel, text=tr("Annonces trouvées"))
         self.tabs.bind("<<NotebookTabChanged>>", lambda _e: self._tab_changed())
 
-        box = ttk.LabelFrame(mine, text=tr("Document du mois"))
+        box = theme.section(mine, tr("Document du mois"), "tasks")
         box.pack(fill="x", padx=6, pady=(6, 4))
         gen = ttk.Frame(box)
         gen.pack(fill="x")
@@ -303,10 +328,15 @@ class App(tk.Tk):
         gen.pack(fill="x")
         ttk.Checkbutton(gen, text=tr("Joindre les descriptions des postes"), variable=self.annex,
                         command=self._persist).pack(side="left", **pad)
+        ttk.Checkbutton(gen, text=tr("Insérer le No AVS"), variable=self.with_avs,
+                        command=self._choose_avs).pack(side="left", **pad)
         ttk.Checkbutton(gen, text=tr("Signer"), variable=self.sign,
                         command=self._sign_changed).pack(side="left", **pad)
         ttk.Checkbutton(gen, text=tr("Garder modifiable"), variable=self.editable,
                         command=self._persist).pack(side="left", **pad)
+
+        gen = ttk.Frame(box)
+        gen.pack(fill="x")
         self.generate_btn = ttk.Button(gen, text=tr("Générer le PDF"), command=self.generate)
         self.generate_btn.pack(side="left", **pad)
         self.folder_btn = ttk.Button(gen, text=tr("Ouvrir le dossier"),
@@ -329,7 +359,8 @@ class App(tk.Tk):
         self.status_btns = {}
         for status, label in STATUS_LABELS.items():
             self.status_btns[status] = ttk.Button(
-                line, text=tr(label), command=lambda s=status: self.set_status(s))
+                line, text=tr(label), command=lambda s=status: self.set_status(s),
+                image=theme.dot(self, theme.STATUS_HUES[status]), compound="left")
             self.status_btns[status].pack(side="left", padx=2)
 
         mid = ttk.Frame(mine)
@@ -356,6 +387,8 @@ class App(tk.Tk):
         self.tree.bind("<<TreeviewSelect>>", lambda _e: self._show_choice())
         self.tree.bind("<Double-1>", lambda e: self.tree.identify_row(e.y) and self.edit_selected())
         self.tree.bind("<Return>", lambda _e: self.edit_selected())
+        self._colour_rows()
+        theme.on_change(self.tree, self._colour_rows)
         self.row_menu = tk.Menu(self, tearoff=False)
         # The right button is number 2 on macOS and 3 elsewhere.
         self.tree.bind("<Button-2>" if sys.platform == "darwin" else "<Button-3>", self._open_row_menu)
@@ -364,7 +397,34 @@ class App(tk.Tk):
             theme.colour_menu(entries)
         self.refresh_documents(self.cfg.get("document", "orp:fr"))
 
+    def _colour_rows(self):
+        """Give each line of the table the colour of its status."""
+        for status, hue in theme.STATUS_HUES.items():
+            # Most applications wait for an answer: only the others stand out.
+            colours = {} if status == "applied" else {"foreground": theme.colour(self, "muted")} \
+                if hue == "muted" else {"background": theme.colour(self, f"{hue}-head"),
+                                        "foreground": theme.colour(self, f"{hue}-text")}
+            self.tree.tag_configure(status, **colours)
+
     # ------------------------------------------------------------- helpers
+    def unsaved(self) -> bool:
+        """Whether something would be lost, or left half done, if the window closed now."""
+        return self._busy or self.keeper.waiting() or any(
+            isinstance(w, (EditWindow, settings.SettingsWindow, settings.Assistant)) and w.changed()
+            for w in self.winfo_children())
+
+    def _watch(self):
+        """Show whether everything is saved, and whether something is being done."""
+        saved = not self.unsaved()
+        self.contour.show(saved)
+        # In words too, for those who do not see the colours.
+        text = {"": "", "good": "✓ " + tr("Tout est enregistré"),
+                "bad": "● " + tr("Pas encore enregistré")}[self.contour.state]
+        if self.state_lbl.cget("text") != text:
+            self.state_lbl.configure(text=text, style=f"{self.contour.state or 'Muted'}.TLabel")
+        self.star.turn(self._busy or self.loading or self.searching)
+        self._watching = self.after(200, self._watch)
+
     def post(self, call):
         """Have the window's own thread run *call*; safe from any thread."""
         self._calls.put(call)
@@ -407,6 +467,7 @@ class App(tk.Tk):
                         canton=self.canton.get(), sign=self.sign.get(),
                         editable=self.editable.get(),
                         document=self.chosen().key, theme=self.theme.get(),
+                        palette=self.palette.get(),
                         check_updates=self.check_updates.get(), language=i18n.current(),
                         daily_search=self.daily_search.get(),
                         ai_answer=self._answer_read)
@@ -717,11 +778,39 @@ class App(tk.Tk):
         return all(window.close() for window in self._editors.values() if window.winfo_exists())
 
     def close(self):
-        """Close the application, unless a window holds changes to keep."""
+        """Close the application, unless a window holds changes to keep.
+
+        A step that is running may be writing the workbook, so its end is awaited. Who asks
+        again meanwhile may close at once.
+        """
+        if self._busy:
+            if self._closing:
+                if messagebox.askyesno(APP_NAME, tr(
+                        "JobMarmot n'a pas fini d'enregistrer. Quitter quand même ?"),
+                        icon="warning"):
+                    self.destroy()
+                return
+            self._closing = True
+            self.say(tr("JobMarmot se fermera dès que tout sera enregistré."))
+            self._close_when_done()
+            return
+        self._closing = False
         if self._close_editors():
             self.posts_panel.leave()
             if self._keep_all():
                 self.destroy()
+
+    def destroy(self):
+        """Close the application without asking."""
+        theme.cancel(self, self._watching)
+        theme.cancel(self, self._following)
+        super().destroy()
+
+    def _close_when_done(self):
+        if self._busy:
+            self.after(100, self._close_when_done)
+        else:
+            self.close()
 
     def open_settings(self, page: type[settings.Page]):
         """Open one page of the settings, or bring it to the front."""
@@ -883,7 +972,7 @@ class App(tk.Tk):
                 a.date.strftime("%d.%m.%Y"), a.company, a.title,
                 (tr(a.activity) + (f" {a.rate}%" if a.rate else "")).strip(),
                 tr("retirée") if status_of(a) == "withdrawn" else tr(a.result),
-                tr("oui") if a.description else "—"))
+                tr("oui") if a.description else "—"), tags=[status_of(a)])
             self._row_apps[iid] = a
         self.tree.selection_set([i for i, a in self._row_apps.items() if a.row in chosen])
         if self.tree.selection():
@@ -959,8 +1048,18 @@ class App(tk.Tk):
 
     def _theme_chosen(self):
         """Show the theme at once, and keep it."""
-        theme.apply(self, self.theme.get())
+        self._show_theme()
         self._persist()
+
+    def _show_theme(self):
+        self._dark = theme.means_dark(self.theme.get())
+        theme.apply(self, self.theme.get(), self.palette.get())
+
+    def _follow_system(self):
+        """Change the theme when the desktop does, for example in the evening."""
+        if theme.means_dark(self.theme.get()) != self._dark:
+            self._show_theme()
+        self._following = self.after(SYSTEM_EVERY, self._follow_system)
 
     def import_extension(self):
         """Bring the workbook and the extension's records to the same state."""
@@ -1457,6 +1556,15 @@ class App(tk.Tk):
         self.say(tr("Formulaire {name} ajouté.").format(name=name))
         return True
 
+    def _avs_changed(self, *_args):
+        """Tick or untick the AVS number with the settings, until the user has chosen."""
+        if "with_avs" not in self.cfg:
+            self.with_avs.set(bool(self.avs.get().strip()))
+
+    def _choose_avs(self):
+        self.cfg["with_avs"] = self.with_avs.get()
+        self._persist()
+
     def _sign_changed(self):
         if self.sign.get() and not signature.signature_path().exists():
             SignatureWindow(self, self._signature_changed)
@@ -1483,8 +1591,12 @@ class App(tk.Tk):
             SignatureWindow(self, self._signature_changed)
             return
         params = {"name": self.name.get().strip(), "avs": self.avs.get().strip()}
+        # Not asked for a number that the user has chosen to leave out.
+        unwanted = not self.cfg.get("with_avs", True)
         missing = [w for w, key in ((tr("le nom"), "name"), (tr("le No AVS"), "avs"))
-                   if not params[key] and (key == "name" or document.kind == "orp")]
+                   if not params[key] and (key == "name" or document.kind == "orp" and not unwanted)]
+        if unwanted:
+            params["avs"] = ""
         if missing:
             answer = messagebox.askyesnocancel(
                 APP_NAME, tr("Il manque {what}. Compléter maintenant ?\n\n« Non » génère le "

@@ -7,14 +7,14 @@ missing, they offer the file for your computer and say how to open it. The page 
 itself once the application is linked. The extension never downloads or starts anything
 without your click.
 
-![The settings before the application is installed](images/setup.png)
+![The settings before the application is installed](en/images/setup.png)
 
 ## Saving a job post
 
 Open the post and click the button of the extension, or press Alt+Shift+J. The
 form opens, filled from the page.
 
-![The form on a job post](images/popup.png)
+![The form on a job post](en/images/popup.png)
 
 A yellow bar with **Please check** marks the values the extension is not sure of.
 For each of them:
@@ -26,7 +26,7 @@ For each of them:
 If you save with values still to check, the extension lists them and asks you to
 confirm. The title and the employer are required.
 
-![Suggestions for missing values](images/review.png)
+![Suggestions for missing values](en/images/review.png)
 
 :::{tip}
 Select a text in the page before clicking the button. It is offered as a suggestion
@@ -52,7 +52,18 @@ without a web page. The list also holds the applications of the Excel file, once
 application on your computer has been opened or has synchronised.
 
 A post saved without a date of application stays out of the ORP form. The application lists it
-among the posts kept, under **Job posts → Posts found…**, see [New job posts](search.md).
+among the posts kept, under **Job posts → Posts found…**, see [New job posts](job_posts.md).
+
+In **My applications**, each status has its colour. Click one of the statuses above the list to see
+only those applications, and again to see all.
+
+## Colours
+
+The settings of the extension offer the same palettes as the application. The sections of a description are coloured by what they are about, as in the application. **Edit** above
+the description opens it for changes, and **Read in colour** goes back.
+
+The line around the form is red while something is not saved, orange if the application does not have
+it yet, and green once it has.
 
 (job-room)=
 ## Job-Room
@@ -89,7 +100,7 @@ This works for an hour after you opened the chat from JobMarmot, and only on its
 files only once you are signed in.
 
 :::{note}
-The insertion was tested on example pages in Firefox and Chromium, and in part on Euria and Mistral
+The insertion was tested on example pages in Firefox and Edge, and in part on Euria and Mistral
 without an account. If the field stays empty on your AI, please open an issue.
 :::
 
@@ -100,7 +111,7 @@ keystroke is therefore kept at once, and comes back when you open the extension 
 same post. A number on the button counts these drafts, and **My applications** lists
 them. A draft ends when you click **Save** or **Discard changes**.
 
-![A draft found again](images/draft.png)
+![A draft found again](en/images/draft.png)
 
 To keep the form open while you read the page, click ⧉: it opens in a tab.
 

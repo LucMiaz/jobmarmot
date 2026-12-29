@@ -41,9 +41,13 @@
 
   /** Text of an element with its paragraphs and bullets. */
   function blockText(el) {
+    // Icons are words that a font draws as pictures, such as "place" or "schedule". The names
+    // that no sentence holds are removed later, see lib/sections.js.
+    const icons = new Set([...el?.querySelectorAll?.(
+      'mat-icon, [class*="material-icons"], [class*="material-symbols"]') ?? []].map((i) => line(i.textContent)));
     // innerText follows the layout, so paragraphs and lists keep their lines.
     return (el?.innerText ?? el?.textContent ?? "").replace(/[ \t\u00a0]+/g, " ")
-      .replace(/ ?\n ?/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+      .replace(/ ?\n ?/g, "\n").split("\n").filter((l) => !l || !icons.has(l)).join("\n").replace(/\n{3,}/g, "\n\n").trim();
   }
 
   /** Plain text of an HTML fragment. DOMParser runs no script and loads nothing. */

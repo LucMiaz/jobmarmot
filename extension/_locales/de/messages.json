@@ -24,7 +24,7 @@
     "message": "Verlauf"
   },
   "details": {
-    "message": "Kontakt, Pensum, Referenz, Beschrieb"
+    "message": "Kontakt, Pensum, Referenz"
   },
   "search": {
     "message": "Suchen"
@@ -593,5 +593,44 @@
   },
   "chatLetterHelp": {
     "message": "Lesen Sie die Nachricht und senden Sie sie selbst. Lesen Sie jedes Schreiben, bevor Sie es verwenden."
+  },
+  "change": {
+    "message": "Bearbeiten"
+  },
+  "read": {
+    "message": "Farbig lesen"
+  },
+  "badge_saved": {
+    "message": "Gespeichert"
+  },
+  "badge_applied": {
+    "message": "Beworben"
+  },
+  "badge_interview": {
+    "message": "Gespräch"
+  },
+  "badge_hired": {
+    "message": "Anstellung"
+  },
+  "badge_rejected": {
+    "message": "Absage"
+  },
+  "badge_withdrawn": {
+    "message": "Zurückgezogen"
+  },
+  "optColours": {
+    "message": "Farben"
+  },
+  "optTheme": {
+    "message": "Darstellung"
+  },
+  "theme_system": {
+    "message": "Wie das System"
+  },
+  "theme_light": {
+    "message": "Hell"
+  },
+  "theme_dark": {
+    "message": "Dunkel"
   }
 }

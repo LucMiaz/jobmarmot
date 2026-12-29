@@ -1,0 +1,102 @@
+# JobMarmot benutzen
+
+## Ein Inserat speichern
+
+1. Öffnen Sie das Inserat in Firefox.
+2. Klicken Sie auf die Schaltfläche von JobMarmot oder drücken Sie Alt+Umschalt+J.
+3. Prüfen Sie, was die Erweiterung auf der Seite gelesen hat. Ein oranger Rahmen zeigt, wo sie nicht sicher ist:
+   Klicken Sie auf einen Vorschlag oder schreiben Sie den richtigen Wert.
+4. Haben Sie sich schon beworben, klicken Sie neben *Beworben am* auf **Heute**.
+5. Klicken Sie auf **Speichern**.
+
+![Die Erweiterung auf einem Inserat. 1: Ihre Bewerbungen. 2: die Einstellungen. 3: aus dem Inserat übernommen. 4: oranger Rahmen, zu prüfen. 5: «Heute», wenn Sie sich bewerben. 6: «Speichern».](images/popup.png)
+
+Sie können jederzeit anderswo klicken. Was Sie geschrieben haben, bleibt erhalten und kommt zurück, wenn Sie die
+Erweiterung auf demselben Inserat wieder öffnen.
+
+Ein Inserat ohne Bewerbungsdatum kommt nicht auf das Formular. Es wartet in der Anwendung bei den behaltenen
+Stellen.
+
+## Eine Antwort eintragen
+
+Wenn Sie eine Einladung oder eine Absage erhalten, tragen Sie sie an einem dieser Orte ein:
+
+- **In der Anwendung**: Klicken Sie auf die Zeile und dann über der Tabelle auf **Gespräch**, **Absage** oder
+  **Anstellung**. Ein Doppelklick auf die Zeile öffnet alle Angaben mit den Daten und Ihren Notizen.
+- **In der Erweiterung**: Öffnen Sie **Meine Bewerbungen**, klicken Sie auf die Bewerbung und tragen Sie das
+  Datum ein.
+
+![Die Liste in der Erweiterung. 1: eine Bewerbung von Hand hinzufügen. 2: nur einen Status zeigen. 3: eine Bewerbung öffnen.](images/applications.png)
+
+## Eine Bewerbung von Hand hinzufügen
+
+Für einen Brief, einen Besuch oder einen Anruf klicken Sie in der Anwendung auf **Hinzufügen…** (oder Ctrl+N). Die
+Firma oder die Stelle genügt, um zu speichern.
+
+![Das Fenster einer Bewerbung](images/editor.png)
+
+## Der rote oder grüne Rand
+
+Die Farbe um ein Fenster sagt, ob alles gespeichert ist:
+
+- **rot**: Etwas ist noch nicht gespeichert;
+- **grün**: Alles ist gespeichert, Sie können schliessen.
+
+Ein kleiner Stern dreht sich, während JobMarmot arbeitet.
+
+## Am Ende des Monats: das PDF für das RAV
+
+1. Schliessen Sie die Excel-Datei, falls sie offen ist.
+2. Öffnen Sie JobMarmot und wählen Sie den Monat.
+3. Prüfen Sie die Zeilen der Tabelle.
+4. Klicken Sie auf **PDF erstellen**.
+5. Klicken Sie auf **Ordner öffnen**, lesen Sie das PDF durch und schicken Sie es Ihrem RAV, spätestens am 5. des
+   folgenden Monats.
+
+![Das Hauptfenster mit den erklärten Schaltflächen.](images/window.png)
+
+Die Kästchen über der Schaltfläche ändern das Dokument:
+
+| Kästchen | Wirkung |
+| --- | --- |
+| **Stellenbeschriebe beilegen** | Fügt am Schluss die Texte der Inserate an |
+| **AHV-Nr. einfügen** | Druckt Ihre Nummer |
+| **Unterschreiben** | Setzt Ihre Unterschrift ein. Zeichnen Sie sie zuerst unter **Einstellungen → Unterschrift…** |
+| **Bearbeitbar lassen** | Lässt Felder, die Sie noch ändern können |
+
+:::{admonition} Tipp
+:class: tip
+
+Schickt Ihnen Ihr RAV jeden Monat ein Formular mit Ihrem Namen und einem Strichcode? Klicken Sie auf **Meine
+Formulare → PDF des RAV hinzufügen…** und wählen Sie diese Datei. JobMarmot füllt dann dieses Dokument aus. Fügen
+Sie es jeden Monat hinzu, denn der Strichcode ändert sich.
+:::
+
+Das deutsche Formular wird nicht mit JobMarmot geliefert. JobMarmot bittet Sie einmal, die offizielle Datei
+herunterzuladen, und zeigt Ihnen wo.
+
+## Am Ende des Monats: auf job-room.ch
+
+Wenn Sie Ihre Bemühungen online melden, füllt die Erweiterung das Formular der Website für Sie aus.
+
+1. Wählen Sie in der Anwendung den Monat und klicken Sie auf **Job-Room vorbereiten**.
+2. Melden Sie sich in Firefox auf [job-room.ch](https://www.job-room.ch) an, öffnen Sie den Monat und klicken Sie auf
+   *Erfassen*.
+3. Klicken Sie auf die Schaltfläche von JobMarmot und dann auf eine Bewerbung.
+4. Prüfen Sie das Formular und speichern Sie es selbst auf der Website. Nehmen Sie dann die nächste.
+
+![Der Tab Job-Room. 1: der Tab. 2: der vorbereitete Monat. 3: schon ausgefüllt. 4: klicken, um das Formular auszufüllen.](images/jobroom.png)
+
+Die Erweiterung schickt nie etwas an Ihrer Stelle ab.
+
+## Ausserhalb der Schweiz
+
+Wählen Sie **Ausserhalb der Schweiz** als Kanton. JobMarmot erstellt dann eine einfache Liste. Hat Ihr Amt ein
+eigenes PDF-Formular, fügen Sie es mit **Meine Formulare → PDF-Formular hinzufügen…** hinzu.
+
+## Die Excel-Datei
+
+JobMarmot führt Ihre Bewerbungen auch in einer Excel-Datei, die Sie ändern können. Schliessen Sie sie, bevor Sie in
+JobMarmot arbeiten, denn Windows sperrt eine offene Datei. Änderungen werden beim nächsten Start auf beiden Seiten
+übernommen, oder mit **Importieren → Mit der Erweiterung abgleichen**. Die Titel und Werte in der Datei sind
+französisch.

@@ -1,4 +1,7 @@
-# Installation
+# Installation in detail
+
+Most people only need the [guide with pictures](en/install.md), which also exists in [French](fr/install.md),
+[German](de/install.md) and [Italian](it/install.md). This page adds what is needed for other cases.
 
 ## Application
 
@@ -54,8 +57,8 @@ On Windows, `packaging\run_windows.bat` does this with a double-click, and
 ### Edge
 
 The extension also works in Edge, version 120 or newer. It must be installed from the store
-of Edge, where it is not published yet. To try it before, or to use it in Chrome, see
-[Publishing](publishing.md#trying-it-in-edge-or-chrome).
+of Edge, where it is not published yet. To try it before, see
+[Publishing](publishing.md#trying-it-in-edge).
 
 ### Firefox
 

@@ -37,7 +37,7 @@ It connects to the Internet in three cases only:
 
 ## Your profile and an AI
 
-The [profile](search.md#profile) made from your CV is kept in the [storage](storage.md) you chose. JobMarmot contacts no
+The [profile](job_posts.md#profile) made from your CV is kept in the [storage](storage.md) you chose. JobMarmot contacts no
 AI itself; it opens the page of the one you choose in your browser. If you give your CV or cover
 letters to an AI, its provider receives them as they are. The files of the folder `ai` hold the
 profile, the job posts, and the date, title, employer and result of your applications, but no name,

@@ -4,7 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width">
   <title>JobMarmot</title>
+  <link rel="stylesheet" href="palettes.css">
   <link rel="stylesheet" href="style.css">
+  <script src="look.js"></script>
   <script type="module" src="editor.js"></script>
 </head>
 <body class="editor">
@@ -21,14 +23,20 @@
   <p id="link" class="notice" hidden></p>
 
   <main>
+    <div id="loading" class="loading"><span class="spinner"></span><span data-i18n="loading"></span></div>
     <section id="form-view" hidden>
       <div id="messages" aria-live="polite"></div>
       <form id="form" autocomplete="off" novalidate>
-        <div data-field="title"></div>
-        <div data-field="company"></div>
-        <div data-field="location"></div>
+        <fieldset data-kind="tasks">
+          <legend data-i18n="tabForm"></legend>
+          <div data-field="title"></div>
+          <div class="pair">
+            <div data-field="company"></div>
+            <div data-field="location"></div>
+          </div>
+        </fieldset>
 
-        <fieldset>
+        <fieldset data-kind="profile">
           <legend data-i18n="progress"></legend>
           <div data-field="status"></div>
           <div class="dates">
@@ -40,7 +48,12 @@
           <div data-field="reason"></div>
         </fieldset>
 
-        <details id="more">
+        <fieldset data-kind="company">
+          <legend data-i18n="field_description"></legend>
+          <div data-field="description"></div>
+        </fieldset>
+
+        <details id="more" data-kind="offer">
           <summary data-i18n="details"></summary>
           <div data-field="contact"></div>
           <div data-field="contact_info"></div>
@@ -53,9 +66,12 @@
             <div data-field="assigned"></div>
           </div>
           <div data-field="url"></div>
-          <div data-field="description"></div>
         </details>
-        <div data-field="notes"></div>
+
+        <fieldset data-kind="apply">
+          <legend data-i18n="field_notes"></legend>
+          <div data-field="notes"></div>
+        </fieldset>
       </form>
     </section>
 
@@ -65,6 +81,7 @@
         <input id="search" type="search" class="grow" data-i18n-placeholder="search" data-i18n-label="search">
         <button type="button" id="new" data-i18n="addManually"></button>
       </div>
+      <div id="filters" class="chips" role="group"></div>
       <p id="list-state" class="hint"></p>
       <ul id="records" class="entries"></ul>
     </section>

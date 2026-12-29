@@ -274,3 +274,18 @@ def test_requests_are_honest_and_refusals_are_explained(monkeypatch):
         sources.fetch("https://jobs.example/")
     with pytest.raises(sources.SourceError, match="refusée"):
         sources.fetch("file:///etc/passwd")
+
+
+@pytest.mark.parametrize("address, company, cantons, abroad", [
+    ("id1-professor-eth_zuerich", "ETH Zürich", ["ZH"], False),
+    ("id1-expertin-berner_fachhochschule_bfh-zollikofen", "Berner Fachhochschule, BFH", ["BE"],
+     False),
+    ("id1-technician-ck-care_ag-davos_wolfgang", "CK-CARE AG", ["GR"], False),
+    ("id1-postdoc-eth_zuerich-singapore", "ETH Zürich", [], True),
+    ("id1-postdoc-csem", "CSEM", [], False),
+])
+def test_place_in_the_address_of_myscience(address, company, cantons, abroad):
+    post = Post("myscience.ch:1", "myscience.ch", {"": Version(
+        "Postdoc", company, url=f"https://www.myscience.ch/jobs/{address}")})
+    placed = sources.SOURCES["myscience.ch"]._placed(post)
+    assert (placed.cantons, placed.abroad) == (cantons, abroad)

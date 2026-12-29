@@ -124,9 +124,9 @@ class Browser:
         """Click in the title field of the open popup and type at its end.
 
         The popup hangs from the right of the 1300 px wide window; its first
-        field is about 95 px below its top.
+        field is about 135 px below its top.
         """
-        self.click(1050, 193)
+        self.click(1050, 235)
         self.keys("End")
         self.type(text)
 

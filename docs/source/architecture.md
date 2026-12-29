@@ -30,7 +30,7 @@ given by the store in Edge (`jobmarmot/chromium.py`).
 ## One extension for all browsers
 
 `extension/` runs in Firefox as it is. `packaging/build_chromium.py` makes the version
-for Edge and Chrome, which only has another manifest and icons in PNG. Three differences
+for Edge, which only has another manifest and icons in PNG. Three differences
 are handled in the code, each in one place: the name of the API (`lib/browser.js`), the
 answers of the background script (`lib/messages.js`), and the download of the CSV file
 (`background.js`).

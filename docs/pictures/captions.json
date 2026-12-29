@@ -1,0 +1,110 @@
+{
+ "warning": {
+  "fr": [["more", "Cliquez d'abord sur ce lien. Selon la version de Windows, il s'appelle aussi « Plus d'infos »."], ["run", "Ce bouton apparaît ensuite. Cliquez dessus."]],
+  "de": [["more", "Klicken Sie zuerst auf diesen Link."], ["run", "Danach erscheint diese Schaltfläche. Klicken Sie darauf."]],
+  "it": [["more", "Fate clic prima su questo link. A seconda della versione di Windows si chiama anche «Maggiori informazioni»."], ["run", "Poi appare questo pulsante. Fate clic."]],
+  "en": [["more", "Click this link first."], ["run", "This button appears next. Click it."]]
+ },
+ "installer_language": {
+  "fr": [["language", "Choisissez « Français »."], ["ok", "Cliquez sur OK."]],
+  "de": [["language", "Wählen Sie «Deutsch»."], ["ok", "Klicken Sie auf OK."]],
+  "it": [["language", "Scegliete «Italiano»."], ["ok", "Fate clic su OK."]],
+  "en": [["language", "Choose your language."], ["ok", "Click OK."]]
+ },
+ "installer_folder": {
+  "fr": [["folder", "L'endroit où JobMarmot sera installé. Ne changez rien."], ["install", "Cliquez ici. L'installation commence."]],
+  "de": [["folder", "Hier wird JobMarmot installiert. Ändern Sie nichts."], ["install", "Klicken Sie hier. Die Installation beginnt."]],
+  "it": [["folder", "Il posto in cui JobMarmot sarà installato. Non cambiate nulla."], ["install", "Fate clic qui. L'installazione comincia."]],
+  "en": [["folder", "Where JobMarmot will be installed. Change nothing."], ["install", "Click here. The installation starts."]]
+ },
+ "installer_end": {
+  "fr": [["open", "Laissez cochée: JobMarmot s'ouvre ensuite."], ["firefox", "Laissez cochée si vous utilisez Firefox. Sinon, décochez."], ["close", "Cliquez ici pour terminer."]],
+  "de": [["open", "Angekreuzt lassen: JobMarmot öffnet sich danach."], ["firefox", "Angekreuzt lassen, wenn Sie Firefox benutzen. Sonst das Häkchen entfernen."], ["close", "Klicken Sie hier, um abzuschliessen."]],
+  "it": [["open", "Lasciate la spunta: poi JobMarmot si apre."], ["firefox", "Lasciate la spunta se usate Firefox. Altrimenti toglietela."], ["close", "Fate clic qui per terminare."]],
+  "en": [["open", "Leave it ticked: JobMarmot opens afterwards."], ["firefox", "Leave it ticked if you use Firefox. Otherwise, untick it."], ["close", "Click here to finish."]]
+ },
+ "assistant_language": {
+  "fr": [["language", "Votre langue. Elle est déjà choisie."], ["next", "Ce bouton enregistre la page et ouvre la suivante."]],
+  "de": [["language", "Ihre Sprache. Sie ist schon gewählt."], ["next", "Diese Schaltfläche speichert die Seite und öffnet die nächste."]],
+  "it": [["language", "La vostra lingua. È già scelta."], ["next", "Questo pulsante salva la pagina e apre la successiva."]],
+  "en": [["language", "Your language. It is already chosen."], ["next", "This button saves the page and opens the next one."]]
+ },
+ "assistant_files": {
+  "fr": [["xlsx", "La liste de vos postulations. JobMarmot crée ce fichier."], ["outdir", "Les documents pour l'ORP arrivent ici."], ["letters_dir", "Le dossier de vos lettres de motivation, si vous en avez un."], ["next", "Vous pouvez tout laisser ainsi et continuer."]],
+  "de": [["xlsx", "Die Liste Ihrer Bewerbungen. JobMarmot erstellt diese Datei."], ["outdir", "Hier werden die Dokumente für das RAV abgelegt."], ["letters_dir", "Der Ordner Ihrer Bewerbungsschreiben, falls Sie einen haben."], ["next", "Sie können alles so lassen und weitergehen."]],
+  "it": [["xlsx", "L'elenco delle vostre candidature. JobMarmot crea questo file."], ["outdir", "Qui arrivano i documenti per l'URC."], ["letters_dir", "La cartella delle vostre lettere, se ne avete una."], ["next", "Potete lasciare tutto così e continuare."]],
+  "en": [["xlsx", "The list of your applications. JobMarmot creates this file."], ["outdir", "The documents for the ORP/RAV arrive here."], ["letters_dir", "The folder of your cover letters, if you have one."], ["next", "You can leave everything as it is and go on."]]
+ },
+ "assistant_person": {
+  "fr": [["name", "Votre nom, comme il doit figurer sur le formulaire."], ["avs", "Votre No AVS: 13 chiffres, sur votre carte d'assurance-maladie. Il reste sur votre ordinateur."], ["canton", "Votre canton. Il donne la langue du formulaire."], ["next", "Continuez."]],
+  "de": [["name", "Ihr Name, wie er auf dem Formular stehen soll."], ["avs", "Ihre AHV-Nr.: 13 Ziffern, auf Ihrer Krankenversicherungskarte. Sie bleibt auf Ihrem Computer."], ["canton", "Ihr Kanton. Er bestimmt die Sprache des Formulars."], ["next", "Weiter."]],
+  "it": [["name", "Il vostro nome, come deve figurare sul modulo."], ["avs", "Il vostro n. AVS: 13 cifre, sulla tessera della cassa malati. Resta sul vostro computer."], ["canton", "Il vostro cantone. Determina la lingua del modulo."], ["next", "Continuate."]],
+  "en": [["name", "Your name, as it must appear on the form."], ["avs", "Your AVS number: 13 digits, on your health insurance card. It stays on your computer."], ["canton", "Your canton. It gives the language of the form."], ["next", "Go on."]]
+ },
+ "assistant_storage": {
+  "fr": [["database", "Laissez ce choix. Il convient à presque tout le monde."], ["kind", "SQLite est déjà dans JobMarmot. Il n'y a rien à installer."], ["file", "Le fichier où vos données seront gardées. Ne changez rien."], ["next", "Continuez."]],
+  "de": [["database", "Lassen Sie diese Wahl. Sie passt für fast alle."], ["kind", "SQLite ist in JobMarmot enthalten. Sie müssen nichts installieren."], ["file", "Die Datei, in der Ihre Daten bleiben. Ändern Sie nichts."], ["next", "Weiter."]],
+  "it": [["database", "Lasciate questa scelta. Va bene per quasi tutti."], ["kind", "SQLite è già in JobMarmot. Non c'è nulla da installare."], ["file", "Il file in cui restano i vostri dati. Non cambiate nulla."], ["next", "Continuate."]],
+  "en": [["database", "Leave this choice. It suits almost everyone."], ["kind", "SQLite is already in JobMarmot. There is nothing to install."], ["file", "The file that keeps your data. Change nothing."], ["next", "Go on."]]
+ },
+ "assistant_search": {
+  "fr": [["words", "Les métiers que vous cherchez, séparés par des virgules. Laissez vide si vous ne voulez pas d'annonces."], ["exclude", "Les titres que vous ne voulez pas voir, par exemple « stage »."], ["places", "Cantons (BE, JU) ou villes. Vide: tout est montré."], ["load", "Le taux d'occupation qui vous convient."], ["next", "Continuez."]],
+  "de": [["words", "Die Berufe, die Sie suchen, durch Kommas getrennt. Leer lassen, wenn Sie keine Inserate wünschen."], ["exclude", "Titel, die Sie nicht sehen wollen, zum Beispiel «Praktikum»."], ["places", "Kantone (BE, ZH) oder Orte. Leer: alles wird gezeigt."], ["load", "Das Pensum, das Ihnen passt."], ["next", "Weiter."]],
+  "it": [["words", "I mestieri che cercate, separati da virgole. Lasciate vuoto se non volete annunci."], ["exclude", "I titoli che non volete vedere, per esempio «stage»."], ["places", "Cantoni (TI, GR) o città. Vuoto: si vede tutto."], ["load", "Il grado di occupazione che vi conviene."], ["next", "Continuate."]],
+  "en": [["words", "The jobs you are looking for, separated by commas. Leave it empty if you want no job posts."], ["exclude", "Titles you do not want to see, for example \"internship\"."], ["places", "Cantons (BE, GE) or towns. Empty: everything is shown."], ["load", "The workload that suits you."], ["next", "Go on."]]
+ },
+ "assistant_sites": {
+  "fr": [["list", "Les sites lus chaque jour. Quatre sont déjà cochés. Cliquez dans la première colonne pour en cocher d'autres."], ["next", "Continuez."]],
+  "de": [["list", "Die Websites, die täglich gelesen werden. Vier sind schon angekreuzt. Klicken Sie in die erste Spalte, um weitere zu wählen."], ["next", "Weiter."]],
+  "it": [["list", "I siti letti ogni giorno. Quattro sono già scelti. Fate clic nella prima colonna per sceglierne altri."], ["next", "Continuate."]],
+  "en": [["list", "The sites read every day. Four are already ticked. Click in the first column to tick others."], ["next", "Go on."]]
+ },
+ "assistant_browser": {
+  "fr": [["firefox", "Cliquez ici si l'extension n'est pas encore dans Firefox."], ["linked", "Si vous lisez « Le navigateur est relié », tout est en ordre."], ["next", "C'est fini."]],
+  "de": [["firefox", "Klicken Sie hier, wenn die Erweiterung noch nicht in Firefox ist."], ["linked", "Steht hier «Der Browser ist verbunden», ist alles in Ordnung."], ["next", "Das war alles."]],
+  "it": [["firefox", "Fate clic qui se l'estensione non è ancora in Firefox."], ["linked", "Se il testo dice che il browser è collegato, tutto è in ordine."], ["next", "Avete finito."]],
+  "en": [["firefox", "Click here if the extension is not in Firefox yet."], ["linked", "If it says that the browser is linked, all is well."], ["next", "That is all."]]
+ },
+ "server": {
+  "fr": [["kind", "MariaDB / MySQL ou PostgreSQL."], ["host", "« localhost » si le serveur est sur cet ordinateur, sinon son nom."], ["user", "Le compte créé pour cette base."], ["password", "Gardé par Windows, pas par JobMarmot."], ["copy", "Laissez coché pour emporter vos données."], ["test", "Essaie la connexion sans rien changer."]],
+  "de": [["kind", "MariaDB / MySQL oder PostgreSQL."], ["host", "«localhost», wenn der Server auf diesem Computer läuft, sonst sein Name."], ["user", "Das Konto, das für diese Datenbank erstellt wurde."], ["password", "Wird von Windows aufbewahrt, nicht von JobMarmot."], ["copy", "Angekreuzt lassen, um Ihre Daten mitzunehmen."], ["test", "Prüft die Verbindung, ohne etwas zu ändern."]],
+  "it": [["kind", "MariaDB / MySQL o PostgreSQL."], ["host", "«localhost» se il server è su questo computer, altrimenti il suo nome."], ["user", "L'account creato per questa banca dati."], ["password", "Conservata da Windows, non da JobMarmot."], ["copy", "Lasciate la spunta per portare con voi i dati."], ["test", "Prova il collegamento senza cambiare nulla."]],
+  "en": [["kind", "MariaDB / MySQL or PostgreSQL."], ["host", "\"localhost\" if the server is on this computer, otherwise its name."], ["user", "The account created for this database."], ["password", "Kept by Windows, not by JobMarmot."], ["copy", "Leave it ticked to take your data along."], ["test", "Tries the connection without changing anything."]]
+ },
+ "popup": {
+  "fr": [["list", "Toutes vos postulations."], ["options", "Les réglages de l'extension."], ["title", "Rempli depuis l'annonce. Vous pouvez corriger."], ["check", "Un cadre orange: vérifiez, ou cliquez sur une proposition."], ["today", "Cliquez ici le jour où vous postulez."], ["save", "N'oubliez pas d'enregistrer."]],
+  "de": [["list", "Alle Ihre Bewerbungen."], ["options", "Die Einstellungen der Erweiterung."], ["title", "Aus dem Inserat übernommen. Sie können es korrigieren."], ["check", "Oranger Rahmen: prüfen oder auf einen Vorschlag klicken."], ["today", "Klicken Sie hier am Tag, an dem Sie sich bewerben."], ["save", "Vergessen Sie nicht zu speichern."]],
+  "it": [["list", "Tutte le vostre candidature."], ["options", "Le impostazioni dell'estensione."], ["title", "Ripreso dall'annuncio. Potete correggere."], ["check", "Riquadro arancione: verificate, o fate clic su una proposta."], ["today", "Fate clic qui il giorno in cui vi candidate."], ["save", "Non dimenticate di salvare."]],
+  "en": [["list", "All your applications."], ["options", "The settings of the extension."], ["title", "Filled in from the job post. You can correct it."], ["check", "An orange frame: check it, or click a suggestion."], ["today", "Click here on the day you apply."], ["save", "Do not forget to save."]]
+ },
+ "applications": {
+  "fr": [["new", "Pour une postulation sans annonce en ligne."], ["filter", "Cliquez sur un statut pour ne voir que celui-là."], ["record", "Cliquez pour ouvrir et ajouter une date."]],
+  "de": [["new", "Für eine Bewerbung ohne Online-Inserat."], ["filter", "Klicken Sie auf einen Status, um nur diesen zu sehen."], ["record", "Klicken Sie, um zu öffnen und ein Datum einzutragen."]],
+  "it": [["new", "Per una candidatura senza annuncio in rete."], ["filter", "Fate clic su uno stato per vedere solo quello."], ["record", "Fate clic per aprire e aggiungere una data."]],
+  "en": [["new", "For an application without an online post."], ["filter", "Click a status to see only that one."], ["record", "Click to open it and add a date."]]
+ },
+ "jobroom": {
+  "fr": [["tab", "Cet onglet apparaît sur job-room.ch."], ["month", "Le mois que vous avez préparé."], ["done", "Un crochet: déjà rempli."], ["next", "Cliquez: le formulaire du site se remplit. Vérifiez et enregistrez sur le site."]],
+  "de": [["tab", "Dieser Tab erscheint auf job-room.ch."], ["month", "Der Monat, den Sie vorbereitet haben."], ["done", "Ein Häkchen: schon ausgefüllt."], ["next", "Klicken Sie: Das Formular der Website wird ausgefüllt. Prüfen und auf der Website speichern."]],
+  "it": [["tab", "Questa scheda appare su job-room.ch."], ["month", "Il mese che avete preparato."], ["done", "Un segno di spunta: già compilato."], ["next", "Fate clic: il modulo del sito si compila. Verificate e salvate sul sito."]],
+  "en": [["tab", "This tab appears on job-room.ch."], ["month", "The month you have prepared."], ["done", "A tick: already filled in."], ["next", "Click: the form of the website is filled in. Check it and save it on the website."]]
+ },
+ "options": {
+  "fr": [["where", "Laissez ce choix."], ["linked", "Vert: l'extension parle avec l'application."], ["test", "Vérifie le lien."], ["colours", "Les couleurs."], ["theme", "Clair, sombre, ou comme l'ordinateur."]],
+  "de": [["where", "Lassen Sie diese Wahl."], ["linked", "Grün: Die Erweiterung ist mit der Anwendung verbunden."], ["test", "Prüft die Verbindung."], ["colours", "Die Farben."], ["theme", "Hell, dunkel oder wie der Computer."]],
+  "it": [["where", "Lasciate questa scelta."], ["linked", "Verde: l'estensione comunica con l'applicazione."], ["test", "Verifica il collegamento."], ["colours", "I colori."], ["theme", "Chiaro, scuro o come il computer."]],
+  "en": [["where", "Leave this choice."], ["linked", "Green: the extension talks to the application."], ["test", "Checks the link."], ["colours", "The colours."], ["theme", "Light, dark, or like the computer."]]
+ },
+ "window": {
+  "fr": [["tabs", "Deux onglets: vos postulations, et les annonces trouvées pour vous."], ["month", "Le mois du document."], ["sign", "Ajoute votre signature au document."], ["create", "Crée le PDF pour l'ORP."], ["jobroom", "Pour ceux qui déclarent sur job-room.ch."], ["add", "Ajoute une postulation à la main."], ["status", "Choisissez une ligne, puis cliquez sur son nouveau statut."], ["table", "Vos postulations. Un double-clic ouvre tous les détails."]],
+  "de": [["tabs", "Zwei Tabs: Ihre Bewerbungen und die für Sie gefundenen Stellen."], ["month", "Der Monat des Dokuments."], ["sign", "Setzt Ihre Unterschrift auf das Dokument."], ["create", "Erstellt das PDF für das RAV."], ["jobroom", "Für alle, die auf job-room.ch melden."], ["add", "Fügt eine Bewerbung von Hand hinzu."], ["status", "Wählen Sie eine Zeile und klicken Sie auf ihren neuen Status."], ["table", "Ihre Bewerbungen. Ein Doppelklick öffnet alle Angaben."]],
+  "it": [["tabs", "Due schede: le vostre candidature e gli annunci trovati per voi."], ["month", "Il mese del documento."], ["sign", "Aggiunge la vostra firma al documento."], ["create", "Crea il PDF per l'URC."], ["jobroom", "Per chi dichiara su job-room.ch."], ["add", "Aggiunge una candidatura a mano."], ["status", "Scegliete una riga, poi fate clic sul suo nuovo stato."], ["table", "Le vostre candidature. Un doppio clic apre tutti i dati."]],
+  "en": [["tabs", "Two tabs: your applications, and the job posts found for you."], ["month", "The month of the document."], ["sign", "Puts your signature on the document."], ["create", "Makes the PDF for the ORP/RAV."], ["jobroom", "For those who report on job-room.ch."], ["add", "Adds an application by hand."], ["status", "Choose a row, then click its new status."], ["table", "Your applications. A double-click opens all details."]]
+ },
+ "posts": {
+  "fr": [["list", "Les annonces qui contiennent un de vos mots. Les meilleures sont en haut."], ["text", "L'annonce choisie, avec ses parties en couleur."], ["keep", "Met l'annonce de côté pour plus tard."], ["dismiss", "Ne la montre plus."], ["applied", "Ouvre une postulation déjà remplie."]],
+  "de": [["list", "Die Inserate mit einem Ihrer Wörter. Die besten stehen oben."], ["text", "Das gewählte Inserat, die Abschnitte in Farbe."], ["keep", "Legt das Inserat für später beiseite."], ["dismiss", "Zeigt es nicht mehr."], ["applied", "Öffnet eine schon ausgefüllte Bewerbung."]],
+  "it": [["list", "Gli annunci che contengono una delle vostre parole. I migliori sono in alto."], ["text", "L'annuncio scelto, con le sue parti a colori."], ["keep", "Mette da parte l'annuncio per dopo."], ["dismiss", "Non lo mostra più."], ["applied", "Apre una candidatura già compilata."]],
+  "en": [["list", "The job posts that hold one of your words. The best ones are at the top."], ["text", "The post you chose, its parts in colour."], ["keep", "Puts the post aside for later."], ["dismiss", "Does not show it any more."], ["applied", "Opens an application that is already filled in."]]
+ }
+}

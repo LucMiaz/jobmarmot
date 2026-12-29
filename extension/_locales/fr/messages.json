@@ -24,7 +24,7 @@
     "message": "Suivi"
   },
   "details": {
-    "message": "Contact, taux, référence, description"
+    "message": "Contact, taux, référence"
   },
   "search": {
     "message": "Rechercher"
@@ -593,5 +593,44 @@
   },
   "chatLetterHelp": {
     "message": "Lisez le message et envoyez-le vous-même. Relisez chaque lettre avant de l'utiliser."
+  },
+  "change": {
+    "message": "Modifier"
+  },
+  "read": {
+    "message": "Lire en couleurs"
+  },
+  "badge_saved": {
+    "message": "Enregistrée"
+  },
+  "badge_applied": {
+    "message": "Postulée"
+  },
+  "badge_interview": {
+    "message": "Entretien"
+  },
+  "badge_hired": {
+    "message": "Engagement"
+  },
+  "badge_rejected": {
+    "message": "Négative"
+  },
+  "badge_withdrawn": {
+    "message": "Retirée"
+  },
+  "optColours": {
+    "message": "Couleurs"
+  },
+  "optTheme": {
+    "message": "Apparence"
+  },
+  "theme_system": {
+    "message": "Comme le système"
+  },
+  "theme_light": {
+    "message": "Claire"
+  },
+  "theme_dark": {
+    "message": "Sombre"
   }
 }

@@ -2,6 +2,7 @@
 
 import "../lib/browser.js";
 import { installerFor, RELEASES } from "../lib/download.js";
+import { PALETTES } from "../lib/headings.js";
 import { t, translate } from "../lib/i18n.js";
 import { send } from "../lib/messages.js";
 
@@ -20,7 +21,7 @@ async function test({ quiet = false } = {}) {
   clearTimeout(lookAgain);
   const box = $("state");
   if (!quiet) {
-    box.className = "notice";
+    box.className = "notice busy";
     box.textContent = t("loading");
   }
   const { linked, backend, error } = await send("hello");
@@ -62,10 +63,40 @@ function showMode(mode) {
   if (mode === "app") test();
 }
 
+/** Let the user choose the colours; they are shown at once. */
+function showColours(settings) {
+  const choose = async (values) => showLook(await send("settings:set", { values }));
+  $("palettes").replaceChildren(...Object.entries(PALETTES).map(([key, name]) => {
+    const label = document.createElement("label");
+    const radio = document.createElement("input");
+    radio.type = "radio";
+    radio.name = "palette";
+    radio.value = key;
+    radio.checked = key === settings.palette;
+    radio.addEventListener("change", () => choose({ palette: key }));
+    // The dots take the colours of this palette, light or dark like the page.
+    const dots = document.createElement("span");
+    dots.className = "dots";
+    dots.dataset.palette = key;
+    dots.append(...["tasks", "profile", "offer", "company", "apply"].map((kind) => {
+      const dot = document.createElement("i");
+      dot.dataset.kind = kind;
+      return dot;
+    }));
+    label.append(radio, name, dots);
+    return label;
+  }));
+  $("theme").value = settings.theme;
+  $("theme").addEventListener("change", () => choose({ theme: $("theme").value }));
+}
+
 async function start() {
   translate();
   await showDownload();
-  const { mode, autoCsv } = await send("settings:get");
+  const settings = await send("settings:get");
+  const { mode, autoCsv } = settings;
+  showLook(settings);
+  showColours(settings);
   $(`mode-${mode}`).checked = true;
   $("auto-csv").checked = autoCsv;
   showMode(mode);

@@ -4,7 +4,7 @@ JobMarmot keeps all your data in one storage: applications, job posts, decisions
 of an AI and search criteria. Choose it under **Settings → Data storage…**: a database, or CSV
 files. SQLite is a database in one file and needs no server.
 
-![Settings of the storage](images/settings.png)
+![Settings of the storage](en/images/server.png)
 
 | Type | Choose it if |
 | --- | --- |

@@ -801,7 +801,8 @@ def fill(path: Path, filled: dict[str, str | bool], on: dict[str, str],
     return writer
 
 
-def show(writer, annot, value: str, size: float, comb: int = 0, wrap: bool = False) -> None:
+def show(writer, annot, value: str, size: float, comb: int = 0, wrap: bool = False,
+         cover: bool = False) -> None:
     """Draw the value of a text field, instead of leaving it to pypdf or the PDF reader.
 
     Parameters
@@ -818,6 +819,8 @@ def show(writer, annot, value: str, size: float, comb: int = 0, wrap: bool = Fal
         Number of cells for one character each, 0 for a plain text.
     wrap : bool, default False
         Whether the text may take several lines.
+    cover : bool, default False
+        Whether to hide what the form has printed there, such as cells for single digits.
     """
     from io import BytesIO
     from pypdf import PdfReader
@@ -832,6 +835,11 @@ def show(writer, annot, value: str, size: float, comb: int = 0, wrap: bool = Fal
         width, height = height, width
     buffer = BytesIO()
     canvas = Canvas(buffer, pagesize=(width, height))
+    if cover:
+        canvas.setFillGray(1)
+        # 1.5 points: the frame printed around the field stays.
+        canvas.rect(1.5, 1.5, width - 3, height - 3, stroke=0, fill=1)
+        canvas.setFillGray(0)
     if comb:
         cells.digits(canvas, (0, 0, width, height), value, comb, size)
     else:
@@ -852,8 +860,8 @@ def show(writer, annot, value: str, size: float, comb: int = 0, wrap: bool = Fal
         {NameObject("/N"): writer._add_object(look)})
 
 
-def flatten(writer) -> None:
-    """Print the values of the fields on the pages, and remove the fields.
+def flatten(writer, names: set[str] | None = None) -> None:
+    """Print the values of fields on the pages, and remove these fields.
 
     Some PDF readers, Firefox among them, draw the content of a field in their own way, even
     when the PDF says how it looks. What is printed on the page is the same everywhere, but can
@@ -863,6 +871,8 @@ def flatten(writer) -> None:
     ----------
     writer : pypdf.PdfWriter
         The filled form; changed in place. Fields without a value leave no trace.
+    names : set of str, optional
+        Full names of the fields. All fields when None.
     """
     from pypdf.generic import (ArrayObject, DictionaryObject, NameObject, StreamObject,
                                TextStringObject)
@@ -870,7 +880,8 @@ def flatten(writer) -> None:
         kept, looks, commands = ArrayObject(), DictionaryObject(), []
         for ref in page.get("/Annots") or []:
             annot = ref.get_object()
-            if annot.get("/Subtype") != "/Widget":
+            if annot.get("/Subtype") != "/Widget" or (
+                    names is not None and _qualified(annot) not in names):
                 kept.append(ref)
                 continue
             look = ((annot.get("/AP") or {}).get("/N") or DictionaryObject()).get_object()
@@ -901,7 +912,13 @@ def flatten(writer) -> None:
         before = b"" if contents is None else contents.get_data()
         printed.set_data(b"q\n" + before + b"\nQ\n" + "\n".join(commands).encode())
         page[NameObject("/Contents")] = writer._add_object(printed)
-    writer._root_object.pop("/AcroForm", None)
+    if names is None:
+        writer._root_object.pop("/AcroForm", None)
+    elif "/AcroForm" in writer._root_object:
+        form = writer._root_object["/AcroForm"].get_object()
+        form[NameObject("/Fields")] = ArrayObject(
+            ref for ref in form.get("/Fields", ArrayObject()).get_object()
+            if _qualified(ref.get_object()) not in names)
 
 
 def _placement(annot, look) -> tuple[float, ...]:

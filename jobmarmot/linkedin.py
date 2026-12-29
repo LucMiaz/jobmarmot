@@ -14,10 +14,14 @@ import re
 import urllib.request
 from html.parser import HTMLParser
 
-from .models import Application, guess_activity, linkedin_job_id
+from .models import Application, guess_activity, linkedin_job_id, without_icons
+
+#: Classes of the elements that hold the name of an icon, see jobmarmot.models.ICONS.
+_ICON_CLASS = re.compile(r"\b(?:material-(?:icons|symbols)|mat-icon)")
+
 
 class _ClassText(HTMLParser):
-    """Collect the text of the first element carrying a given CSS class."""
+    """Collect the text of the first element carrying a given CSS class, without its icons."""
 
     BLOCK = {"p", "br", "li", "div", "ul", "ol", "h1", "h2", "h3", "h4", "tr"}
 
@@ -25,6 +29,7 @@ class _ClassText(HTMLParser):
         super().__init__(convert_charrefs=True)
         self.css, self.depth, self.tag, self.done = css_class, 0, None, False
         self.parts: list[str] = []
+        self.icon: tuple[str, int] | None = None  # the element of an icon, and its depth
 
     def handle_starttag(self, tag, attrs):
         if self.done:
@@ -32,6 +37,12 @@ class _ClassText(HTMLParser):
         if self.depth:
             if tag == self.tag:
                 self.depth += 1
+            if self.icon:
+                self.icon = self.icon[0], self.icon[1] + (tag == self.icon[0])
+                return
+            if tag == "mat-icon" or _ICON_CLASS.search(dict(attrs).get("class") or ""):
+                self.icon = tag, 1
+                return
             if tag in self.BLOCK:
                 self.parts.append("\n")
             if tag == "li":
@@ -46,6 +57,8 @@ class _ClassText(HTMLParser):
             self.parts.append("\n")
 
     def handle_endtag(self, tag):
+        if self.icon and tag == self.icon[0]:
+            self.icon = (tag, self.icon[1] - 1) if self.icon[1] > 1 else None
         if self.depth and tag == self.tag:
             self.depth -= 1
             if not self.depth:
@@ -54,14 +67,14 @@ class _ClassText(HTMLParser):
             self.parts.append("\n")
 
     def handle_data(self, data):
-        if self.depth:
+        if self.depth and not self.icon:
             self.parts.append(data)
 
     def text(self) -> str:
         t = "".join(self.parts)
         t = re.sub(r"[ \t\xa0]+", " ", t)
         t = re.sub(r"\n\s*\n\s*(\n\s*)+", "\n\n", t)
-        return "\n".join(line.strip() for line in t.strip().splitlines())
+        return without_icons("\n".join(line.strip() for line in t.strip().splitlines()))
 
 
 def _class_text(page: str, css: str) -> str:

@@ -383,7 +383,7 @@
  "Le taux va de 0 à 100, le plus petit d'abord.": "The workload goes from 0 to 100, the smaller one first.",
  "Le texte n'a pas été lu. Ouvrez l'annonce pour la voir en entier.": "The text was not read. Open the job post to see all of it.",
  "Lieu": "Place",
- "Montrer aussi les postes à l'étranger": "Also show posts abroad",
+ "Sans lieu indiqué, montrer aussi les postes à l'étranger": "With no place given, also show posts abroad",
  "Mots cherchés": "Words to find",
  "Mots trouvés": "Words found",
  "Recherche d'annonces": "Search for job posts",
@@ -505,7 +505,7 @@
  "À éviter": "To avoid",
  "Ce sont les instructions, et non la réponse de l'IA.": "These are the instructions, not the answer of the AI.",
  "Lieux": "Places",
- "Cantons (BE, JU), villes, régions ou pays (Lyon, Alsace, Suède); rien pour tout montrer. FR est Fribourg: pour la France, écrivez « France ». La Confédération et les CFF n'indiquent que la grande région.": "Cantons (BE, JU), towns, regions or countries (Lyon, Alsace, Sweden); empty to show everything. FR is Fribourg: for France, write “France”. The Confederation and the SBB only name the greater region.",
+ "Cantons (BE, JU), villes, régions ou pays (Lyon, Alsace, Suède); rien pour tout montrer. FR est Fribourg: pour la France, écrivez « France ».": "Cantons (BE, JU), towns, regions or countries (Lyon, Alsace, Sweden); empty to show everything. FR is Fribourg: for France, write “France”.",
  "3. Copiez le profil qu'elle vous donne, ou enregistrez-le comme fichier, puis rapportez-le ici.": "3. Copy the profile it gives you, or save it as a file, then bring it back here.",
  "Le fournisseur de l'IA voit vos documents. Le profil ne contient ni votre nom ni vos employeurs.": "The provider of the AI sees your documents. The profile holds neither your name nor your employers.",
  "Copié. Collez maintenant les instructions dans votre IA et joignez votre CV.": "Copied. Now paste the instructions into your AI and attach your CV.",
@@ -559,5 +559,13 @@
  "PDF de l'ORP ajouté pour {month}. Il sera rempli tel quel, avec son code-barres.": "PDF of the ORP added for {month}. It will be filled as it is, with its barcode.",
  "Attention: pas de PDF de l'ORP pour {month}. Le formulaire vierge, sans code-barres, est utilisé.": "Warning: no PDF of the ORP for {month}. The empty form, without barcode, is used.",
  "Garder modifiable": "Keep editable",
- "garder les champs du formulaire modifiables": "keep the fields of the form editable"
+ "garder les champs du formulaire modifiables": "keep the fields of the form editable",
+ "Insérer le No AVS": "Insert the AVS number",
+ "sans le No AVS": "without the AVS number",
+ "Couleurs": "Colours",
+ "Mode d'emploi…": "User guide…",
+ "Tout est enregistré": "Everything is saved",
+ "Pas encore enregistré": "Not saved yet",
+ "JobMarmot n'a pas fini d'enregistrer. Quitter quand même ?": "JobMarmot has not finished saving. Quit anyway?",
+ "JobMarmot se fermera dès que tout sera enregistré.": "JobMarmot will close as soon as everything is saved."
 }

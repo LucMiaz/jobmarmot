@@ -24,14 +24,24 @@ The browser tests need Linux, Firefox, `xdotool`, `openbox` and Selenium:
 xvfb-run -s "-screen 0 1300x900x24" pytest tests/test_extension.py
 ```
 
-The tests in Chrome need *Chrome for Testing*, since the ordinary Chrome refuses to load an
-extension from the command line:
+The tests in Edge need the same tools and Edge for Linux:
 
 ```console
-CHROME_BIN=/path/to/chrome xvfb-run -s "-screen 0 1300x900x24" pytest tests/test_chromium.py
+EDGE_BIN=/usr/bin/microsoft-edge-stable xvfb-run -s "-screen 0 1300x900x24" pytest tests/test_chromium.py
 ```
 
 `npm start` opens a Firefox with the extension, reloaded at each change.
+
+## Colours and sections
+
+The palettes are in `jobmarmot/data/palettes.json` and the words by which sections are recognised in
+`jobmarmot/headings.py`. The extension has a copy of both. After a change, write it again with
+
+```
+python packaging/build_shared.py
+```
+
+The tests fail if the copy is old, or if a text would have too little contrast.
 
 ## Translations
 
@@ -76,3 +86,21 @@ sphinx-build -W -b html docs/source docs/_build/html
 ```
 
 Read the Docs builds it from `.readthedocs.yaml` once the repository is imported there.
+
+The guide for users is in `docs/source/fr`, `de`, `it` and `en`. Each folder has the same pages, and a change
+in one is made in all four. `conf.py` adds the links between the languages. A test checks that every
+menu entry is explained in each language.
+
+The pictures of the guide are made by scripts, with invented data. After a change of the interface:
+
+```console
+xvfb-run -a -s "-screen 0 2700x2200x24 -dpi 192" python docs/pictures/shoot_app.py fr shots/fr
+node docs/pictures/shoot_extension.cjs fr shots/fr
+xvfb-run -a -s "-screen 0 1300x950x24" sh docs/pictures/shoot_installer.sh shots
+node docs/pictures/annotate.cjs shots
+node docs/pictures/store.cjs shots
+```
+
+The first two are repeated for `de`, `it` and `en`. The texts beside the arrows are in
+`docs/pictures/captions.json`. The last line makes the screenshots for the store of Edge. The scripts need Linux, ImageMagick and Playwright, and those of the installer
+also Wine. The warning of Windows is a drawing.

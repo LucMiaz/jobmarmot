@@ -1,14 +1,13 @@
-"""The extension in a real Chrome, talking to the real application.
+"""The extension in a real Edge, talking to the real application.
 
 What differs from Firefox: the manifest, the service worker, the messages
 between the pages, the download of the CSV file and the registration. The form
 itself is the subject of test_extension.py.
 
 Needs Linux with ``xvfb-run``, ``xdotool``, ``openbox``, the ``selenium`` package
-(for its WebSocket client) and *Chrome for Testing*: since version 137, the
-ordinary Chrome refuses ``--load-extension``. Skipped otherwise:
+(for its WebSocket client) and Edge. Skipped otherwise:
 
-    CHROME_BIN=/path/to/chrome xvfb-run -s "-screen 0 1300x900x24" pytest tests/test_chromium.py
+    EDGE_BIN=/usr/bin/microsoft-edge-stable xvfb-run -s "-screen 0 1300x900x24" pytest tests/test_chromium.py
 """
 
 import base64
@@ -36,12 +35,12 @@ from jobmarmot.models import Application  # noqa: E402
 from jobmarmot.storage import open_store  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
-CHROME = os.environ.get("CHROME_BIN")
+EDGE = os.environ.get("EDGE_BIN")
 EXTENSION = f"chrome-extension://{chromium.TEST_ID}"
 
 pytestmark = pytest.mark.skipif(
-    not (CHROME and os.environ.get("DISPLAY") and shutil.which("xdotool") and shutil.which("openbox")),
-    reason="needs a display, xdotool, openbox and CHROME_BIN")
+    not (EDGE and os.environ.get("DISPLAY") and shutil.which("xdotool") and shutil.which("openbox")),
+    reason="needs a display, xdotool, openbox and EDGE_BIN")
 
 
 def wait_for(check, seconds=10):
@@ -85,20 +84,24 @@ class Page:
         return answer.get("value")
 
 
-class Chrome:
-    """Chrome with the extension."""
+class Edge:
+    """Edge with the extension."""
 
     def __init__(self, home, port):
         self.pages_port, self.downloads = port, home / "downloads"
-        profile = home / ".config" / "google-chrome"
+        # Edge refuses remote control of its usual profile, so this is another one. It
+        # looks for the application there, hence the link to what register() writes.
+        profile, usual = home / "profile", home / ".config" / "microsoft-edge"
+        profile.mkdir()
+        (profile / "NativeMessagingHosts").symlink_to(usual / "NativeMessagingHosts")
         folder = load_builder().build(home / "dist", test=True)
-        log = open(home / "chrome.log", "w", encoding="utf-8")  # noqa: SIM115 - open while it runs
+        log = open(home / "edge.log", "w", encoding="utf-8")  # noqa: SIM115 - open while it runs
         self.process = subprocess.Popen([
-            CHROME, f"--user-data-dir={profile}", f"--load-extension={folder}", "--no-first-run",
+            EDGE, f"--user-data-dir={profile}", f"--load-extension={folder}", "--no-first-run",
             "--no-default-browser-check", "--remote-debugging-port=0", "--no-sandbox", "--lang=fr",
             "--window-size=1300,900", "--window-position=0,0", "--disable-gpu",
             "--host-resolver-rules=MAP * 127.0.0.1",
-            # Not an empty tab: Chrome would open the settings page in that one.
+            # Not an empty tab: Edge would open the settings page in that one.
             f"http://127.0.0.1:{port}/poor.html"],
             stdout=log, stderr=log, env={**os.environ, "HOME": str(home), "LANGUAGE": "fr"})
         self.port = int(wait_for(lambda: (profile / "DevToolsActivePort").exists()
@@ -128,13 +131,13 @@ class Chrome:
         tab.send("Page.navigate", url=address)
         tab.send("Page.bringToFront")
         time.sleep(1.5)
-        subprocess.run(["xdotool", "search", "--onlyvisible", "--class", "chrome",
+        subprocess.run(["xdotool", "search", "--onlyvisible", "--class", "microsoft-edge",
                         "windowactivate", "--sync"], check=False, capture_output=True)
         subprocess.run(["xdotool", "key", "--clearmodifiers", "alt+shift+j"], check=True)
         popup = self.page(f"{EXTENSION}/ui/editor.html")
         time.sleep(1.5)
         if os.environ.get("SCREENSHOTS"):
-            subprocess.run(["scrot", "-o", f"{os.environ['SCREENSHOTS']}/chrome-popup.png"], check=False)
+            subprocess.run(["scrot", "-o", f"{os.environ['SCREENSHOTS']}/edge-popup.png"], check=False)
         return tab, popup
 
 
@@ -147,17 +150,17 @@ def load_builder():
 
 
 @pytest.fixture
-def chrome(tmp_path, home, monkeypatch):
-    """Chrome linked to the application, with an empty SQLite store."""
+def edge(tmp_path, home, monkeypatch):
+    """Edge linked to the application, with an empty SQLite store."""
     monkeypatch.setenv("HOME", str(tmp_path))
-    (tmp_path / ".config" / "google-chrome").mkdir(parents=True)
+    (tmp_path / ".config" / "microsoft-edge").mkdir(parents=True)
     chromium.register()
     handler = functools.partial(http.server.SimpleHTTPRequestHandler,
                                 directory=str(ROOT / "tests" / "pages"))
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     wm = subprocess.Popen(["openbox"], stderr=subprocess.DEVNULL)
-    browser = Chrome(tmp_path, server.server_port)
+    browser = Edge(tmp_path, server.server_port)
     yield browser
     browser.process.terminate()
     browser.process.wait(20)
@@ -165,9 +168,9 @@ def chrome(tmp_path, home, monkeypatch):
     server.shutdown()
 
 
-def test_saves_through_the_application(chrome, record):
+def test_saves_through_the_application(edge, record):
     """The settings page opens at the installation and shows the link."""
-    page = chrome.settings()
+    page = edge.settings()
     assert wait_for(lambda: "SQLite" in page.run("return document.getElementById('state').textContent"))
     answer = page.request({"type": "save", "record": {**record, "uid": "li:1"}})
     assert answer == {"where": "app"}
@@ -176,52 +179,52 @@ def test_saves_through_the_application(chrome, record):
     assert [r["uid"] for r in page.request({"type": "list"})["records"]] == ["li:1"]
 
 
-def test_setup_page_until_the_application_is_there(chrome):
-    page = chrome.settings()
+def test_setup_page_until_the_application_is_there(edge):
+    page = edge.settings()
     chromium.unregister()
     subprocess.run(["pkill", "-f", "jobmarmot.native_host"], check=False)
     time.sleep(1)
     page.run("location.reload()")
     time.sleep(2)
-    page = chrome.settings()
+    page = edge.settings()
     visible = "return !document.getElementById('setup').hidden"
     assert wait_for(lambda: page.run(visible))
     assert f"v{__version__}-linux-x64" in page.run("return document.getElementById('download').href")
     if os.environ.get("SCREENSHOTS"):
         data = page.send("Page.captureScreenshot")["data"]
-        Path(os.environ["SCREENSHOTS"], "chrome-setup.png").write_bytes(base64.b64decode(data))
+        Path(os.environ["SCREENSHOTS"], "edge-setup.png").write_bytes(base64.b64decode(data))
     chromium.register()
     assert wait_for(lambda: not page.run(visible), 15)
 
 
-def test_popup_reads_the_page(chrome):
-    _, popup = chrome.popup(f"http://jobs.example.org:{chrome.pages_port}/jsonld.html")
+def test_popup_reads_the_page(edge):
+    _, popup = edge.popup(f"http://jobs.example.org:{edge.pages_port}/jsonld.html")
     title = "return document.querySelector('[name=title]').value"
     assert wait_for(lambda: popup.run(title))
     popup.run("document.querySelector('[name=title]').value += ' MODIF';"
               "document.querySelector('[name=title]').dispatchEvent(new Event('input', {bubbles: true}));")
-    page = chrome.settings()
+    page = edge.settings()
     drafts = wait_for(lambda: page.request({"type": "draft:list"}))
     assert drafts[0]["values"]["title"].endswith("MODIF")
 
 
-def test_csv_file_without_the_application(chrome, record):
+def test_csv_file_without_the_application(edge, record):
     """The service worker has no createObjectURL; accents must survive its replacement."""
-    page = chrome.settings()
-    chrome.downloads.mkdir()
-    page.send("Browser.setDownloadBehavior", behavior="allow", downloadPath=str(chrome.downloads))
+    page = edge.settings()
+    edge.downloads.mkdir()
+    page.send("Browser.setDownloadBehavior", behavior="allow", downloadPath=str(edge.downloads))
     page.request({"type": "settings:set", "values": {"mode": "csv", "autoCsv": False}})
     page.request({"type": "save", "record": {**record, "uid": "li:1"}})
     assert page.request({"type": "csv:export"})["count"] == 1
-    (file,) = wait_for(lambda: [f for f in chrome.downloads.rglob("*") if f.is_file()])
+    (file,) = wait_for(lambda: [f for f in edge.downloads.rglob("*") if f.is_file()])
     assert is_records_file(file)
     assert "Rue du Marché" in file.read_text(encoding="utf-8-sig")
 
 
-def test_job_room_is_filled(chrome):
+def test_job_room_is_filled(edge):
     jobroom.prepare([Application(dt.date(2026, 12, 4), "Exemple SA", "Rue du Marché 1, 1700 Fribourg",
                                  title="Graphiste", rate="80", activity="temps partiel")], "2026-12")
-    tab, popup = chrome.popup(f"http://www.job-room.ch:{chrome.pages_port}/work-efforts/create.html")
+    tab, popup = edge.popup(f"http://www.job-room.ch:{edge.pages_port}/work-efforts/create.html")
     entry = "document.querySelector('#jr-entries button')"
     assert wait_for(lambda: popup.run(f"return !!{entry}"))
     popup.run(f"{entry}.click()")
@@ -230,12 +233,12 @@ def test_job_room_is_filled(chrome):
 
 
 @pytest.mark.parametrize("query, posts", [("", True), ("?field", False)])
-def test_chat_receives_the_text(chrome, tmp_path, query, posts):
+def test_chat_receives_the_text(edge, tmp_path, query, posts):
     """Adding the files and sending the message are left to the user."""
-    address = f"http://chat.example.org:{chrome.pages_port}/chat.html{query}"
+    address = f"http://chat.example.org:{edge.pages_port}/chat.html{query}"
     chatbots.leave(chatbots.Chatbot("Exemple", address), "Première ligne\nDeuxième ligne",
                    *([tmp_path, ["jobs.json"], True] if posts else []))
-    tab, popup = chrome.popup(address)
+    tab, popup = edge.popup(address)
     assert wait_for(lambda: tab.run("return window.text")) == "Première ligne\nDeuxième ligne"
     assert not tab.run("return window.sent")
     view = wait_for(lambda: popup.run("return document.querySelector('#chat-messages .good')"
@@ -245,17 +248,17 @@ def test_chat_receives_the_text(chrome, tmp_path, query, posts):
     assert popup.run("return document.getElementById('chat-letter').hidden") != posts
 
 
-def test_chat_without_a_field(chrome):
+def test_chat_without_a_field(edge):
     """Before signing in, there is often none."""
-    address = f"http://chat.example.org:{chrome.pages_port}/chat.html?login"
+    address = f"http://chat.example.org:{edge.pages_port}/chat.html?login"
     chatbots.leave(chatbots.Chatbot("Exemple", address), "Texte")
-    _tab, popup = chrome.popup(address)
+    _tab, popup = edge.popup(address)
     assert wait_for(lambda: popup.run("return !!document.querySelector('#chat-messages .warn')"))
 
 
-def test_nothing_goes_to_another_site(chrome):
+def test_nothing_goes_to_another_site(edge):
     chatbots.leave(chatbots.Chatbot("Exemple", "https://chat.example.org/"), "Texte")
-    tab, popup = chrome.popup(f"http://other.example.com:{chrome.pages_port}/chat.html")
+    tab, popup = edge.popup(f"http://other.example.com:{edge.pages_port}/chat.html")
     time.sleep(1)
     assert popup.run("return document.getElementById('chat-view').hidden")
     assert not tab.run("return window.text")

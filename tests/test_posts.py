@@ -5,8 +5,9 @@ import datetime as dt
 import pytest
 
 from jobmarmot import places, posts
-from jobmarmot.models import Application
+from jobmarmot.models import Application, clean_record, without_icons
 from jobmarmot.posts import Post, PostBox, Search, Version, match
+from jobmarmot.webpage import main_text
 
 TODAY = dt.date(2027, 1, 4)
 
@@ -40,6 +41,20 @@ def test_words_are_exact(word, text, found):
     assert bool(posts.found_in([word], text)) is found
 
 
+def test_names_of_icons_are_removed():
+    """Sites draw their arrows with a font that replaces such words; a reader sees the words."""
+    text = "chevron_left\nchevron_right\nIhre Aufgaben\n\nchevron_right\n\n• Proben expand_more\n• keyboard_arrow_down"
+    clean = "Ihre Aufgaben\n\n• Proben"
+    kept = Version("chevron_right Chemiker", text=text, description=text)  # by an earlier version
+    assert (kept.title, kept.text, kept.description) == ("Chemiker", clean, clean)
+    assert clean_record({"uid": "x", "description": text})["description"] == clean
+    same = "snake_case, data_engineer\n\n\n\n  first_name  "
+    assert without_icons(same) == same
+    page = ('<main><h2>Ihr Profil<i class="material-icons">place</i></h2><mat-icon>schedule</mat-icon>'
+            "<ul><li>Latein</li></ul><i>chevron_right</i></main>")
+    assert main_text(page).split() == ["Ihr", "Profil", "•", "Latein"]
+
+
 def test_a_word_without_letters_finds_nothing():
     assert posts.pattern("*") is None and posts.found_in(["*", "-"], "tout") == []
 
@@ -71,6 +86,8 @@ def test_filters_hide_a_post(post, search):
 
 def test_what_a_post_does_not_say_never_hides_it():
     post = library_post(closes="", cantons=[], low=0, high=0)
+    for version in post.versions.values():
+        version.location = ""
     assert match(post, Search(words=["RFID"], cantons=["GE"], low=50, high=60), today=TODAY)
 
 
@@ -146,7 +163,8 @@ def test_only_real_closing_dates_are_shown():
 @pytest.mark.parametrize("wanted, post, shown", [
     # Cantons alone filter as before places existed.
     ("JU", {}, True), ("GE", {}, False), ("GE", {"cantons": []}, True),
-    ("GE", {"cantons": [], "abroad": True}, True),
+    ("GE", {"cantons": [], "abroad": True}, False),
+    ("GE, Suède", {"cantons": [], "abroad": True, "country": "SE"}, True),
     # Places, by town, region or country, in any language.
     ("Lyon", {"cantons": [], "abroad": True, "at": "69000 Lyon"}, True),
     ("Lyon", {"cantons": [], "abroad": True, "at": "75000 Paris"}, False),
@@ -183,3 +201,23 @@ def test_sites_of_the_settings():
     assert search.words == ["RFID"]
     assert search.sites == [whole, {"url": "https://muster.example/rss", "kind": "feed",
                                     "name": "https://muster.example/rss"}]
+
+
+@pytest.mark.parametrize("at, regions, shown", [
+    # The region of the SBB "Zürich (ZH/AG/SH/ZG)" holds a canton that is wanted.
+    ("Zürich", ["AG", "SH", "ZG", "ZH"], False), ("Winterthur", ["AG", "ZH"], False),
+    ("Lenzburg", ["AG", "SH", "ZG", "ZH"], True), ("Deutschschweiz", ["AG", "ZH"], True),
+    ("Alle Standorte", ["BE", "ZH"], True),
+    # The Confederation sometimes puts a town in the wrong region.
+    ("Dübendorf", ["BE", "FR", "JU", "NE", "SO"], False),
+    # Sites that name a town only.
+    ("Birmensdorf", [], False), ("8135 Sihlwald", [], False), ("Zürich oder Fribourg", [], False),
+    ("Windisch AG", [], True), ("Zürich, Lausanne oder Thun", [], True), ("Homeoffice", [], True),
+    ("Rue de Berne 5, 1201 Genève", [], False), ("Singapore", [], False), ("", [], True),
+])
+def test_the_town_counts_more_than_the_region(at, regions, shown):
+    post = library_post(cantons=regions)
+    for version in post.versions.values():
+        version.location = at
+    search = Search(words=["RFID"], cantons=["BE", "JU", "NE", "BS", "BL", "SO", "AG"])
+    assert bool(match(post, search, today=TODAY)) == shown

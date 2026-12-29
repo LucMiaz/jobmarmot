@@ -14,9 +14,12 @@ the [Job-Room](https://www.job-room.ch).
 [![CI](https://github.com/lucmiaz/jobmarmot/actions/workflows/ci.yml/badge.svg)](https://github.com/lucmiaz/jobmarmot/actions/workflows/ci.yml)
 [![Documentation](https://readthedocs.org/projects/jobmarmot/badge/?version=latest)](https://jobmarmot.readthedocs.io)
 
-*Mode d'emploi en français : [docs/source/guide_fr.md](docs/source/guide_fr.md).*
+**Guide with pictures:** [Français](https://jobmarmot.readthedocs.io/en/latest/fr/index.html) ·
+[Deutsch](https://jobmarmot.readthedocs.io/en/latest/de/index.html) ·
+[Italiano](https://jobmarmot.readthedocs.io/en/latest/it/index.html) ·
+[English](https://jobmarmot.readthedocs.io/en/latest/en/index.html)
 
-![The extension on a job post](docs/source/images/popup.png)
+![The extension on a job post](docs/source/en/images/popup.png)
 
 ## How it works
 
@@ -57,7 +60,7 @@ Edge can use the extension once it is
 
 Details, including the warnings of Windows and macOS for unsigned programs, are
 in the [documentation](https://jobmarmot.readthedocs.io). Every menu is explained in
-[The menus](docs/source/menus.md).
+[Menus and settings](docs/source/en/menus.md).
 
 From the sources, with Python 3.10 or newer:
 
@@ -86,7 +89,7 @@ npm install
 npm test                 # extension, without a browser
 npm run lint             # Mozilla's validator
 npm start                # Firefox with the extension loaded
-npm run chromium         # the extension for Edge and Chrome, to load by hand
+npm run chromium         # the extension for Edge, to load by hand
 ```
 
 To release, set the version in `jobmarmot/__init__.py`,

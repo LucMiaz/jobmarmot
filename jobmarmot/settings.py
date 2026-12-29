@@ -509,6 +509,9 @@ class _PageWindow(tk.Toplevel):
         self.app = app
         self.transient(app)
         self.page: Page | None = None
+        self._initial: list | None = None
+        self.contour = theme.Contour(self)
+        self._watch()
         self.bind("<Return>", lambda _e: self.save())
 
     def _show(self, page: type[Page]):
@@ -526,6 +529,27 @@ class _PageWindow(tk.Toplevel):
         self.message.pack(side="bottom", anchor="w", padx=20)
         self.page = page(self, self.app)
         self.page.pack(fill="both", expand=True, padx=12)
+        self._initial = None
+        self.after_idle(self._remember)
+
+    def _remember(self):
+        if self.winfo_exists():
+            self._initial = theme.typed(self.page)
+
+    def changed(self) -> bool:
+        """Whether something was typed or chosen on the page that is not saved."""
+        return bool(self.page and self.page.SAVES and self._initial is not None
+                    and self.page.winfo_exists() and theme.typed(self.page) != self._initial)
+
+    def _watch(self):
+        """Show around the window whether something is not saved."""
+        self.contour.show(not self.changed())
+        self._watching = self.after(300, self._watch)
+
+    def destroy(self):
+        """Close the window without asking."""
+        theme.cancel(self, self._watching)
+        super().destroy()
 
     def save(self):
         """Save the page, then go on with :meth:`saved`."""

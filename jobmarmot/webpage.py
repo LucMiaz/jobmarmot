@@ -31,7 +31,8 @@ from html.parser import HTMLParser
 from . import sources
 from .i18n import tr
 from .linkedin import html_to_text
-from .models import MAX_LENGTH, canonical_uid
+from .models import MAX_LENGTH, canonical_uid, without_icons
+from .places import place_among
 from .posts import Post, Version
 from .sources import (USER_AGENT, Feed, Pages, SourceError, fetch, fill_from_posting, follow,
                       job_posting, parse_feed, workload)
@@ -117,10 +118,15 @@ class _Links(HTMLParser):
         Texts of the links in its menus, which the pages of the posts repeat.
     base : str
         Address the links are relative to, if the page names one.
+    beside : list of (int, list of str)
+        For each link, the number of its row or card, and the other texts in it and after it.
     """
 
     #: Parts of a page that only lead around the site.
     MENUS = ("nav", "header", "footer")
+
+    #: What holds one post and its details in a list.
+    ROWS = ("tr", "li", "article")
 
     def __init__(self):
         super().__init__(convert_charrefs=True)
@@ -129,6 +135,8 @@ class _Links(HTMLParser):
         self.title = ""
         self.menu_texts: set[str] = set()
         self.base = ""
+        self.beside: list[tuple[int, list[str]]] = []
+        self._row = 0
         self._menus = 0
         self._block: tuple[str, int] | None = None  # element of a menu, and its depth
         self._href: str | None = None
@@ -139,6 +147,9 @@ class _Links(HTMLParser):
 
     def handle_starttag(self, tag, attrs):
         values = dict(attrs)
+        self._row += tag in self.ROWS
+        if tag == "article":
+            self._heading = []  # a logo before the title must not get the title of the last post
         if self._block and tag == self._block[0]:
             self._block = (tag, self._block[1] + 1)
         elif not self._block and tag in ("div", "ul", "ol", "section", "aside") and any(
@@ -165,6 +176,7 @@ class _Links(HTMLParser):
             self._text.append("\n")  # cards hold the title, the place and the date
 
     def handle_endtag(self, tag):
+        self._row += tag in self.ROWS
         if self._block and tag == self._block[0]:
             self._block = (tag, self._block[1] - 1) if self._block[1] > 1 else None
         if tag in self.MENUS:
@@ -179,6 +191,7 @@ class _Links(HTMLParser):
             self._text.append("\n")
 
     def handle_data(self, data):
+        data = without_icons(data)  # an arrow before a title would be taken for it
         if self._in_title:
             self.title += data
         if self._in_heading:
@@ -187,6 +200,9 @@ class _Links(HTMLParser):
                 self._inside.append(data)
         elif self._href is not None:
             self._text.append(data)
+        elif data.strip() and self.beside and self.beside[-1][0] == self._row \
+                and not self._menus and not self._block:
+            self.beside[-1][1].append(" ".join(data.split()))
 
     def _finish(self):
         if self._href is None:
@@ -201,6 +217,7 @@ class _Links(HTMLParser):
             text = " ".join("".join(self._heading).split())
         if text:
             self.links.append((href, _BEFORE_TITLE.sub("", text)))
+            self.beside.append((self._row, [t for t in lines if t and t != text]))
 
 
 class WebPage(Pages):
@@ -300,8 +317,9 @@ def links_of(page: str | _Links, base: str) -> dict[str, Post]:
     if "." in folder.rpartition("/")[2]:  # "/jobs/list.html" lists what is in "/jobs"
         folder = folder.rpartition("/")[0]
     base = urllib.parse.urljoin(base, parser.base)
-    for href, title in parser.links:
-        url = urllib.parse.urldefrag(urllib.parse.urljoin(base, href.strip()))[0]
+    urls = [urllib.parse.urldefrag(urllib.parse.urljoin(base, href.strip()))[0]
+            for href, _ in parser.links]
+    for url, (_, title) in zip(urls, parser.links):
         parts = urllib.parse.urlsplit(url)
         uid = canonical_uid(url)
         if parts.scheme not in ("http", "https") or uid == here or len(title) < 4 \
@@ -322,6 +340,16 @@ def links_of(page: str | _Links, base: str) -> dict[str, Post]:
         low, high = workload(title)
         out.setdefault(url, Post(uid, "", {"": Version(title[:200], url=url)}, low=low, high=high,
                                  complete=False))
+    details: dict[str, list[str]] = {}
+    last = "", -1  # address of the last post, and its row
+    for url, (row, texts) in zip(urls, parser.beside):
+        if url in out:
+            last = url, row
+        # Another link in the row, such as the one of the employer, may come before the place.
+        if last[1] == row:
+            details.setdefault(last[0], []).extend(texts)
+    for url, post in out.items():
+        next(iter(post.versions.values())).location = place_among(details[url])
     # The posts of a list have addresses of the same form. Where such a form shows, a link
     # that is alone with its own leads elsewhere, unless its title is clearly one of a post.
     forms = {url: _form(url) for url in out}

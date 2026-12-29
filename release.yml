@@ -1,0 +1,333 @@
+# Push a tag such as v0.1 or v1.0.2 to build the application for every system, pack
+# the extension and publish a GitHub release holding all of them.
+name: Release
+
+on:
+  push:
+    # v0.1 and v0.1.2 both start the build; the first job then checks that the
+    # tag is the version of the application.
+    tags: ["v*.*"]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: The tag matches the version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: pip install -e . pytest
+      - run: pytest tests/test_packaging.py
+      - run: test "$GITHUB_REF_NAME" = "v$(python -c 'import jobmarmot; print(jobmarmot.__version__)')"
+
+  app:
+    name: Application – ${{ matrix.name }}
+    needs: [check, extension]
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, name: windows-x64 }
+          - { os: windows-11-arm, name: windows-arm64 }
+          # The oldest Ubuntu available: the program runs on this and newer.
+          - { os: ubuntu-22.04, name: linux-x64 }
+          - { os: macos-latest, name: macos-apple-silicon }
+          - { os: macos-15-intel, name: macos-intel }
+    env:
+      ARCHIVE: jobmarmot-${{ github.ref_name }}-${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      # The signed extension goes into the application, which can then install it.
+      # An unsigned one is left out: Firefox would refuse it.
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-extension
+          path: packaging/firefox
+      - name: Rename the signed extension
+        shell: bash
+        run: |
+          for f in packaging/firefox/*.xpi; do
+            if [ -e "$f" ]; then mv "$f" packaging/firefox/jobmarmot.xpi; fi
+          done
+      - run: pip install ".[build]"
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y xvfb libtk8.6
+      - run: pyinstaller --noconfirm packaging/jobmarmot.spec
+
+      - name: Smoke test (Windows)
+        if: runner.os == 'Windows'
+        run: python packaging/smoke_test.py "dist/JobMarmot"
+      - name: Smoke test (Linux)
+        if: runner.os == 'Linux'
+        run: xvfb-run -a python packaging/smoke_test.py "dist/JobMarmot"
+      - name: Smoke test (macOS)
+        if: runner.os == 'macOS'
+        run: python packaging/smoke_test.py "dist/JobMarmot.app/Contents/MacOS"
+
+      # Archives made here keep the execution rights and the links, which
+      # upload-artifact would drop.
+      - name: Archive (Windows)
+        if: runner.os == 'Windows'
+        run: Compress-Archive -Path "dist/JobMarmot" -DestinationPath "$env:ARCHIVE-portable.zip"
+      - name: Archive (Linux)
+        if: runner.os == 'Linux'
+        run: tar -czf "$ARCHIVE.tar.gz" -C dist "JobMarmot"
+      - name: Archive (macOS)
+        if: runner.os == 'macOS'
+        run: ditto -c -k --keepParent "dist/JobMarmot.app" "$ARCHIVE.zip"
+      - uses: actions/upload-artifact@v7
+        with:
+          # The names say what the last job publishes: only "release-…".
+          name: ${{ runner.os == 'Windows' && 'unsigned' || 'release' }}-${{ matrix.name }}
+          path: ${{ env.ARCHIVE }}*
+          if-no-files-found: error
+
+  extension:
+    name: Extension
+    needs: check
+    runs-on: ubuntu-latest
+    env:
+      AMO_JWT_ISSUER: ${{ secrets.AMO_JWT_ISSUER }}
+      AMO_JWT_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm install
+      - run: npm run lint
+      - run: npm test
+      # Firefox installs only extensions signed by Mozilla. Without the two
+      # secrets, the release holds an unsigned file, for tests only.
+      - name: Sign with addons.mozilla.org
+        if: env.AMO_JWT_ISSUER != ''
+        run: |
+          npx web-ext sign --source-dir extension --artifacts-dir signed --channel unlisted \
+            --api-key "$AMO_JWT_ISSUER" --api-secret "$AMO_JWT_SECRET"
+          mkdir -p out && mv signed/*.xpi "out/jobmarmot-$GITHUB_REF_NAME.xpi"
+      - name: Pack without signature
+        if: env.AMO_JWT_ISSUER == ''
+        run: npx web-ext build --source-dir extension --artifacts-dir out --filename "jobmarmot-$GITHUB_REF_NAME-unsigned.zip"
+      - name: Pack for the store of Edge
+        run: python3 packaging/build_chromium.py && mv dist/*-edge.zip out/
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-extension
+          path: out/*
+          if-no-files-found: error
+
+  # Signs the programs, packs them, and signs the installers made from them. The
+  # steps of SignPath only run once its variables are set, see
+  # docs/source/publishing.md. Each of the two requests waits for the approval of
+  # the maintainer; if it comes too late, "Re-run failed jobs" asks again.
+  windows:
+    name: Windows installers
+    needs: app
+    runs-on: ubuntu-24.04
+    permissions:  # what SignPath needs to check where the files come from
+      actions: read
+      contents: read
+    env:
+      SIGNPATH: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+      SYSTEMS: windows-x64 windows-arm64
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: unsigned-windows-*
+          path: archives
+          merge-multiple: true
+      - run: sudo apt-get update && sudo apt-get install -y nsis
+      - name: Unpack
+        run: |
+          mkdir app
+          for system in $SYSTEMS; do
+            unzip -q "archives/jobmarmot-$GITHUB_REF_NAME-$system-portable.zip" -d "app/$system"
+            mkdir -p "programs/$system"
+            cp "app/$system/JobMarmot/JobMarmot.exe" "app/$system/JobMarmot/jobmarmot-host.exe" "programs/$system/"
+          done
+          echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+
+      - uses: actions/upload-artifact@v7
+        id: programs
+        if: env.SIGNPATH != ''
+        with:
+          name: to-sign-programs
+          path: programs
+          overwrite: true
+      - name: Sign the programs
+        if: env.SIGNPATH != ''
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG }}
+          artifact-configuration-slug: programs
+          github-artifact-id: ${{ steps.programs.outputs.artifact-id }}
+          wait-for-completion-timeout-in-seconds: 9000
+          output-artifact-directory: signed-programs
+          parameters: |
+            version: "${{ env.VERSION }}"
+      - name: Put the signed programs back
+        if: env.SIGNPATH != ''
+        run: for system in $SYSTEMS; do cp signed-programs/$system/*.exe "app/$system/JobMarmot/"; done
+
+      - name: Pack
+        run: |
+          mkdir final installers
+          for system in $SYSTEMS; do
+            (cd "app/$system" && zip -qr "$GITHUB_WORKSPACE/final/jobmarmot-$GITHUB_REF_NAME-$system-portable.zip" JobMarmot)
+            makensis -WX -INPUTCHARSET UTF8 "-DVERSION=$VERSION" "-DARCH=${system#windows-}" \
+              "-DSOURCE=$PWD/app/$system/JobMarmot" \
+              "-DOUTFILE=$PWD/installers/jobmarmot-$GITHUB_REF_NAME-$system-setup.exe" packaging/installer.nsi
+          done
+
+      - uses: actions/upload-artifact@v7
+        id: installers
+        if: env.SIGNPATH != ''
+        with:
+          name: to-sign-installers
+          path: installers
+          overwrite: true
+      - name: Sign the installers
+        if: env.SIGNPATH != ''
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG }}
+          artifact-configuration-slug: installers
+          github-artifact-id: ${{ steps.installers.outputs.artifact-id }}
+          wait-for-completion-timeout-in-seconds: 9000
+          output-artifact-directory: signed-installers
+          parameters: |
+            version: "${{ env.VERSION }}"
+      - name: Take the signed installers
+        if: env.SIGNPATH != ''
+        run: cp signed-installers/*-setup.exe installers/
+
+      - run: mv installers/*-setup.exe final/
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-windows
+          path: final/*
+          if-no-files-found: error
+          overwrite: true
+
+  installer-test:
+    name: Installer test – ${{ matrix.name }}
+    needs: windows
+    runs-on: ${{ matrix.os }}
+    env:
+      SIGNPATH: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, name: windows-x64 }
+          - { os: windows-11-arm, name: windows-arm64 }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-windows
+          path: setup
+      - name: Install, check, remove
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dir = "$env:LOCALAPPDATA\Programs\JobMarmot"
+          $key = 'HKCU:\Software\Mozilla\NativeMessagingHosts\io.github.lucmiaz.jobmarmot'
+
+          $setup = Get-Item "setup\*-${{ matrix.name }}-setup.exe"
+          $p = Start-Process $setup -ArgumentList '/S' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "The installer ended with $($p.ExitCode)" }
+          python packaging/smoke_test.py $dir
+          if ($LASTEXITCODE -ne 0) { throw 'The installed application does not work' }
+
+          $version = '${{ github.ref_name }}'.TrimStart('v')
+          foreach ($file in $setup, "$dir\JobMarmot.exe", "$dir\jobmarmot-host.exe") {
+            $info = (Get-Item $file).VersionInfo
+            if ("$($info.ProductName)".Trim() -ne 'JobMarmot' -or "$($info.ProductVersion)".Trim() -ne $version) {
+              throw "$file says '$($info.ProductName)' '$($info.ProductVersion)'"
+            }
+            $signature = Get-AuthenticodeSignature $file
+            if ($env:SIGNPATH -and $signature.Status -ne 'Valid') { throw "${file}: $($signature.StatusMessage)" }
+          }
+
+          $manifest = (Get-Item $key).GetValue('')
+          $program = (Get-Content $manifest -Raw -Encoding utf8 | ConvertFrom-Json).path
+          if ($program -ne "$dir\jobmarmot-host.exe") { throw "Firefox is linked to '$program'" }
+
+          # _?= keeps the uninstaller from copying itself elsewhere and returning at once.
+          $p = Start-Process "$dir\Uninstall.exe" -ArgumentList '/S', "_?=$dir" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "The uninstaller ended with $($p.ExitCode)" }
+          if (Test-Path "$dir\JobMarmot.exe") { throw 'The application is still there' }
+          if (Test-Path $key) { throw 'Firefox is still linked' }
+
+  release:
+    name: GitHub release
+    needs: [app, extension, installer-test]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: release-*
+          path: files
+          merge-multiple: true
+      - run: cd files && sha256sum * > SHA256SUMS.txt
+      - uses: softprops/action-gh-release@v3
+        with:
+          generate_release_notes: true
+          body: |
+            | System | File to download |
+            | --- | --- |
+            | Windows, most computers | `windows-x64-setup.exe` |
+            | Windows on ARM (Snapdragon) | `windows-arm64-setup.exe` |
+            | Mac with Apple silicon | `macos-apple-silicon.zip` |
+            | Mac with an Intel processor | `macos-intel.zip` |
+            | Linux | `linux-x64.tar.gz` |
+
+            The installation guide with pictures
+            ([français](https://jobmarmot.readthedocs.io/en/latest/fr/install.html),
+            [deutsch](https://jobmarmot.readthedocs.io/en/latest/de/install.html),
+            [italiano](https://jobmarmot.readthedocs.io/en/latest/it/install.html),
+            [english](https://jobmarmot.readthedocs.io/en/latest/en/install.html))
+            explains the warnings of Windows and macOS. The Windows programs follow the
+            [Code signing policy](https://jobmarmot.readthedocs.io/en/latest/code_signing.html).
+          files: files/*
+
+  # Sends the extension to the store of Edge once EDGE_PRODUCT_ID is set, see
+  # docs/source/publishing.md. It comes last, so that a problem there, such as an
+  # expired key, leaves the release complete; "Re-run failed jobs" tries again.
+  edge:
+    name: Store of Edge
+    needs: release
+    if: vars.EDGE_PRODUCT_ID != ''
+    runs-on: ubuntu-latest
+    env:
+      EDGE_PRODUCT_ID: ${{ vars.EDGE_PRODUCT_ID }}
+      EDGE_CLIENT_ID: ${{ secrets.EDGE_CLIENT_ID }}
+      EDGE_API_KEY: ${{ secrets.EDGE_API_KEY }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-extension
+          path: files
+      - run: python3 packaging/publish_edge.py files/*-edge.zip

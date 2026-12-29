@@ -1,0 +1,9 @@
+[
+ ["Der Rhein ist 1232 km lang.\n\nIhre Aufgaben\n• Proben nehmen\n\nDas bringen Sie mit:\n- Chemie\nund mehr\n\nWas wir Ihnen bieten\n• 80 %\n\nÜber uns\nWir sind ein Labor.\n\nFragen?\nFrau Muster hilft.",
+  [["text", ""], ["head", "tasks"], ["bullet", "tasks"], ["head", "profile"], ["bullet", "profile"], ["text", "profile"], ["head", "offer"], ["bullet", "offer"], ["text", "offer"], ["text", "offer"], ["head", "apply"], ["text", "apply"]]],
+ ["Tâches\nVous analysez.\n\nCe que nous offrons :\n• Un bureau\n\nPour postuler :\nÉcrivez-nous.\n\nDivers\n• Rien",
+  [["head", "tasks"], ["text", "tasks"], ["head", "offer"], ["bullet", "offer"], ["head", "apply"], ["text", "apply"], ["head", ""], ["bullet", ""]]],
+ ["I tuoi compiti\n• Misurare\n\nRequisiti\n• Italiano\n\nWhat you'll bring\n• Straße\n\nAbout us\n• 5 people", 
+  [["head", "tasks"], ["bullet", "tasks"], ["head", "profile"], ["bullet", "profile"], ["head", "profile"], ["bullet", "profile"], ["head", "company"], ["bullet", "company"]]],
+ ["", []]
+]

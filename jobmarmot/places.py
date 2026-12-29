@@ -3,14 +3,21 @@ Names of cantons and countries, to filter posts by place.
 
 The user types cantons, towns, regions and countries in one field (:func:`split`). A canton is
 recognised by its code or name and a country by its name in four languages or its ISO code.
-Everything else is searched in the place that a post names; there is no list of towns, so
-"Alsace" does not find a post that only says "Strasbourg".
+Everything else is searched in the place that a post names, so "Alsace" does not find a post
+that only says "Strasbourg".
+
+Posts often name a town but no canton, or a region of several cantons. :func:`cantons_in` finds
+the canton of a Swiss town with ``data/towns.txt``, made from the official index of localities
+of swisstopo (https://www.swisstopo.admin.ch/en/official-directory-of-towns-and-cities).
 """
 
 from __future__ import annotations
 
+import csv
+import functools
 import re
 import unicodedata
+from pathlib import Path
 
 from .cantons import CANTONS
 
@@ -35,6 +42,19 @@ CANTON_NAMES: dict[str, str] = {
     "waadt": "VD", "vaud": "VD", "wallis": "VS", "valais": "VS", "vallese": "VS", "zug": "ZG",
     "zoug": "ZG", "zugo": "ZG", "zuerich": "ZH", "zurich": "ZH", "zurigo": "ZH",
 }
+
+#: Names that the index of localities does not have: towns in another language, and what
+#: German puts before a region ("Zürcher Oberland").
+OTHER_NAMES: dict[str, str] = {
+    "bale": "BS", "basilea": "BS", "basle": "BS", "bienne": "BE", "berner": "BE",
+    "berthoud": "BE", "thoune": "BE", "delsberg": "JU", "pruntrut": "JU", "sitten": "VS",
+    "siders": "VS", "viege": "VS", "biel": "BE", "epfl": "VD", "morat": "FR", "winterthour": "ZH", "zuercher": "ZH",
+}
+
+#: Names of villages that are also usual words of an address or a sentence ("Alle Standorte").
+#: They only count when nothing else is written.
+USUAL_WORDS: frozenset[str] = frozenset(
+    ("alle", "chemin", "mon", "pont", "port", "rue", "sur", "villa"))
 
 #: ISO code → names in French, German, Italian and English, then other usual ones.
 COUNTRIES: dict[str, tuple[str, ...]] = {
@@ -118,6 +138,119 @@ def cantons_of(place: str) -> list[str]:
     """
     code = CANTON_NAMES.get(re.sub(r"^(?:canton|kanton)-(?:of-|de-|du-)?", "", plain(place)))
     return [code] if code else []
+
+
+@functools.lru_cache(maxsize=1)
+def _towns() -> tuple[dict[str, set[str]], dict[str, set[str]]]:
+    """The cantons by name of a town in the form of :func:`plain`, and by postcode."""
+    names: dict[str, set[str]] = {}
+    postcodes: dict[str, set[str]] = {}
+    with open(Path(__file__).parent / "data" / "towns.txt", encoding="utf-8", newline="") as file:
+        for row in csv.DictReader(file, delimiter=";"):
+            postcodes.setdefault(row["postcode"], set()).add(row["canton"])
+            # "Biel/Bienne" has two names, and "Villette (Lavaux)" is mostly written without
+            # what is in brackets.
+            for name in row["town"].partition(" (")[0].split("/"):
+                names.setdefault(plain(name), set()).add(row["canton"])
+    # "Zürich" is the town and the canton, but some small towns are named like another canton.
+    names.update({name: {code} for name, code in {**OTHER_NAMES, **CANTON_NAMES}.items()})
+    return names, postcodes
+
+
+def _named(text: str) -> list[set[str]]:
+    """The cantons of each town or canton named in a text; the longest names come first."""
+    names, words, out, i = _towns()[0], plain(text).split("-"), [], 0
+    while i < len(words):
+        for n in range(min(5, len(words) - i), 0, -1):
+            name = "-".join(words[i:i + n])
+            if name in names and (name not in USUAL_WORDS or n == len(words)):
+                # The German town, not the canton.
+                if words[i:i + 3] != ["freiburg", "im", "breisgau"]:
+                    out.append(names[name])
+                i += n
+                break
+        else:
+            i += 1
+    return out
+
+
+@functools.lru_cache(maxsize=10_000)
+def cantons_in(text: str, swiss: bool = True) -> frozenset[str]:
+    """The cantons of the towns named in a place of work.
+
+    Parameters
+    ----------
+    text : str
+        The place as the post names it. Only its first line is read.
+    swiss : bool, default True
+        Whether the place is known to be in Switzerland, so that a postcode counts even if
+        its town is not known. Austria has postcodes of four digits too.
+
+    Returns
+    -------
+    frozenset of str
+        Codes of the cantons; empty if no Swiss town is recognised. A town whose name
+        exists in several cantons has all of them, unless the text tells which one it is.
+
+    Examples
+    --------
+    >>> sorted(cantons_in("Winterthur")), sorted(cantons_in("Luzern oder Meiringen"))
+    (['ZH'], ['BE', 'LU'])
+    >>> sorted(cantons_in("Rue de Berne 5, 2000 Neuchâtel")), sorted(cantons_in("Singapore"))
+    (['NE'], [])
+    """
+    text = text.strip().partition("\n")[0]
+    postcodes = _towns()[1]
+    found: set[str] = set()
+    alone: set[str] = set()
+    for match in re.finditer(r"(?<!\d)([1-9]\d{3})\s+(?=[^\W\d_])", text):
+        here = postcodes.get(match[1], set())
+        after = _named(re.split(r"[,;/]", text[match.end():])[0])
+        # The number may also be a year: "Lehrbeginn August 2027".
+        found.update(*(here & cantons for cantons in after))
+        if not after:
+            alone |= here
+    if found:
+        return frozenset(found)  # without the street, which may bear the name of a town
+    written = set(re.findall(r"\b[A-Z]{2}\b", text)) & CANTONS.keys()
+    for cantons in _named(text):
+        found |= cantons & written or cantons
+    return frozenset(found or (alone if swiss else ()))
+
+
+def abroad_in(text: str) -> str:
+    """The ISO code of the foreign country a place of work names; "" if it names none.
+
+    Examples
+    --------
+    >>> abroad_in("Wien, Österreich"), abroad_in("Singapore"), abroad_in("Bern, Schweiz")
+    ('AT', 'SG', '')
+    """
+    codes = (_COUNTRY_CODES.get(plain(part), "") for part in re.split(r"[,;/()\n]", text))
+    return next((code for code in codes if code not in ("", "CH")), "")
+
+
+def place_among(lines: list[str]) -> str:
+    """The place of work among the short texts beside a post in a list.
+
+    Only what is nothing but a name counts, since a department may hold one too
+    ("Kantonsspital Basel, Pflege").
+
+    Examples
+    --------
+    >>> place_among(["28.12.2026", "60%, Zurich, fixed-term"]), place_among(["Bern, Switzerland"])
+    ('Zurich', 'Bern')
+    >>> place_among(["100%, Singapore, fixed-term"]), place_among(["Dübendorf und Thun"])
+    ('Singapore', 'Dübendorf, Thun')
+    """
+    for line in lines:
+        parts = [part.strip() for part in re.split(
+            r"[,;/|&]|\s(?:und|oder|et|ou|e|o|and|or)\s", line)]
+        places = [part for part in parts if abroad_in(part) or (
+            plain(part) in _towns()[0] and plain(part) not in USUAL_WORDS)]
+        if places:
+            return ", ".join(places)
+    return ""
 
 
 def country_of(name: str) -> str:

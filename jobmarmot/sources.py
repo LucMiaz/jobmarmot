@@ -27,6 +27,7 @@ that refuses it is left alone.
 from __future__ import annotations
 
 import contextlib
+import dataclasses
 import datetime as dt
 import gzip
 import html
@@ -45,7 +46,7 @@ from .cantons import CANTONS
 from .i18n import mark, tr
 from .linkedin import html_to_text
 from .models import MAX_LENGTH, canonical_uid, guess_activity, parse_date
-from .places import CANTON_NAMES, COUNTRIES, country_of
+from .places import CANTON_NAMES, COUNTRIES, abroad_in, cantons_in, country_of, plain
 from .posts import HEADINGS, Post, Search, Version, found_in
 
 #: How the application presents itself, with an address to complain to.
@@ -381,6 +382,10 @@ class Pages:
         """Add what the page of a post says."""
         raise NotImplementedError
 
+    def refresh(self, post: Post, _listed: Post) -> Post:
+        """A post whose page was read before, with what the list says about it today."""
+        return post
+
     def open(self, url: str) -> str:
         """Read the page of a post."""
         return fetch(url).decode("utf-8", "replace")
@@ -392,7 +397,8 @@ class Pages:
         done = {v.url: post for post in known.values() for v in post.versions.values()
                 if post.complete}
         # Versions already merged stay together, as long as one of them is listed.
-        posts = {post.key: post for url, post in done.items() if url in listed}
+        posts = {post.key: self.refresh(post, listed[url]) for url, post in done.items()
+                 if url in listed}
         todo = [url for url in listed if url not in done]
         wanted = [u for u in todo if found_in(search.words, self._title(listed[u]))]
         rest = [u for u in todo if u not in set(wanted)]
@@ -534,7 +540,8 @@ class Feed:
              ) -> dict[str, Post]:
         """Read the feed; see :func:`read_all`."""
         limit = (dt.date.today() - dt.timedelta(days=FEED_DAYS)).isoformat()
-        posts = {k: p for k, p in known.items() if p.published > limit}
+        # Before 1.13 the place was not kept.
+        posts = {k: self._placed(p) for k, p in known.items() if p.published > limit}
         for post in self.entries(key, fetch(self.url)):
             posts[post.key] = post
         return posts
@@ -572,12 +579,32 @@ class Feed:
             text = _plain(values.get("content") or values.get("encoded")
                           or values.get("summary") or values.get("description") or "")
             low, high = workload(title)
-            out.append(Post(
+            out.append(self._placed(Post(
                 f"{key}:{canonical_uid(url)}", key, {"": Version(
                     title, text.split(" - ")[0] if self.employer_first else "", "", url, text,
                     "" if self.employer_first else text)},
-                low=low, high=high, published=_published(values)))
+                low=low, high=high, published=_published(values))))
         return out
+
+    def _placed(self, post: Post) -> Post:
+        """A post with the place that myScience only names in the address.
+
+        It ends with the employer, then the town unless the employer already names it:
+        ``…-berner_fachhochschule_bfh-zollikofen``, ``…-eth_zuerich``.
+        """
+        version = next(iter(post.versions.values()))
+        if not self.employer_first or version.location or post.cantons:
+            return post
+        address = plain(urllib.parse.unquote(version.url.rstrip("/").rpartition("/")[2]))
+        employer = plain(version.company)
+        town = address.rpartition(f"-{employer}-")[2] if employer and \
+            f"-{employer}-" in address else ""
+        country = abroad_in(town)
+        cantons = [] if country else sorted(cantons_in(town) or cantons_in(version.company))
+        return dataclasses.replace(
+            post, cantons=cantons, abroad=bool(country), country=country, versions={
+                code: dataclasses.replace(v, location=town.replace("-", " ").title())
+                for code, v in post.versions.items()})
 
 
 def parse_feed(data: bytes) -> ET.Element:

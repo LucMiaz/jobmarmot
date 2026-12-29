@@ -94,6 +94,12 @@ Python modules
 .. automodule:: jobmarmot.theme
    :members:
 
+.. automodule:: jobmarmot.palettes
+   :members:
+
+.. automodule:: jobmarmot.headings
+   :members:
+
 .. automodule:: jobmarmot.editor
    :members:
 

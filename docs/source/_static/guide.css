@@ -1,0 +1,7 @@
+/* The guide for users: buttons, and pictures with a frame of their own. */
+a.download, a.language { display: inline-block; margin: 4px 8px 12px 0; padding: 12px 22px; border-radius: 6px; background: #1f5f99;
+  color: #fff !important; font-size: 18px; font-weight: 700; text-decoration: none; }
+a.language { min-width: 130px; text-align: center; }
+a.download:hover, a.language:hover, a.download:focus, a.language:focus { background: #17476f; }
+.rst-content img { max-width: 100%; height: auto; }
+.wy-nav-content { max-width: 960px; }

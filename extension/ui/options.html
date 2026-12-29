@@ -3,7 +3,9 @@
 <head>
   <meta charset="utf-8">
   <title>JobMarmot</title>
+  <link rel="stylesheet" href="palettes.css">
   <link rel="stylesheet" href="style.css">
+  <script src="look.js"></script>
   <script type="module" src="options.js"></script>
 </head>
 <body class="options">
@@ -47,6 +49,16 @@
     </div>
     <button type="button" id="export" data-i18n="exportNow"></button>
     <p id="csv-state" class="hint" role="status"></p>
+  </section>
+  <section>
+    <h2 data-i18n="optColours"></h2>
+    <div id="palettes" class="palettes" role="radiogroup" data-i18n-label="optColours"></div>
+    <label for="theme" data-i18n="optTheme"></label>
+    <select id="theme" class="short">
+      <option value="system" data-i18n="theme_system"></option>
+      <option value="light" data-i18n="theme_light"></option>
+      <option value="dark" data-i18n="theme_dark"></option>
+    </select>
   </section>
   <section>
     <h2 data-i18n="optShortcut"></h2>

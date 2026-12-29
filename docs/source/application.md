@@ -1,19 +1,19 @@
 # The application
 
-![The main window](images/window.png)
+![The main window](en/images/window.png)
 
 The window has two tabs: **My applications**, and **Posts found** with the
-[new job posts](search.md). This page follows the work of a month. [The menus](menus.md) lists every entry of the menu
+[new job posts](job_posts.md). This page follows the work of a month. [The menus](en/menus.md) lists every entry of the menu
 bar.
 
 ## The first start
 
 An assistant asks for the language, the files, your name, AVS number and canton, the database,
-the [job posts](search.md) to look for, the sites to read, and the browser. Without words to
+the [job posts](job_posts.md) to look for, the sites to read, and the browser. Without words to
 find, no site is read. Each page is saved when you click **Next**. **Later** closes the assistant;
 the values it proposes work.
 
-![The assistant](images/assistant.png)
+![The assistant](en/images/assistant_language.png)
 
 Every answer can be changed in the menu **Settings**. The Windows installer also asks for a
 language, and the application starts with it.
@@ -70,7 +70,7 @@ Choose a row of the table.
 
 A right-click on a row offers the same.
 
-![The window of an application](images/editor.png)
+![The window of an application](en/images/editor.png)
 
 A refusal or a contract without date gets the one of today. If you then choose another
 status, that date is erased, and the log shows what it was. Add the date of an interview
@@ -125,12 +125,19 @@ month has no such PDF, the form shipped is used and the messages say so. More th
 applications give a second copy of the same PDF. The files are kept in the folder `forms/orp` of the
 settings, on your computer only.
 
+### AVS number
+
+Tick **Insert the AVS number** to print the number of the settings on the document and its annex. The
+tick is set by default if there is a number. On the form 716.007 the number is always printed, never a
+field. Without the tick its box stays empty. On the PDF received from the ORP the number is
+already there and stays.
+
 ### Fields that stay editable
 
 JobMarmot prints the values on the form and removes its fields, so that the PDF looks the same in
 every PDF reader and nobody changes it by accident. Tick **Keep editable** if you want to correct
 the PDF afterwards. Its look then depends on the reader: in Firefox, for example, the
-digits of the AVS number are not in their cells. The plain list and the PDF received from the ORP
+digits of the dates are not quite in their cells. The plain list and the PDF received from the ORP
 have no fields, so the tick changes nothing there.
 
 ### Signature
@@ -193,3 +200,22 @@ jobmarmot update
 | --- | --- |
 | Settings, SQLite file with all data unless you chose another [storage](storage.md), signature, added forms, log of the bridge | `%APPDATA%\JobMarmot` (Windows), `~/Library/Application Support/JobMarmot` (macOS), `~/.config/JobMarmot` (Linux) |
 | Excel file, PDF, letters | Where you choose, under **Settings → Files and folders…** |
+
+## Colours
+
+**Settings → Appearance** chooses light, dark, or the same as the system, and **Settings → Colours** the
+palette. Each palette has a light and a dark version. With **Same as the system**, JobMarmot changes from
+one to the other within a few seconds when the system does.
+The extension has its own choice, on its settings page.
+
+In a job description, the colour tells what a section is about: the tasks, the profile, what is
+offered, the employer, or how to apply. JobMarmot goes by the heading, so a section with an unusual
+heading stays neutral. The words you search are marked in yellow.
+
+The line around a window tells whether everything is saved:
+
+- red: something is not saved yet, either typed in a window that is still open or being written;
+- green: everything is saved;
+- no colour: there was nothing to save since JobMarmot was opened.
+
+If you close JobMarmot while it is writing, it waits for the end. Close it again to quit at once.

@@ -3,6 +3,55 @@
 All notable changes to JobMarmot are listed here, newest first. Versions
 follow [semantic versioning](https://semver.org/).
 
+## 1.14 (2026-12-28)
+
+### Added
+- **Settings → Colours** offers five palettes: *Simple*, close to the look until now, *Astro* with the
+  colours of ChemCogitopia, and *Grand Budapest*, *Zissou* and *Moonrise Kingdom*, after films of
+  Wes Anderson. Each has a light and a dark version, chosen under **Appearance** as before. The
+  extension has the same choice on its settings page.
+- The sections of the windows have a colour of their own, and so do those of a job description:
+  tasks, profile, what is offered, the employer, and how to apply. JobMarmot recognises them by
+  their headings in German, French, Italian and English.
+- The table of applications shows interviews, engagements and negative answers in colour.
+- With **Appearance → Same as the system**, JobMarmot follows the computer while it is open, and changes
+  between the light and the dark version of the palette.
+- Names of icons that some sites leave in their text, such as "chevron_right", are removed from the job
+  descriptions, also from the posts already kept.
+- The guide for users exists in French, German, Italian and English, with explained pictures of each step
+  of the installation. **Help → User guide…** opens it.
+- A line around a window is red while something is not saved, and green once it is. The bottom of
+  the main window says it in words.
+- A star turns on its orbit while something is loaded, searched or saved.
+- In the extension, the list of applications can be filtered by status with a click, and a
+  description is shown with its sections in colour. **Edit** opens it for changes.
+- Releases can send the extension to the store of Edge by themselves, see *Publishing* in the documentation.
+  The texts and screenshots for the store exist in the four languages.
+
+### Changed
+- Closing JobMarmot while it is still writing waits for the end. Asking a second time offers to
+  quit at once.
+
+## 1.13 (2026-12-28)
+
+### Added
+- **Insert the AVS number** decides whether the number goes into the PDF. It is ticked by default if the
+  number is in the settings. The command `jobmarmot pdf` has the option `--no-avs`.
+
+### Changed
+- The form 716.007 shows the AVS number in one piece, as on the PDFs an ORP sends, and no
+  longer digit by digit on grey boxes. It cannot be changed in the PDF, even with **Keep editable**.
+- When cantons are given, posts abroad are hidden, whatever the tick for posts abroad says. It
+  only counts when no place at all is given. To see posts abroad together with those of a canton,
+  add the country, for example *BE, JU, France*.
+
+### Fixed
+- Posts outside the cantons wanted were still shown. A search for Aargau or Basel-Stadt also gave
+  posts in Zurich: the SBB count Zurich and Aargau as one region, and every post of ETH Zurich,
+  even those in Lugano or Singapore, counted as Zurich and Basel. JobMarmot now goes by the town
+  that a post names, and finds its canton in the official list of Swiss localities. The posts of
+  myScience and of employers with several offices get their place at the next search.
+
 ## 1.12 (2026-12-28)
 
 ### Added

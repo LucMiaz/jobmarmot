@@ -29,7 +29,7 @@ import urllib.parse
 from . import sources, webpage
 from .i18n import mark, tr
 from .models import MAX_LENGTH
-from .places import cantons_of
+from .places import abroad_in, cantons_in, cantons_of
 from .posts import Post, Search, Version
 from .sources import Confederation, Pages, Say, SourceError, fill_from_posting, job_posting
 
@@ -195,15 +195,30 @@ class Listing(webpage.WebPage):
         if not out:
             raise webpage.NothingFound(tr("aucune annonce trouvée sur cette page"))
         for post in out.values():
-            post.cantons = list(self.cantons)
+            place = next(iter(post.versions.values())).location
+            post.country = abroad_in(place)
+            post.abroad = bool(post.country)
+            # An employer with several offices names the one of the post in its list.
+            post.cantons = [] if post.abroad else sorted(cantons_in(place)) or list(self.cantons)
             for version in post.versions.values():
                 version.company = self.employer
                 version.title = re.sub(r"\s*\(\d+\s*[kM]B\)$", "", version.title)
         return out
 
+    def refresh(self, post: Post, listed: Post) -> Post:
+        place = next(iter(listed.versions.values())).location
+        if not place:
+            return post
+        versions = {code: dataclasses.replace(v, location=v.location or place)
+                    for code, v in post.versions.items()}
+        return dataclasses.replace(post, versions=versions, cantons=listed.cantons,
+                                   abroad=listed.abroad, country=listed.country or post.country)
+
     def complete(self, post: Post, page: str) -> None:
+        place = next(iter(post.versions.values())).location
         super().complete(post, page)
         for version in post.versions.values():
+            version.location = version.location or place
             version.company = version.company or self.employer
 
 

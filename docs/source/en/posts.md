@@ -1,0 +1,46 @@
+# Find job posts
+
+JobMarmot reads several job sites once a day and shows the posts that hold one of your words, in the tab **Posts found**.
+
+![The posts found, with the buttons explained.](images/posts.png)
+
+## Choose the words and the places
+
+Open **Job posts → Search criteria…**.
+
+- **Words to find**: one is enough for a post to be shown. Write them in all the languages you read, separated by commas.
+- A word must be exact. A star replaces the end: `Biblioth*` finds "Bibliothek" and "Bibliothekar".
+- **Titles to leave out**: for example `internship, Praktikum`.
+- **Places**: cantons (`BE, GE`), towns, regions or countries. `FR` is Fribourg; for France, write `France`.
+- **Workload**: the percentage that suits you.
+
+## Choose the sites
+
+Open **Job posts → Sites and RSS feeds…** and click in the first column to tick a site. Other sites are proposed by field: environment,
+research, universities, computing, pharma. **Add…** also takes the page of an employer with its open positions.
+
+Job-Room, LinkedIn and Indeed do not want to be read by a program. Search there yourself and save the posts with the extension.
+
+## Sort
+
+- **Keep** puts the post aside, even if the site deletes it later.
+- **Dismiss** hides it.
+- **I have applied…** opens an application that is already filled in. Check it and save.
+
+## With the help of an AI
+
+This part is optional. You can ask an AI (for example Euria or Mistral):
+
+- to make a **profile** from your CV, so that the posts that suit you are at the top: **Job posts → Profile and matching…**;
+- to adapt your **cover letter** to the posts you kept: **Job posts → Letters for the posts kept…**.
+
+![The window of the profile](images/profile.png)
+
+1. Choose your AI and click **Open** followed by its name.
+2. On the page of the AI, click the button of JobMarmot. It writes the instructions.
+3. Add the files it names yourself, for example your CV, and send.
+4. Copy the answer and click **Paste the profile** or **Paste the answer** in JobMarmot.
+
+JobMarmot sends nothing by itself. The provider of the AI does see the documents you give it. Always read a letter before you send it.
+
+More details are under [New job posts](../job_posts.md).

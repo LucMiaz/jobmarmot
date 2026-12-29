@@ -1,0 +1,32 @@
+{
+ "simple": {
+  "name": "Simple",
+  "hues": {"tasks": "#2f6fb3", "profile": "#3c8d5a", "offer": "#c98a1b", "company": "#7d5fb2", "apply": "#1f8f93"},
+  "light": {"paper": "#fafafa", "field": "#ffffff", "ink": "#1c1c1c", "accent": "#005fb8"},
+  "dark": {"paper": "#1c1c1c", "field": "#292929", "ink": "#fafafa", "accent": "#57c8ff"}
+ },
+ "astro": {
+  "name": "Astro",
+  "hues": {"tasks": "#3b79a0", "profile": "#ceaf45", "offer": "#5e8b50", "company": "#b9a6d6", "apply": "#df6969"},
+  "light": {"paper": "#f3f7fa", "field": "#ffffff", "ink": "#152832", "accent": "#2c5c7a"},
+  "dark": {"paper": "#0a1c26", "field": "#152832", "ink": "#dfe6ea", "accent": "#98c9ea"}
+ },
+ "budapest": {
+  "name": "Grand Budapest",
+  "hues": {"tasks": "#7294d4", "profile": "#e6a0c4", "offer": "#d67236", "company": "#d8a499", "apply": "#fd6467"},
+  "light": {"paper": "#fdf5f3", "field": "#ffffff", "ink": "#33110f", "accent": "#5b1a18"},
+  "dark": {"paper": "#261416", "field": "#351f22", "ink": "#fbeeea", "accent": "#e6a0c4"}
+ },
+ "zissou": {
+  "name": "Zissou",
+  "hues": {"tasks": "#3b9ab2", "profile": "#e1af00", "offer": "#ebcc2a", "company": "#78b7c5", "apply": "#f21a00"},
+  "light": {"paper": "#f3f9fa", "field": "#ffffff", "ink": "#12282f", "accent": "#2c7f95"},
+  "dark": {"paper": "#10252c", "field": "#1a343d", "ink": "#eaf5f7", "accent": "#78b7c5"}
+ },
+ "moonrise": {
+  "name": "Moonrise Kingdom",
+  "hues": {"tasks": "#85d4e3", "profile": "#c27d38", "offer": "#ceab07", "company": "#798e87", "apply": "#f4b5bd"},
+  "light": {"paper": "#fbf7ea", "field": "#fffdf6", "ink": "#29211f", "accent": "#8f5a22"},
+  "dark": {"paper": "#24201b", "field": "#322d26", "ink": "#f7f1e0", "accent": "#fad77b"}
+ }
+}

@@ -68,6 +68,21 @@ WITHDRAWN_REASON = "Candidature retirée"
 MAX_LENGTH: dict[str, int] = {"description": 32000, "notes": 8000, "url": 4000}
 DEFAULT_MAX_LENGTH: int = 1000
 
+#: Names of icons. Many sites draw their arrows and symbols with a font (Material Icons) that
+#: replaces such a word by a picture; read as text, the word stays. Only names that no
+#: sentence holds. Also used by the extension, so only what JavaScript understands too.
+ICONS: str = (
+    r"\b(?:(?:chevron|arrow|keyboard|expand|unfold|navigate|open_in|subdirectory_arrow|"
+    r"check_box|check_circle|radio_button|calendar|location|bookmark|favorite|star|help|info|"
+    r"error|add|remove|file|cloud|account|content|picture_as|more|first|last|zoom)"
+    r"_(?:left|right|up|down|back|forward|upward|downward|drop|double|arrow|more|less|before|"
+    r"next|new|full|browser|outline|outlined|blank|checked|unchecked|border|half|today|month|on|"
+    r"off|circle|download|upload|copy|pdf|vert|horiz|page|in|out|ios|all|return|tab)"
+    r"(?:_(?:left|right|up|down|ios|new|outline|outlined|circle|blank|checked|unchecked|alt))*|"
+    r"access_time|date_range|work_outline|mail_outline|person_outline|attach_file|home_work|"
+    r"arrow_drop_(?:down|up))\b")
+_ICONS = re.compile(rf"[ \t]*{ICONS}[ \t]*")
+
 #: Query parameters that describe the visit, not the job post. They are
 #: removed from the uid so that the same post opened from a search, an e-mail
 #: alert or a shared link is recognised.
@@ -191,6 +206,26 @@ class Application:
 
 
 # ── Small helpers ─────────────────────────────────────────────────────
+
+def without_icons(text: str) -> str:
+    """A text without the names of :data:`ICONS`. Lines that held nothing else are removed.
+
+    Examples
+    --------
+    >>> without_icons("chevron_right\\nIhr Profil chevron_left\\n• Latein")
+    'Ihr Profil\\n• Latein'
+    """
+    if "_" not in text or not _ICONS.search(text):
+        return text
+    out = []
+    for line in text.split("\n"):
+        rest = _ICONS.sub(" ", line)
+        if rest == line:
+            out.append(line)
+        elif rest.strip(" \t\r•·-–|"):
+            out.append(rest.strip())
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(out)).strip()
+
 
 def app_dir() -> Path:
     """Folder of the running executable, or of the package when not frozen."""
@@ -375,6 +410,8 @@ def clean_record(raw: dict) -> dict[str, str]:
                     tr("{key}: « {text} » n'est pas une date").format(key=key, text=text[:40])
                 )
             text = day.isoformat()
+        elif key in ("title", "description"):
+            text = without_icons(text)
         rec[key] = text[:MAX_LENGTH.get(key, DEFAULT_MAX_LENGTH)]
     if not rec.get("uid"):
         rec["uid"] = canonical_uid(rec.get("url", ""))

@@ -187,3 +187,55 @@ def test_long_pauses_are_respected(web, monkeypatch):
     # Two minutes at most; the other posts are known by their title until the next day.
     assert len(found) == 20 and sum(p.complete for p in found.values()) == 12
     assert slept == [10] * 12
+
+
+def card(number, details):
+    return f"""<li><a href="/job/view/JOPG_ethz_{number}"><div><h3>Postdoc {number}</h3>
+        <div>{details}</div><div>25.12.2026 | Departement Basel, Pflege</div></div></a></li>"""
+
+
+def test_the_list_names_the_place_of_each_post(web):
+    """ETH Zurich has posts in Basel, Lugano and Singapore."""
+    web["https://jobs.ethz.ch/"] = "<ul>" + card(1111, "60%, Zurich, fixed-term") + card(
+        2222, "100%, Basel, unbefristet") + card(3333, "100%, Singapore, fixed-term") + "</ul>"
+    for number in (1111, 2222, 3333):
+        web[f"https://jobs.ethz.ch/job/view/JOPG_ethz_{number}"] = "<main>RFID</main>"
+    found, _ = read("ethz.ch")
+    by_title = {next(iter(p.versions.values())).title: p for p in found.values()}
+    assert [(by_title[f"Postdoc {n}"].cantons, by_title[f"Postdoc {n}"].abroad)
+            for n in (1111, 2222, 3333)] == [(["ZH"], False), (["BS"], False), ([], True)]
+    # Posts read by an older version get their place without opening their page again.
+    for post in found.values():
+        post.cantons, post.abroad, post.country = ["ZH", "BS"], False, ""
+        next(iter(post.versions.values())).location = ""
+    web["asked"].clear()
+    again, _ = read("ethz.ch", found)
+    assert not any("/job/view/" in url for url in web["asked"])
+    assert sorted(p.cantons for p in again.values()) == [[], ["BS"], ["ZH"]]
+    assert all(p.cantons == ["ZH", "BS"] for p in found.values())
+
+
+def test_the_place_is_beside_the_link(web):
+    row = """<tr><td><a href="https://apply.refline.ch/673276/{n}/pub/1/index.html">Post {n}</a></td>
+        <td>100%</td><td>{place}</td><td>23.12.2026</td></tr>"""
+    (url,) = moresites.MORE["empa.ch"].urls
+    web[url] = "<table>" + row.format(n=1001, place="Dübendorf") + row.format(
+        n=1002, place="Thun") + row.format(n=1003, place="") + "</table>"
+    found, _ = read("empa.ch")
+    assert {next(iter(p.versions.values())).title: p.cantons for p in found.values()} == {
+        "Post 1001": ["ZH"], "Post 1002": ["BE"], "Post 1003": ["ZH", "SG", "BE"]}
+
+
+def test_the_employer_may_be_between_the_title_and_the_place(web):
+    article = """<article><a href="/job/{name}"></a><ul><li><a href="/job-bookmarks-anon/1">Job
+        merken</a></li></ul><h2><a href="/job/{name}">{name} 80 %</a></h2><span>28.12.2026,</span>
+        <a href="/unternehmen/muster-ag">Muster AG</a><div><span>{place}</span></div>
+        <div>Führung | Personalwesen</div></article>"""
+    web["https://www.kampajobs.ch/jobs"] = article.format(name="leitung", place="Bern") \
+        + article.format(name="mandat", place="Schweiz") + article.format(
+            name="vorstand", place="Winterthur")
+    for n in range(1, 9):
+        web[f"https://www.kampajobs.ch/jobs?page={n}"] = "<main></main>"
+    found, _ = read("kampajobs.ch")
+    assert {next(iter(p.versions.values())).title: p.cantons for p in found.values()} == {
+        "leitung 80 %": ["BE"], "mandat 80 %": [], "vorstand 80 %": ["ZH"]}

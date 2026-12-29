@@ -7,6 +7,7 @@ import gc
 import json
 import os
 import sys
+import threading
 import time
 from pathlib import Path
 from types import SimpleNamespace
@@ -18,7 +19,7 @@ if sys.platform.startswith("linux") and not os.environ.get("DISPLAY"):
     pytest.skip("no display", allow_module_level=True)
 
 from jobmarmot import (chatbots, config, dialogs, firefox, form, gui, i18n,  # noqa: E402
-                       jobroom, moresites, orppdf, posts, profilepage, profiles, searchpages,
+                       jobroom, moresites, orppdf, palettes, posts, profilepage, profiles, searchpages,
                        settings, signature, sources, theme, update, userdata, webpage)
 from jobmarmot.storage import StoreError, open_store  # noqa: E402
 
@@ -210,6 +211,27 @@ def test_month_is_generated_signed_and_prepared(window, tmp_path, monkeypatch):
     window.prepare_jobroom()
     assert run_until(window, lambda: not window._busy)
     assert jobroom.prepared()["month"] == "2026-12"
+
+
+def test_avs_number_is_ticked_once_it_is_known(window, tmp_path, monkeypatch):
+    """The tick follows the settings until the user has chosen, and then stays."""
+    assert run_until(window, lambda: window.tree.get_children() and not window._busy)
+    window.avs.set("")
+    assert not window.with_avs.get()
+    window.avs.set("756.0000.0000.00")
+    assert window.with_avs.get()
+    window.with_avs.set(False)
+    window._choose_avs()
+    window.avs.set("756.0000.0000.17")
+    assert not window.with_avs.get() and config.load_config()["with_avs"] is False
+    given = []
+    monkeypatch.setattr(gui.documents, "generate", lambda _d, _a, params, *_: given.append(params) or [])
+    window.name.set("Exemple Marie")
+    window.outdir.set(str(tmp_path / "PDF"))
+    window.refresh_documents("orp:fr")
+    window.generate()
+    assert run_until(window, lambda: given and not window._busy)
+    assert given[0] == {"name": "Exemple Marie", "avs": ""}
 
 
 def test_pdf_received_from_the_orp_is_added(window, tmp_path, monkeypatch):
@@ -623,7 +645,8 @@ def test_language_is_not_changed_behind_an_open_window(window, monkeypatch):
     assert i18n.current() == window.language.get() == "fr"
 
 
-@pytest.mark.parametrize("page, language", [("menus.md", "en"), ("guide_fr.md", "fr")])
+@pytest.mark.parametrize("page, language", [
+    (f"{language}/menus.md", language) for language in i18n.LANGUAGES])
 def test_every_menu_entry_is_documented(window, page, language):
     """An entry that is added or renamed must be explained too."""
     run_until(window, lambda: not window._busy)
@@ -643,13 +666,13 @@ def test_every_menu_entry_is_documented(window, page, language):
 
 def found_posts():
     """What the sites would answer."""
-    def post(n, title, text="", **values):
+    def post(n, title, text="", place="Berne", **values):
         return posts.Post(f"jobs.admin.ch:{n}", "jobs.admin.ch", {"fr": posts.Version(
-            title, "Office des exemples", "Berne", f"https://jobs.example/{n}", text, text)},
+            title, "Office des exemples", place, f"https://jobs.example/{n}", text, text)},
             published=f"2026-12-{n:02d}", **values)
     return {p.key: p for p in (
         post(1, "Juriste", "Droit des assurances, RFIA"),
-        post(2, "Documentaliste", "Étiquettes RFID et catalogues", low=80, high=100),
+        post(2, "Documentaliste", "Étiquettes RFID et catalogues", "Genève", low=80, high=100),
         post(3, "Spécialiste RFID", "Conseil aux cantons", low=50, high=50, cantons=["BE"]))}
 
 
@@ -1043,3 +1066,100 @@ def test_letters_are_asked_for_the_posts_kept(searching, monkeypatch):
         letters.tree.item(letters.tree.get_children()[1], "values")[1]]
     letters.show_files()
     assert opened[1:] == [Path(left["folder"])]
+
+
+# ── Colours, and what is not saved ────────────────────────────────────
+
+@pytest.mark.parametrize("choice", ["light", "dark"])
+def test_palette_is_chosen_and_kept(window, choice):
+    window.theme.set(choice)
+    window._theme_chosen()
+    for name in theme.PALETTES.values():
+        window.menus["Couleurs"].invoke(name)
+        look = palettes.look(window.palette.get(), choice == "dark")
+        assert window.log.cget("background") == look["bg"]  # at once, also for Tk's own widgets
+        assert str(window.posts_panel.text.cget("background")) == look["field"]
+        window.update()
+        assert window.log.cget("background") == look["bg"]  # Sun Valley has not undone it
+    assert config.load_config()["palette"] == window.palette.get() != palettes.DEFAULT
+
+
+def test_theme_follows_the_system(window, monkeypatch):
+    night = [False]
+    monkeypatch.setattr(theme, "_system_is_dark", lambda: night[0])
+    window.theme.set("system")
+    window.menus["Couleurs"].invoke("Astro")
+    assert window.log.cget("background") == palettes.look("astro", False)["bg"]
+    night[0] = True
+    window._follow_system()
+    assert window.log.cget("background") == palettes.look("astro", True)["bg"]
+
+
+def test_menus_are_readable_without_the_event_of_tk(window):
+    """On Windows, Tk does not tell the menus that the theme has changed."""
+    window.unbind_class("Menu", "<<ThemeChanged>>")
+    for choice in ("dark", "light", "dark"):
+        window.theme.set(choice)
+        window._theme_chosen()
+        look = palettes.look(window.palette.get(), choice == "dark")
+        for menu in (*window.menus.values(), window.row_menu, window.forms_menu):
+            assert (str(menu.cget("background")), str(menu.cget("foreground"))) \
+                == (look["field"], look["fg"])
+
+
+def test_contour_tells_what_is_not_saved(window):
+    run_until(window, lambda: window.has_data() and not window.unsaved())
+    choose_first(window)
+    window.edit_selected()
+    editor = next(w for w in window.winfo_children() if isinstance(w, gui.EditWindow))
+    assert not editor.contour.state
+    editor.vars["title"].set("Autre")
+    assert run_until(window, lambda: editor.contour.state == window.contour.state == "bad")
+    assert "Pas encore" in window.state_lbl.cget("text")
+    assert str(window.cget("highlightbackground")) == theme.colour(window, "bad")
+    editor.save()
+    assert run_until(window, lambda: not editor.winfo_exists() and window.contour.state == "good")
+    assert "Tout est" in window.state_lbl.cget("text")
+
+
+def test_contour_of_the_settings(window):
+    dialog = open_page(window, settings.PersonPage)
+    run_until(window, lambda: dialog._initial is not None)
+    window.update()
+    assert not dialog.changed()
+    entry = next(w for w in dialog.page.body.winfo_children() if w.winfo_class() == "TEntry")
+    entry.insert("end", "x")
+    assert run_until(window, lambda: dialog.contour.state == "bad")
+    dialog.destroy()
+
+
+def test_closing_waits_for_the_end(window, monkeypatch):
+    run_until(window, lambda: window.has_data() and not window._busy)
+    events, asked, left = threading.Event(), [], []
+    monkeypatch.setattr(window, "destroy", lambda: left.append(1))
+    monkeypatch.setattr(gui.messagebox, "askyesno", lambda *a, **_k: asked.append(a) or False)
+    window._run("Essai", events.wait)
+    assert run_until(window, lambda: window.star.turning)
+    window.close()
+    run_until(window, lambda: False, 0.4)
+    assert not left and not asked
+    window.close()  # asked again: the user may leave at once, but stays
+    assert asked and not left
+    events.set()
+    assert run_until(window, lambda: left)
+    monkeypatch.undo()
+
+
+def test_sections_of_a_description_are_coloured(window):
+    run_until(window, lambda: window.tree.get_children() and not window._busy)
+    choose_first(window)
+    window.edit_selected()
+    editor = next(w for w in window.winfo_children() if isinstance(w, gui.EditWindow))
+    text = editor.texts["description"]
+    text.delete("1.0", "end")
+    text.insert("1.0", "Vos tâches\n• Mesurer\n\nVotre profil\n• Latin")
+    assert run_until(window, lambda: text.tag_ranges("body-profile"))
+    assert [str(i) for i in text.tag_ranges("head-tasks")] == ["1.0", "2.0"]
+    assert text.get(*text.tag_ranges("head-profile")) == "Votre profil\n"
+    assert not text.edit_modified()
+    editor.destroy()

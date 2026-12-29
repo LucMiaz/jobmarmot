@@ -8,10 +8,10 @@ import tkinter as tk
 import webbrowser
 from tkinter import messagebox, ttk
 
-from . import theme
+from . import headings, palettes, theme
 from .i18n import mark, tr
 from .models import (ACTIVITIES, APP_DATES, APP_NAME, KEY_TO_HEADER, MAX_LENGTH, MODES, YESNO,
-                     Application, change_status, parse_date, status_of)
+                     Application, change_status, parse_date, status_of, without_icons)
 
 #: Statuses offered, with the words of the form 716.007. A post that is only
 #: saved has no date and is not listed in the main window.
@@ -65,6 +65,8 @@ class EditWindow(tk.Toplevel):
             value=tr(STATUS_LABELS.get(status_of(app), STATUS_LABELS["applied"])))
         self._build()
         self._initial, self._first_status = self.values(), self.status.get()
+        self.contour = theme.Contour(self)
+        self._watch()
         self.protocol("WM_DELETE_WINDOW", self.close)
         self.bind("<Escape>", lambda _e: self.close())
         self.bind("<Control-s>", lambda _e: self.save())
@@ -82,7 +84,7 @@ class EditWindow(tk.Toplevel):
                                  wraplength=theme.px(self, 560), justify="left")
         self.message.pack(side="left", padx=6)
 
-        follow = ttk.LabelFrame(self, text=tr("Suivi"))
+        follow = theme.section(self, tr("Suivi"), "profile")
         follow.pack(fill="x", padx=10, pady=(10, 4))
         ttk.Label(follow, text=tr("Statut")).grid(row=0, column=0, sticky="w", padx=6, pady=3)
         box = ttk.Combobox(follow, textvariable=self.status, state="readonly", width=16,
@@ -92,7 +94,7 @@ class EditWindow(tk.Toplevel):
         self._entry(follow, "reason", 0, 2)
         self._lines(follow, FOLLOW_UP_FIELDS, 1)
 
-        job = ttk.LabelFrame(self, text=tr("Poste"))
+        job = theme.section(self, tr("Poste"), "tasks")
         job.pack(fill="x", padx=10, pady=4)
         self._lines(job, JOB_FIELDS, 0)
         ttk.Button(job, text=tr("Ouvrir"), command=self.open_link).grid(
@@ -100,6 +102,10 @@ class EditWindow(tk.Toplevel):
 
         self._text("notes", 3, expand=False)
         self._text("description", 8, expand=True)
+        theme.tag_sections(self.texts["description"])
+        self._colouring = None
+        self._colour_description()
+        self.texts["description"].bind("<<Modified>>", lambda _e: self._description_typed())
 
     def _lines(self, frame, lines, first: int):
         for r, keys in enumerate(lines, start=first):
@@ -123,7 +129,8 @@ class EditWindow(tk.Toplevel):
                     sticky="w" if short else "ew")
 
     def _text(self, key: str, height: int, expand: bool):
-        frame = ttk.LabelFrame(self, text=tr(KEY_TO_HEADER[key]))
+        frame = theme.section(self, tr(KEY_TO_HEADER[key]),
+                              "offer" if key == "notes" else "company")
         frame.pack(fill="both" if expand else "x", expand=expand, padx=10, pady=4)
         text = self.texts[key] = tk.Text(frame, height=height, wrap="word", undo=True,
                                          font="SunValleyBodyFont", relief="flat", padx=6,
@@ -132,10 +139,48 @@ class EditWindow(tk.Toplevel):
         text.configure(yscrollcommand=bar.set)
         bar.pack(side="right", fill="y")
         text.pack(side="left", fill="both", expand=True)
-        text.insert("1.0", getattr(self.app, key))
+        text.insert("1.0", without_icons(getattr(self.app, key)))
         text.edit_reset()  # Ctrl+Z must not empty the text that was there
 
     # ------------------------------------------------------------- content
+    def changed(self) -> bool:
+        """Whether something was typed or chosen that is not saved."""
+        return self.values() != self._initial or self.status.get() != self._first_status
+
+    def _watch(self):
+        """Show around the window whether something is not saved."""
+        self.contour.show(not self.changed())
+        self._watching = self.after(200, self._watch)
+
+    def destroy(self):
+        """Close the window without asking."""
+        theme.cancel(self, self._watching, self._colouring)
+        super().destroy()
+
+    def _colour_description(self):
+        """Colour the headings of the description, without changing the text."""
+        self._colouring = None
+        text = self.texts["description"]
+        for kind in ("", *palettes.SECTIONS):
+            text.tag_remove(f"head-{kind}", "1.0", "end")
+            text.tag_remove(f"body-{kind}", "1.0", "end")
+        lines = headings.sections(text.get("1.0", "end-1c"))
+        for (number, form, kind, _line), following in zip(lines, [*lines[1:], None]):
+            # The empty lines that follow belong to the section, unless a new one begins.
+            last = following[0] if following and following[1] != "head" else number + 1
+            tag = "head" if form == "head" else "body"
+            if tag == "head" or kind:
+                text.tag_add(f"{tag}-{kind}", f"{number + 1}.0", f"{last + 1}.0"
+                             if tag == "body" else f"{number + 2}.0")
+        text.edit_modified(False)
+
+    def _description_typed(self):
+        """Colour again a moment after the last change."""
+        if self.texts["description"].edit_modified():
+            if self._colouring:
+                self.after_cancel(self._colouring)
+            self._colouring = self.after(300, self._colour_description)
+
     def values(self) -> dict[str, str]:
         """What the window shows now, by attribute."""
         shown = {key: var.get().strip() for key, var in self.vars.items()}
@@ -233,7 +278,7 @@ class EditWindow(tk.Toplevel):
         bool
             Whether the window is closed.
         """
-        if self.values() != self._initial or self.status.get() != self._first_status:
+        if self.changed():
             answer = messagebox.askyesnocancel(APP_NAME, tr("Enregistrer les modifications ?"),
                                                parent=self)
             if answer:
