@@ -303,7 +303,31 @@ jobs:
             | Mac with an Intel processor | `macos-intel.zip` |
             | Linux | `linux-x64.tar.gz` |
 
-            The [installation guide](https://jobmarmot.readthedocs.io/en/latest/installation.html)
+            The installation guide with pictures
+            ([français](https://jobmarmot.readthedocs.io/en/latest/fr/install.html),
+            [deutsch](https://jobmarmot.readthedocs.io/en/latest/de/install.html),
+            [italiano](https://jobmarmot.readthedocs.io/en/latest/it/install.html),
+            [english](https://jobmarmot.readthedocs.io/en/latest/en/install.html))
             explains the warnings of Windows and macOS. The Windows programs follow the
             [Code signing policy](https://jobmarmot.readthedocs.io/en/latest/code_signing.html).
           files: files/*
+
+  # Sends the extension to the store of Edge once EDGE_PRODUCT_ID is set, see
+  # docs/source/publishing.md. It comes last, so that a problem there, such as an
+  # expired key, leaves the release complete; "Re-run failed jobs" tries again.
+  edge:
+    name: Store of Edge
+    needs: release
+    if: vars.EDGE_PRODUCT_ID != ''
+    runs-on: ubuntu-latest
+    env:
+      EDGE_PRODUCT_ID: ${{ vars.EDGE_PRODUCT_ID }}
+      EDGE_CLIENT_ID: ${{ secrets.EDGE_CLIENT_ID }}
+      EDGE_API_KEY: ${{ secrets.EDGE_API_KEY }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-extension
+          path: files
+      - run: python3 packaging/publish_edge.py files/*-edge.zip

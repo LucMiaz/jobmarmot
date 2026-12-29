@@ -7,6 +7,10 @@ follow [semantic versioning](https://semver.org/).
 
 Version 1.14 was not published. This one holds all that is listed there.
 
+### Added
+- The application works with the extension from the store of Edge. **Settings → Browser and
+  extension…** has a button that opens its page, which exists once Microsoft has accepted it.
+
 ### Fixed
 - The Linux program closed at once when it was opened.
 - Changing the palette while the star turned left the windows in the old colours.

@@ -58,7 +58,8 @@ class Browser:
 BROWSERS: tuple[Browser, ...] = (
     Browser("Chrome", r"Software\Google\Chrome", "Google/Chrome", "google-chrome"),
     Browser("Edge", r"Software\Microsoft\Edge", "Microsoft Edge", "microsoft-edge",
-            "https://microsoftedge.microsoft.com/addons/detail/"),
+            "https://microsoftedge.microsoft.com/addons/detail/",
+            "odaniiamanahdekekgbnedfdncdeoalb"),
     Browser("Chromium", r"Software\Chromium", "Chromium", "chromium"),
 )
 
