@@ -1084,6 +1084,16 @@ def test_palette_is_chosen_and_kept(window, choice):
     assert config.load_config()["palette"] == window.palette.get() != palettes.DEFAULT
 
 
+def test_palette_changes_while_the_star_turns(window):
+    """Tk stops recolouring at the first widget whose picture is gone."""
+    window.star.turn(True)
+    for name in theme.PALETTES.values():
+        window.menus["Couleurs"].invoke(name)
+        look = palettes.look(window.palette.get(), theme.is_dark(window))
+        assert window.log.cget("background") == look["bg"]
+    window.star.turn(False)
+
+
 def test_theme_follows_the_system(window, monkeypatch):
     night = [False]
     monkeypatch.setattr(theme, "_system_is_dark", lambda: night[0])

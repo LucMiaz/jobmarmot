@@ -488,7 +488,7 @@ class Star(tk.Label):
         self._empty = ImageTk.PhotoImage(Image.new("RGBA", (self.size, self.size)), master=self)
         self._step, self._job = 0, None
         self.configure(image=self._empty)
-        on_change(self, self._frames.clear)
+        on_change(self, self._forget_frames)
 
     @property
     def turning(self) -> bool:
@@ -503,6 +503,13 @@ class Star(tk.Label):
             self.after_cancel(self._job)
             self._job = None
             self.configure(image=self._empty)
+
+    def _forget_frames(self):
+        """Draw the star anew in the next colours."""
+        # The picture shown goes with the frames. Without another in its place, Tk refuses any
+        # change of the label, and stops recolouring the windows when it comes to it.
+        self.configure(image=self._empty)
+        self._frames.clear()
 
     def _next(self):
         if not self._frames:
