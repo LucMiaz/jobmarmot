@@ -3,6 +3,14 @@
 All notable changes to JobMarmot are listed here, newest first. Versions
 follow [semantic versioning](https://semver.org/).
 
+## 1.15 (2026-12-29)
+
+Version 1.14 was not published. This one holds all that is listed there.
+
+### Fixed
+- The Linux program closed at once when it was opened.
+- Changing the palette while the star turned left the windows in the old colours.
+
 ## 1.14 (2026-12-28)
 
 ### Added

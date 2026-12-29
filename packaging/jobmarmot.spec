@@ -48,7 +48,8 @@ gui = Analysis(
     [str(ROOT / "packaging" / "run_gui.py")], pathex=[str(ROOT)],
     datas=[(str(ROOT / "jobmarmot" / "data"), "jobmarmot/data"), *XPI, *rl_datas,
            *collect_data_files("sv_ttk")],
-    binaries=rl_binaries, hiddenimports=["jobmarmot.gui", *rl_hidden])
+    # Pillow imports its link with Tk by name, on Linux only, where PyInstaller misses it.
+    binaries=rl_binaries, hiddenimports=["jobmarmot.gui", "PIL._tkinter_finder", *rl_hidden])
 host = Analysis(
     [str(ROOT / "packaging" / "run_host.py")], pathex=[str(ROOT)],
     excludes=["tkinter", "openpyxl", "reportlab", "pypdf", "PIL"])
