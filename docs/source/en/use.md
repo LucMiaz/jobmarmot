@@ -73,14 +73,42 @@ The German and the Italian forms are not shipped with JobMarmot. It asks you onc
 
 If you report your efforts online, the extension fills the form of the website for you.
 
-1. In the application, choose the month and click **Prepare the Job-Room**.
-2. In Firefox, sign in to [job-room.ch](https://www.job-room.ch), open the month and the form of a new entry.
-3. Click the button of JobMarmot, then an application.
-4. Check the form and save it yourself on the website. Then take the next one.
+1. In the application, choose the month and click **Check for the Job-Room…**. The list shows what each application lacks. Choose one and
+   click **Complete…**.
+2. Click **Prepare the Job-Room**.
+3. In Firefox, sign in to [job-room.ch](https://www.job-room.ch), open the month and the form of a new entry.
+4. Click the button of JobMarmot, then an application.
+5. Check the form and save it yourself on the website. Then take the next one.
 
-![The tab Job-Room. 1: the tab. 2: the month you prepared. 3: already filled in. 4: click to fill the form.](images/jobroom.png)
+![The tab Job-Room. 1: the tab. 2: the month you prepared. 3: click to fill the form. 4: already filled in.](images/jobroom.png)
 
-The extension never sends anything in your place.
+The extension never sends anything in your place. It keeps the month you chose, and the applications already filled in go to the end of
+the list.
+
+The workload is inferred from the post. **Settings → Filling in the Job-Room…** allows you to prefer another workload or to leave the
+field empty, and to write "No contact person given" when the post names nobody. When a place has several postcodes (e.g. Zurich) and
+yours is not known, choose it yourself in the list of the website.
+
+### Posts seen on LinkedIn or Indeed
+
+The Job-Room preferably receives the link of the employer. On LinkedIn, the extension takes the one of the button to apply, if the post
+has one. For a post that is already saved, open it and go to the website of the employer, then click the button of JobMarmot. It
+proposes **It is the same: complete it**, and adds the link, the reference number and the address to your application. Check them and
+save.
+
+When you save a new post of LinkedIn, Indeed or a similar site, JobMarmot reads the employer's page if the post leads there and
+if the site allows it. It takes over the reference, the address and the contact person that are missing. The bottom of the window says
+what was added: check it before you save. This can be turned off in the settings of the extension (⚙).
+
+### Two entries for the same post
+
+If you saved the same post on two sites, the extension asks you after saving and in the tab **My applications**:
+
+- **Merge them** keeps one entry, with both links and the data of each. The second row also disappears
+  from the Excel file at the next synchronisation.
+- **They are two different jobs** leaves both, and the question does not come back.
+
+Two applications with different dates are never proposed, since each of them counts for the ORP/RAV.
 
 ## Outside Switzerland
 

@@ -8,10 +8,12 @@
  * cases both are tested with.
  */
 
-/** Keys of a record, in the order of the CSV columns. */
+import { PARTS } from "./address.js";
+
+/** Keys of a record, in the order of the CSV columns; see RECORD_FIELDS in jobmarmot/models.py. */
 export const FIELDS = [
-  "uid", "status", "title", "company", "location", "contact", "contact_info",
-  "rate", "mode", "assigned", "ref", "url", "site", "description", "notes",
+  "uid", "status", "title", "company", "location", ...PARTS, "contact", "contact_info",
+  "rate", "mode", "assigned", "ref", "url", "post_url", "site", "description", "notes",
   "reason", "date_saved", "date_applied", "date_interview", "date_rejected",
   "date_hired", "created_at", "updated_at",
 ];
@@ -34,7 +36,7 @@ const STATUS_OF_DATE = [
  * Query parameters that describe the visit, not the job post. Keep in step
  * with TRACKING_PARAMS in jobmarmot/models.py.
  */
-const TRACKING = new RegExp(
+export const TRACKING = new RegExp(
   "^(utm_.*|trk.*|track|tracking.*|refid|ref_?src|src|source|gclid|fbclid|msclkid|" +
   "mc_[ce]id|jobpipeline|sessionid|campaign.*)$", "i");
 
@@ -114,20 +116,45 @@ function fold(text) {
     .replace(/[^a-z0-9]+/g, " ").trim();
 }
 
+/** The words of texts already seen: comparing all records asks for each of them many times. */
+const wordsOf = new Map();
+
+function words(text) {
+  if (!wordsOf.has(text)) wordsOf.set(text, new Set(fold(text).split(" ").filter((w) => w.length > 1)));
+  return wordsOf.get(text);
+}
+
 /** Share of common words between two texts (Dice coefficient), in [0, 1]. */
 function similarity(a, b) {
-  const x = new Set(fold(a).split(" ").filter((w) => w.length > 1));
-  const y = new Set(fold(b).split(" ").filter((w) => w.length > 1));
+  const [x, y] = [words(a), words(b)];
   if (!x.size || !y.size) return 0;
   let common = 0;
   for (const w of x) if (y.has(w)) common++;
   return (2 * common) / (x.size + y.size);
 }
 
+/** Whether one of two records gives the page of the other as the post at the employer. */
+function linked(a, b) {
+  return [[a, b], [b, a]].some(([x, y]) => x.post_url && (x.post_url === y.url || x.post_url === y.post_url));
+}
+
+/**
+ * How much two records look like the same job; 0 if they do not.
+ * The reference settles it; otherwise the title must be nearly identical and the employer
+ * similar. With the same link to the employer, half of the title is enough, since some links
+ * lead to the list of all its posts.
+ */
+export function matchScore(a, b) {
+  const sameRef = a.ref && b.ref && fold(a.ref) === fold(b.ref);
+  const title = similarity(a.title, b.title);
+  const employer = similarity(a.company, b.company);
+  if (sameRef) return 2 + employer;
+  if (linked(a, b) && title >= 0.5) return 2 + title;
+  return title >= 0.85 && employer >= 0.5 ? title + employer : 0;
+}
+
 /**
  * An existing record that looks like the same job seen on another site.
- * The reference settles it; otherwise the title must be nearly identical and
- * the employer similar.
  *
  * @param {object} record The new record.
  * @param {object[]} others Existing records.
@@ -138,12 +165,10 @@ export function findSimilar(record, others) {
   let bestScore = 0;
   for (const o of others) {
     if (o.uid === record.uid) continue;
-    const sameRef = record.ref && o.ref && fold(record.ref) === fold(o.ref);
-    const score = sameRef ? 2 : similarity(record.title, o.title);
-    const employer = similarity(record.company, o.company);
-    if ((sameRef || (score >= 0.85 && employer >= 0.5)) && score + employer > bestScore) {
+    const score = matchScore(record, o);
+    if (score > bestScore) {
       best = o;
-      bestScore = score + employer;
+      bestScore = score;
     }
   }
   return best;

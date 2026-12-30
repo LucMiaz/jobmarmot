@@ -78,15 +78,46 @@ télécharger le fichier officiel et vous montre où.
 
 Si vous déclarez vos recherches en ligne, l'extension remplit le formulaire du site pour vous.
 
-1. Dans l'application, choisissez le mois et cliquez sur **Préparer Job-Room**.
-2. Dans Firefox, connectez-vous à [job-room.ch](https://www.job-room.ch), ouvrez le mois et cliquez sur
+1. Dans l'application, choisissez le mois et cliquez sur **Vérifier pour Job-Room…**. La liste montre ce qui
+   manque à chaque postulation. Choisissez-en une et cliquez sur **Compléter…**.
+2. Cliquez sur **Préparer Job-Room**.
+3. Dans Firefox, connectez-vous à [job-room.ch](https://www.job-room.ch), ouvrez le mois et cliquez sur
    *Saisir*.
-3. Cliquez sur le bouton de JobMarmot, puis sur une postulation.
-4. Vérifiez le formulaire et enregistrez-le vous-même sur le site. Passez ensuite à la suivante.
+4. Cliquez sur le bouton de JobMarmot, puis sur une postulation.
+5. Vérifiez le formulaire et enregistrez-le vous-même sur le site. Passez ensuite à la suivante.
 
-![L'onglet Job-Room. 1: l'onglet. 2: le mois préparé. 3: déjà rempli. 4: cliquez pour remplir le formulaire.](images/jobroom.png)
+![L'onglet Job-Room. 1: l'onglet. 2: le mois préparé. 3: cliquez pour remplir le formulaire. 4: déjà rempli.](images/jobroom.png)
 
-L'extension n'envoie jamais rien à votre place.
+L'extension n'envoie jamais rien à votre place. Elle garde le mois choisi, et les postulations déjà remplies
+passent à la fin de la liste.
+
+Le taux d'occupation est déduit de l'annonce. **Réglages → Remplissage de Job-Room…** permet de préférer un autre
+taux ou de laisser le champ vide, et d'écrire « Pas de personne de contact indiquée » quand l'annonce ne nomme
+personne. Lorsqu'un lieu a plusieurs NPA (p. ex. Zurich) et que le vôtre est inconnu, choisissez-le vous-même dans
+la liste du site.
+
+### Les annonces vues sur LinkedIn ou Indeed
+
+Job-Room reçoit de préférence le lien de l'employeur. Sur LinkedIn, l'extension prend celui du bouton pour
+postuler, si l'annonce en donne un. Pour une annonce déjà enregistrée, ouvrez-la et allez sur le site de
+l'employeur, puis cliquez sur le bouton de JobMarmot. Il propose **C'est la même: la compléter**, et
+ajoute le lien, le numéro de référence et l'adresse à votre postulation. Vérifiez-les et enregistrez.
+
+Lorsque vous enregistrez une nouvelle annonce de LinkedIn, d'Indeed ou d'un site semblable, JobMarmot lit la page de l'employeur si
+l'annonce y mène et si le site l'autorise. Il en reprend la référence, l'adresse et la personne de contact qui manquent. Le
+bas de la fenêtre dit ce qui a été ajouté: vérifiez-le avant d'enregistrer. Vous pouvez désactiver cette lecture dans les
+réglages de l'extension (⚙).
+
+### Deux entrées pour la même annonce
+
+Si vous avez enregistré la même annonce sur deux sites, l'extension vous le demande après l'enregistrement et dans l'onglet
+**Mes postulations**:
+
+- **Les fusionner** garde une seule entrée, avec les deux liens et les données de chacune. La seconde ligne
+  disparaît aussi de l'Excel à la prochaine synchronisation.
+- **Ce sont deux postes différents** laisse les deux, et la question ne revient plus.
+
+Deux postulations avec des dates différentes ne sont jamais proposées, car elles comptent chacune pour l'ORP.
 
 ## Hors de Suisse
 

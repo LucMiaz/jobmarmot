@@ -17,7 +17,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
-from . import browsers, cantons, chromium, config, firefox, i18n, theme
+from . import browsers, cantons, chromium, config, firefox, i18n, jobroom, theme
 from .i18n import mark, tr
 from .models import APP_NAME
 from .storage import StoreError, open_store
@@ -437,6 +437,81 @@ class StoragePage(Page):
             done()
         elif not ok:
             failed(text)
+
+
+class JobRoomPage(Page):
+    """What is written in the Job-Room where a post says too little."""
+
+    TITLE = mark("Remplissage de Job-Room")
+    HELP = mark("L'extension remplit le formulaire de Job-Room, le site des ORP. Choisissez ce "
+                "qu'elle y écrit quand l'annonce ne le dit pas clairement. Vous vérifiez toujours "
+                "avant d'enregistrer.")
+
+    #: Answers to the question about the workload.
+    WORKLOADS = {"max": mark("Le taux le plus élevé de l'annonce (80-100 % devient plein temps)"),
+                 "preferred": mark("Le taux de l'annonce le plus proche de celui que je préfère"),
+                 "empty": mark("Ne pas remplir ce champ, je le fais moi-même")}
+
+    #: Registers asked for addresses, see :data:`jobmarmot.registers.CHOICES`.
+    LOOKUPS = {"none": mark("Ne pas les chercher"),
+               "zefix": mark("Les chercher dans Zefix, l'index officiel des registres du commerce"),
+               "both": mark("Les chercher dans Zefix, puis dans OpenStreetMap")}
+
+    def build(self):
+        chosen = self.app.jobroom_options()
+        self.workload = tk.StringVar(value=chosen["workload"])
+        self.percent = tk.StringVar(value=str(chosen["percent"]))
+        self.contact = tk.BooleanVar(value=chosen["contact"])
+        ttk.Label(self.body, font="SunValleyBodyStrongFont", text=tr(
+            "« Pour quel taux d'occupation avez-vous postulé ? »")).grid(
+                row=0, column=0, columnspan=2, sticky="w", **PAD)
+        for row, (key, label) in enumerate(self.WORKLOADS.items(), start=1):
+            ttk.Radiobutton(self.body, text=tr(label), value=key, variable=self.workload,
+                            command=self._show_percent).grid(row=row, column=0, columnspan=2,
+                                                             sticky="w", **PAD)
+        line = ttk.Frame(self.body)
+        line.grid(row=4, column=0, columnspan=2, sticky="w", padx=(32, 8), pady=5)
+        ttk.Label(line, text=tr("Taux préféré (%)")).pack(side="left", padx=(0, 8))
+        self.box = ttk.Spinbox(line, from_=10, to=100, increment=10, width=6,
+                               textvariable=self.percent)
+        self.box.pack(side="left")
+        ttk.Label(self.body, justify="left", wraplength=theme.px(self, 600), text=tr(
+            "Job-Room ne connaît que « A plein temps » (100 %) et « A temps partiel ». Si vous "
+            "préférez 80 %, une annonce à 80-100 % est donc notée « A temps partiel ».")).grid(
+                row=5, column=0, columnspan=2, sticky="w", **PAD)
+        ttk.Label(self.body, font="SunValleyBodyStrongFont", text=tr("Personne de contact")).grid(
+            row=6, column=0, columnspan=2, sticky="w", padx=8, pady=(16, 5))
+        ttk.Checkbutton(self.body, variable=self.contact, text=tr(
+            "Si l'annonce ne nomme personne, écrire « {text} »").format(
+                text=tr(jobroom.NO_CONTACT))).grid(row=7, column=0, columnspan=2, sticky="w", **PAD)
+        self.lookup = tk.StringVar(value=chosen["lookup"])
+        ttk.Label(self.body, font="SunValleyBodyStrongFont", text=tr(
+            "Adresses d'employeurs manquantes")).grid(
+                row=8, column=0, columnspan=2, sticky="w", padx=8, pady=(16, 5))
+        for row, (key, label) in enumerate(self.LOOKUPS.items(), start=9):
+            ttk.Radiobutton(self.body, text=tr(label), value=key, variable=self.lookup).grid(
+                row=row, column=0, columnspan=2, sticky="w", **PAD)
+        ttk.Label(self.body, justify="left", wraplength=theme.px(self, 600), text=tr(
+            "La recherche ne part que si vous cliquez sur « Importer → Compléter depuis les sites "
+            "des employeurs ». Ces services reçoivent alors le nom de l'employeur et la localité "
+            "du poste, rien d'autre.")).grid(row=12, column=0, columnspan=2, sticky="w", **PAD)
+        self._show_percent()
+
+    def _show_percent(self):
+        self.box.state(["!disabled" if self.workload.get() == "preferred" else "disabled"])
+
+    def save(self, done, failed):
+        text = self.percent.get().strip(" %")
+        if self.workload.get() == "preferred" and not (
+                text.isdecimal() and 10 <= int(text) <= 100):
+            failed(tr("Le taux préféré doit être un nombre entre 10 et 100."))
+            return
+        self.app.remember(jobroom=jobroom.options({
+            "workload": self.workload.get(), "contact": self.contact.get(),
+            "lookup": self.lookup.get(),
+            "percent": int(text) if text.isdecimal() else None}))
+        self.app.refresh_review()
+        done()
 
 
 class BrowserPage(Page):

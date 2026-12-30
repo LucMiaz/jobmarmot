@@ -112,6 +112,13 @@ their names on the website. After a redesign of the site, a field that is not fo
 listed for the user, never guessed, and `lib/jobroom.js` is the only file to correct. The
 script never clicks the button that saves.
 
+`addresses.py` splits an address into the fields of the form and joins them again; `lib/address.js` does the same in
+the extension, and both are tested with `tests/address_cases.json`. `identifiers.py` and `lib/links.js` recognise job
+sites, links of employers and numbers of posts in the same way (`tests/link_cases.json`). `completion.py` looks for
+missing data, and never reads LinkedIn, Indeed or the Job-Room. `registers.py` asks Zefix and OpenStreetMap for
+addresses, if the user wants it. `jobroom.gaps` says what an application lacks, which
+`reviewwindow.py` shows.
+
 ## Updates
 
 `update.py` reads the latest release from GitHub. The installer is only started if its

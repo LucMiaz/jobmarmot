@@ -76,14 +76,44 @@ dove.
 
 Se dichiarate le vostre ricerche in rete, l'estensione compila per voi il modulo del sito.
 
-1. Nell'applicazione scegliete il mese e fate clic su **Prepara Job-Room**.
-2. In Firefox accedete a [job-room.ch](https://www.job-room.ch), aprite il mese e il modulo di una nuova candidatura.
-3. Fate clic sul pulsante di JobMarmot, poi su una candidatura.
-4. Verificate il modulo e salvatelo voi stessi sul sito. Passate poi alla successiva.
+1. Nell'applicazione scegliete il mese e fate clic su **Verificare per Job-Room…**. L'elenco mostra ciò che manca a ogni
+   candidatura. Sceglietene una e fate clic su **Completare…**.
+2. Fate clic su **Prepara Job-Room**.
+3. In Firefox accedete a [job-room.ch](https://www.job-room.ch), aprite il mese e il modulo di una nuova candidatura.
+4. Fate clic sul pulsante di JobMarmot, poi su una candidatura.
+5. Verificate il modulo e salvatelo voi stessi sul sito. Passate poi alla successiva.
 
-![La scheda Job-Room. 1: la scheda. 2: il mese preparato. 3: già compilato. 4: fate clic per compilare il modulo.](images/jobroom.png)
+![La scheda Job-Room. 1: la scheda. 2: il mese preparato. 3: fate clic per compilare il modulo. 4: già compilato.](images/jobroom.png)
 
-L'estensione non invia mai nulla al posto vostro.
+L'estensione non invia mai nulla al posto vostro. Conserva il mese scelto, e le candidature già compilate passano alla fine
+dell'elenco.
+
+Il grado di occupazione è dedotto dall'annuncio. **Impostazioni → Compilazione di Job-Room…** permette di preferire un altro
+grado o di lasciare vuoto il campo, e di scrivere «Nessuna persona di contatto indicata» quando l'annuncio non nomina nessuno.
+Se un luogo ha più NPA (p. es. Zurigo) e il vostro non è noto, sceglietelo voi stessi nell'elenco del sito.
+
+### Gli annunci visti su LinkedIn o Indeed
+
+Job-Room riceve di preferenza il link del datore di lavoro. Su LinkedIn, l'estensione prende quello del pulsante per
+candidarsi, se l'annuncio ne ha uno. Per un annuncio già salvato, apritelo e andate sul sito del datore di lavoro, poi fate
+clic sul pulsante di JobMarmot. Propone **È lo stesso: completarlo**, e aggiunge il link, il numero di riferimento e
+l'indirizzo alla vostra candidatura. Verificateli e salvate.
+
+Quando salvate un nuovo annuncio di LinkedIn, Indeed o di un sito simile, JobMarmot legge la pagina del datore di lavoro, se
+l'annuncio vi conduce e se il sito lo permette. Ne riprende il riferimento, l'indirizzo e la persona di contatto mancanti. In
+fondo alla finestra è indicato ciò che è stato aggiunto: verificatelo prima di salvare. Potete disattivare questa lettura nelle
+impostazioni dell'estensione (⚙).
+
+### Due voci per lo stesso annuncio
+
+Se avete salvato lo stesso annuncio su due siti, l'estensione ve lo chiede dopo il salvataggio e nella scheda
+**Le mie candidature**:
+
+- **Unirle** mantiene una sola voce, con i due link e i dati di entrambe. La seconda riga scompare
+  anche dal file Excel alla prossima sincronizzazione.
+- **Sono due posti diversi** le lascia entrambe, e la domanda non ritorna.
+
+Due candidature con date diverse non sono mai proposte, poiché ognuna conta per l'URC.
 
 ## Fuori dalla Svizzera
 

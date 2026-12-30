@@ -154,6 +154,7 @@ function warning(language) {
       const notes = captions[name]?.[language] ?? [];
       if (name === "warning") { await compose(name, warning(language), notes); continue; }
       const file = path.join(folder, `${name}.png`);
+      if (!fs.existsSync(file)) { console.log(`${language}/${name}: not taken again, the old one stays`); continue; }
       const [w, h] = size(file);
       const wide = ["window", "posts"].includes(name);
       const width = wide ? 1000 : { popup: 400, applications: 400, jobroom: 400, review: 400, draft: 400, installer_language: 330 }[name] ?? 600;

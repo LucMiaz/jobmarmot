@@ -11,6 +11,7 @@ from __future__ import annotations
 import datetime as dt
 from dataclasses import dataclass
 
+from ..addresses import PARTS
 from ..models import DATE_FIELDS, RECORD_FIELDS
 
 
@@ -101,8 +102,9 @@ PROFILE = Table("profile", ("uid", "kind", "position", "name", "weight", "conten
 
 #: The month prepared for the Job-Room.
 JOBROOM = Table("jobroom", (
-    "uid", "month", "application_uid", "date_applied", "title", "company", "location", "contact",
-    "contact_info", "activity", "rate", "mode", "assigned", "result", "reason", "url"),
+    "uid", "month", "application_uid", "date_applied", "title", "company", "location",
+    *PARTS, "contact", "contact_info", "activity", "rate", "mode", "assigned", "result", "reason",
+    "url", "post_url"),
     frozenset({"date_applied"}))
 
 #: Settings that belong to the data and not to the computer; ``content`` is JSON.

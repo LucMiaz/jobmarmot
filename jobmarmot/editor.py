@@ -8,8 +8,8 @@ import tkinter as tk
 import webbrowser
 from tkinter import messagebox, ttk
 
-from . import headings, palettes, theme
-from .i18n import mark, tr
+from . import addresses, headings, palettes, theme
+from .i18n import current, mark, tr
 from .models import (ACTIVITIES, APP_DATES, APP_NAME, KEY_TO_HEADER, MAX_LENGTH, MODES, YESNO,
                      Application, change_status, parse_date, status_of, without_icons)
 
@@ -21,8 +21,8 @@ STATUS_LABELS: dict[str, str] = {
 }
 
 #: Lines of entries: attributes of :class:`~jobmarmot.models.Application`, two on a line.
-JOB_FIELDS = (("title",), ("company", "address"), ("contact", "phone"), ("ref", "url"),
-              ("activity", "rate"), ("mode", "assigned"))
+JOB_FIELDS = (("title",), ("company",), ("street", "house_number"), ("postcode", "town"),
+              ("po_box", "country"), ("contact", "phone"), ("ref", "url"), ("post_url",), ("activity", "rate"), ("mode", "assigned"))
 FOLLOW_UP_FIELDS = (("date", "interview_date"), ("rejected_date", "hired_date"))
 
 #: Entries with a list of values; the others are free text.
@@ -59,6 +59,8 @@ class EditWindow(tk.Toplevel):
         self.geometry(f"{theme.px(self, 860)}x{height}")
         self.minsize(theme.px(self, 720), min(theme.px(self, 620), height))
         self.transient(parent)
+        #: Names of the countries in the language of the window; the workbook keeps the code.
+        self._countries = {addresses.country_name(code, current()): code for code in addresses.names()}
         self.vars: dict[str, tk.StringVar] = {}
         self.texts: dict[str, tk.Text] = {}
         self.status = tk.StringVar(
@@ -116,12 +118,19 @@ class EditWindow(tk.Toplevel):
 
     def _entry(self, frame, key: str, row: int, column: int, span: int = 1):
         text = as_text(getattr(self.app, key))
+        if key == "country":
+            text = addresses.country_name(text, current())
         var = self.vars[key] = tk.StringVar(value=tr(text) if key in CHOICES else text)
         ttk.Label(frame, text=tr("Postulée le") if key == "date" else tr(KEY_TO_HEADER[key])).grid(
             row=row, column=column, sticky="w", padx=6, pady=3)
         if key in CHOICES:
             widget = ttk.Combobox(frame, textvariable=var, state="readonly", width=16,
                                   values=[tr(value) for value in CHOICES[key]])
+        elif key == "country":
+            # Not read-only: typing a name or a code is faster than a list of 250.
+            first = [addresses.country_name(code, current()) for code in ("CH", "LI", "DE", "FR", "IT", "AT")]
+            widget = ttk.Combobox(frame, textvariable=var, width=28,
+                                  values=[*first, *sorted(self._countries.keys() - set(first))])
         else:
             widget = ttk.Entry(frame, textvariable=var, width=12 if key in APP_DATES else 30)
         short = key in CHOICES or key in APP_DATES
@@ -225,7 +234,11 @@ class EditWindow(tk.Toplevel):
                 value = next((v for v in CHOICES[key] if tr(v) == text), text)
             elif key == "rate":
                 value = text.rstrip(" %")
-            elif key == "url" and text and not text.startswith(("http://", "https://")):
+            elif key == "country" and text:
+                value = self._countries.get(text) or addresses.country_code(text)
+                if not value:
+                    raise ValueError(tr("« {text} » n'est pas un pays connu.").format(text=text))
+            elif key in ("url", "post_url") and text and not text.startswith(("http://", "https://")):
                 value = "https://" + text
             elif len(text) > MAX_LENGTH.get(key, len(text)):
                 raise ValueError(
@@ -234,6 +247,10 @@ class EditWindow(tk.Toplevel):
                     )
                 )
             out[key] = value
+        if out.keys() & set(addresses.PARTS):
+            # The forms print the address in one line.
+            parts = {key: str(out.get(key, getattr(self.app, key))) for key in addresses.PARTS}
+            out["address"] = addresses.compose(parts, self.app.address)
         if not self.vars["company"].get().strip() and not self.vars["title"].get().strip():
             raise ValueError(tr("Indiquez au moins l'entreprise ou le poste."))
         if self.status.get() != self._first_status:
@@ -244,7 +261,7 @@ class EditWindow(tk.Toplevel):
     # ------------------------------------------------------------- actions
     def open_link(self):
         """Open the address shown, even before it is saved."""
-        url = self.vars["url"].get().strip()
+        url = (self.vars["post_url"].get() or self.vars["url"].get()).strip()
         if url:
             webbrowser.open(url if url.startswith(("http://", "https://")) else "https://" + url)
 

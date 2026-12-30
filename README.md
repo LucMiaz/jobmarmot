@@ -31,7 +31,9 @@ cover letters (Word) ───────────────►  applicati
 ```
 
 1. **Extension.** Click its button on a job post. It reads the title, employer,
-   place, contact, reference and description, and marks what it is not sure of.
+   address, contact, reference and description, and marks what it is not sure of. On
+   LinkedIn, it also takes the link of the employer if the post has one, and the application completes the post from
+   that page. Similar entries from two sites can be merged.
    Come back later to add the interview or the rejection.
 2. **Storage.** The application receives the post and keeps it in the database
    you chose. Nothing is sent anywhere else.
@@ -43,7 +45,11 @@ cover letters (Word) ───────────────►  applicati
    posts that hold one of your words, exactly as you wrote them. With a profile made from your
    CV, it says how well each one fits.
 5. **Job-Room.** If you report online, the extension fills the form of the website for
-   each application. You check it and save it.
+   each application. You check it and save it. The application lists beforehand which data are
+   missing. The workload (full-time or part-time) is inferred from the post: by default
+   the highest one, or the one closest to the percentage you prefer, or nothing if you would rather
+   answer yourself. This is asked in the set-up, and can be changed under **Settings → Filling in the
+   Job-Room…** ([details](docs/source/extension.md#job-room)).
 
 ## Installation
 
@@ -109,7 +115,9 @@ GitHub Actions builds the application for Windows (x64, ARM64), Linux and macOS
 The extension reads a page only when you click its button, and passes the
 result to the application on your computer. It contacts no server. The
 application asks GitHub once a day for the number of the latest version, which can
-be turned off, and reads LinkedIn when you ask for the missing descriptions. Your
+be turned off, and reads LinkedIn when you ask for the missing descriptions, or the pages
+of the employers when you add a post that links to them (which can be turned off) or ask to complete your applications. If you choose so, it also asks Zefix and
+OpenStreetMap for missing addresses, which sends them the employer and the town. Your
 signature, your forms and your applications stay on your computer. Database
 passwords are kept in the password store of the operating system. See the
 [privacy policy](docs/source/privacy.md).

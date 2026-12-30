@@ -282,8 +282,9 @@ def build_annex(rows: list[Application], month: str, params: dict, lang: str = "
                     + (say(texts.RESULT_KEYS[result]) if result in texts.RESULT_KEYS else result))
         head = [Paragraph(esc(f"{i}. {a.title} — {a.company}"), h2),
                 Paragraph(esc("   ·   ".join(meta)), small)]
-        if a.url:
-            head.append(Paragraph(f'<link href="{html.escape(a.url)}">{esc(a.url)}</link>', small))
+        link = a.post_url or a.url
+        if link:
+            head.append(Paragraph(f'<link href="{html.escape(link)}">{esc(link)}</link>', small))
         story.append(KeepTogether(head + [Spacer(1, 2 * mm)]))
         desc = without_icons(a.description) or say("no_text")
         for para in re.split(r"\n\s*\n", desc):

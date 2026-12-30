@@ -173,6 +173,50 @@ The Job-Room takes the applications one by one and has no import of a file. **Pr
 Job-Room** therefore hands the month to the extension, which fills the form of the website
 for you. See [The extension](extension.md#job-room).
 
+**Check for the Job-Room…** lists the applications of a month, or of all months, with what they lack.
+The column *Required* names the data without which the Job-Room refuses an entry, and *Useful* those that can
+stay empty. **Complete…** opens the application, and **Open the job post** its page.
+
+**Settings → Filling in the Job-Room…** chooses the [workload and the contact person](extension.md#job-room-options)
+to write.
+
+### Completing from the employers' sites
+
+**Import → Complete from the employers' sites** looks for the link of the employer, the reference number and the
+address that are missing. Only empty values are filled in. The sources are, in this order:
+
+1. the text of the post that you saved;
+2. your other applications at the same employer in the same town, for the address;
+3. the page of the employer, if its address is known and the site allows programs to read it (`robots.txt`).
+
+If an employer names several addresses, the one in the municipality of the job is taken. If none is there, the
+address stays empty, since the seat of a company is often elsewhere.
+
+(registers)=
+#### Zefix and OpenStreetMap
+
+If an address is still missing, two public services can be asked. **Settings → Filling in the Job-Room…** offers
+three choices, and the set-up assistant asks for them as well:
+
+- **Do not look for them** is the default.
+- **Zefix** is the official index of the Swiss commercial registers. It holds the seats of companies and their registered
+  branches. However, an ordinary office is not listed there.
+- **Zefix, then OpenStreetMap** also finds offices and shops, as well as addresses abroad.
+
+Only applications with a date of application, an employer and a town are looked up, at most 50 in each service at a
+time, and one per second. The services receive the name of the employer and the town (with its postcode), and nothing else. The answers are
+kept for 60 days in `registers.json` in the settings folder, so that the same question is not asked twice.
+
+An address is taken if the name of the company is the same (apart from the legal form), if it lies in the town of the job,
+and if no other address fits as well. Otherwise the field stays empty. The log names the service that gave the address; check it, since a
+company can have moved or have an office that is not listed. Data from OpenStreetMap are
+[© OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
+
+The address of the search in OpenStreetMap can be changed with `nominatim_url` in `config.json`, e.g. for a server of your own.
+
+LinkedIn, Indeed and the Job-Room are not read. For the applications of which only such an address is known, JobMarmot
+shows the list: open them yourself, and [the extension completes them](extension.md#employer-link).
+
 ## Updates
 
 JobMarmot asks GitHub once a day whether a newer version was released, and shows a button

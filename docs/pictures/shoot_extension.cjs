@@ -141,7 +141,7 @@ function standIn({ messages, version, look, pages, records, linked, draft, tab, 
   await take("jobroom", "editor.html", { tab: "https://www.job-room.ch/work-efforts",
     prepared: { month: "2026-12", entries: records } }, { width: 440, height: 440 }, async (page) => ({
     tab: page.locator("#show-jobroom"), month: page.locator("#jr-month"),
-    done: page.locator("#jr-entries button"), next: page.locator("#jr-entries button").nth(1) }));
+    next: page.locator("#jr-entries button"), done: page.locator("#jr-entries button").last() }));
   await take("setup", "options.html", { linked: false }, { width: 760, height: 1000 }, async (page) => ({
     download: page.locator("#download") }));
   await take("options", "options.html", { look: { theme: "system" } }, { width: 760, height: 900 }, async (page) => ({

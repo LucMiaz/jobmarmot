@@ -40,6 +40,11 @@
       </details>
     </div>
     <button type="button" id="test" data-i18n="testLink"></button>
+    <div class="choice">
+      <input type="checkbox" id="read-employer">
+      <div><label for="read-employer" data-i18n="optEmployer"></label>
+        <span class="hint" data-i18n="optEmployerHint"></span></div>
+    </div>
   </section>
   <section id="csv-part" hidden>
     <h2>CSV</h2>
@@ -49,6 +54,20 @@
     </div>
     <button type="button" id="export" data-i18n="exportNow"></button>
     <p id="csv-state" class="hint" role="status"></p>
+    <h2>Job-Room</h2>
+    <label for="jr-workload" data-i18n="optWorkload"></label>
+    <select id="jr-workload">
+      <option value="max" data-i18n="workload_max"></option>
+      <option value="preferred" data-i18n="workload_preferred"></option>
+      <option value="empty" data-i18n="workload_empty"></option>
+    </select>
+    <label for="jr-percent" data-i18n="optPercent"></label>
+    <input type="number" id="jr-percent" class="short" min="10" max="100" step="10">
+    <p class="hint" data-i18n="optWorkloadHint"></p>
+    <div class="choice">
+      <input type="checkbox" id="jr-contact">
+      <label for="jr-contact" data-i18n="optContact"></label>
+    </div>
   </section>
   <section>
     <h2 data-i18n="optColours"></h2>

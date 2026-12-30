@@ -89,7 +89,8 @@
       } else if (a) {
         const town = [a.postalCode, a.addressLocality].filter(Boolean).join(" ");
         const country = typeof a.addressCountry === "object" ? a.addressCountry?.name : a.addressCountry;
-        add("location", [a.streetAddress, town || a.addressRegion, town ? "" : country]
+        const swiss = /^(CHE?|Switzerland|Schweiz|Suisse|Svizzera)$/i.test(country ?? "");
+        add("location", [a.streetAddress, town || a.addressRegion, town && swiss ? "" : country]
           .filter(Boolean).join(", "), conf, source);
       }
     }
@@ -429,9 +430,36 @@
       .map(({ url }) => url);
   }
 
+  /**
+   * Links to other sites, and what is known of LinkedIn's button "Apply". lib/links.js finds
+   * the employer's own post among them.
+   */
+  function links() {
+    const out = [];
+    const words = /\bapply|postul|bewerb|candid/i;
+    for (const a of document.querySelectorAll('a[href^="http"], a[href^="/"]')) {
+      const url = a.href;
+      const forwards = /[?&](?:url|q|u|target|redirect|redirectUrl|externalUrl)=http/i.test(url);
+      if (!forwards && new URL(url).hostname === location.hostname) continue;
+      const text = `${line(a.textContent).slice(0, 80)} ${a.getAttribute("aria-label") ?? ""} ${a.className} ${a.id}`;
+      out.push({ url, apply: words.test(text) || /externalApply/.test(url) });
+    }
+    // Without a link, the button leaves its address in a comment or in the data of the page.
+    const hidden = document.querySelector("code#applyUrl")?.innerHTML.match(/https?:[^"<>\s]+/)?.[0];
+    if (hidden) out.push({ url: hidden.replaceAll("&amp;", "&"), apply: true });
+    const own = new Set();
+    for (const code of document.querySelectorAll("code")) {
+      for (const m of code.textContent.matchAll(/"companyApplyUrl":("(?:[^"\\]|\\.)+")/g)) own.add(JSON.parse(m[1]));
+    }
+    if (own.size === 1) out.push({ url: [...own][0], apply: true }); // else: several jobs
+    return out.sort((a, b) => b.apply - a.apply).slice(0, 80);
+  }
+
   // One failing reader must not hide the results of the others.
   const errors = [];
-  for (const read of [readJsonLd, readMicrodata, readSite, readLabels, readHeadings, readDetails, readDescription]) {
+  let outside = [];
+  for (const read of [readJsonLd, readMicrodata, readSite, readLabels, readHeadings, readDetails, readDescription,
+    function readLinks() { outside = links(); }]) {
     try {
       read();
     } catch (e) {
@@ -443,6 +471,7 @@
     host: location.hostname.replace(/^www\./, ""),
     selection: String(getSelection() ?? "").trim().slice(0, 32000),
     fields: found,
+    links: outside,
     embedded: embedded(),
     errors,
   };

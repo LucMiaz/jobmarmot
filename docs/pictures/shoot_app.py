@@ -65,7 +65,7 @@ NAME = "Anna Exemple"
 FOLDER = r"C:\Users\Anna\Documents\JobMarmot"
 
 #: Height of the pages of the assistant that need more or less than the others.
-HEIGHTS = {"language": 640, "files": 640, "person": 640, "browser": 640, "sites": 1240}
+HEIGHTS = {"language": 640, "files": 640, "person": 640, "browser": 640, "sites": 1240, "jobroom": 1040}
 
 targets: dict[str, dict] = {}
 
@@ -168,13 +168,14 @@ def assistant(app):
         **kept(cfg), "sqlite_path": r"C:\Users\Anna\AppData\Roaming\JobMarmot\postulations.sqlite3"}
     window = settings.Assistant(app, gui.ASSISTANT_PAGES)
     window.geometry("+0+0")
-    for step, name in enumerate(("language", "files", "person", "storage", "search", "sites", "browser")):
+    for step, name in enumerate(("language", "files", "person", "storage", "search", "sites", "jobroom",
+                                "browser")):
         window.step = step
         window.geometry(f"1440x{HEIGHTS.get(name, 880)}")
         window.show()
         wait(app)
         page, at = window.page, {"next": window.save_btn}
-        if step < 6:
+        if step < 7:
             at["later"] = by_text(window, tr("Plus tard"))
         if name == "language":
             at["language"] = by_text(page, i18n.LANGUAGES[LANGUAGE])
@@ -194,6 +195,10 @@ def assistant(app):
                       exclude=by_variable(page, page.exclude), load=by_variable(page, page.low))
         elif name == "sites":
             at.update(list=page.tree)
+        elif name == "jobroom":
+            at.update(workload=by_text(page, tr(page.WORKLOADS["max"])), percent=page.box,
+                      contact=next(w for w in widgets(page) if w.winfo_class() == "TCheckbutton"),
+                      lookup=by_text(page, tr(page.LOOKUPS["zefix"])))
         else:
             at.update(firefox=by_text(page, tr("Installer dans {browser}").format(browser="Firefox")),
                       linked=page.link_lbl, link=by_text(page, tr("Relier le navigateur")))

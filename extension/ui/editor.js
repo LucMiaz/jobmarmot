@@ -10,10 +10,13 @@
  */
 
 import "../lib/browser.js";
+import { composeAddress, PARTS, partsOf, splitAddress } from "../lib/address.js";
 import { fillChat, sameSite } from "../lib/chat.js";
 import { send } from "../lib/messages.js";
 import { canonicalUid, FIELDS, STATUSES, statusFromDates, today } from "../lib/model.js";
 import { fillPage, isJobRoom, toJobRoom } from "../lib/jobroom.js";
+import { COUNTRIES } from "../lib/countries.js";
+import { isJobBoard, readLinks } from "../lib/links.js";
 import { draw, withoutIcons } from "../lib/sections.js";
 import { mergeFrames, suggest, SURE } from "../lib/suggest.js";
 import { t, translate } from "../lib/i18n.js";
@@ -24,7 +27,7 @@ const inTab = params.has("tab");
 
 /** Fields the page reader fills. The others come only from the user. */
 const READABLE = ["title", "company", "location", "contact", "contact_info", "rate", "ref",
-  "description", "date_applied"];
+  "description", "date_applied", "post_url"];
 
 /** Date set to today when the user picks a status. An interview is usually ahead. */
 const DATE_OF_STATUS = { applied: "date_applied", rejected: "date_rejected", hired: "date_hired" };
@@ -40,7 +43,14 @@ const CONTROLS = {
   date_interview: { type: "date" },
   date_rejected: { type: "date" },
   date_hired: { type: "date" },
+  // Names in the language of the browser; the value is the ISO code.
+  country: { tag: "select", names: () => {
+    const names = new Intl.DisplayNames([browser.i18n.getUILanguage(), "en"], { type: "region" });
+    return [["", ""], ["CH", names.of("CH")], ...Object.keys(COUNTRIES).filter((c) => c !== "CH")
+      .map((c) => [c, names.of(c)]).sort((a, b) => a[1].localeCompare(b[1]))];
+  } },
   url: { type: "url" },
+  post_url: { type: "url" },
   description: { tag: "textarea" },
   notes: { tag: "textarea" },
 };
@@ -51,7 +61,8 @@ const CONTROLS = {
  *   toCheck         fields whose value the user has not confirmed;
  *   options         suggestions per field;
  *   edited          whether there is something to save;
- *   session         number of this edit, see "closed" in background.js.
+ *   session         number of this edit, see "closed" in background.js;
+ *   reading         promise while the employer's page is read, else unset.
  */
 let state = null;
 
@@ -74,6 +85,7 @@ function buildForm() {
     input.name = field;
     if (kind.type) input.type = kind.type;
     for (const [value, key] of kind.options ?? []) input.add(new Option(t(key), value));
+    for (const [value, name] of kind.names?.() ?? []) input.add(new Option(name, value));
     if (kind.type === "date") {
       const row = document.createElement("div");
       row.className = "label-line";
@@ -139,6 +151,7 @@ function edit(field, value, { fromControl = false } = {}) {
   state.toCheck.delete(field);
   if (field === "description" && fromControl) reading = false; // not while it is typed
   if (!fromControl) control(field).value = value;
+  if (field === "location" || PARTS.includes(field)) keepAddress(field);
   if (field === "status") {
     const date = DATE_OF_STATUS[value];
     if (date && !state.values[date]) {
@@ -151,6 +164,16 @@ function edit(field, value, { fromControl = false } = {}) {
   }
   keepDraft();
   renderChecks();
+}
+
+/** Bring the line of the address and its fields in step after a change of *field*. */
+function keepAddress(field) {
+  const { values } = state;
+  if (field === "location") Object.assign(values, splitAddress(values.location));
+  else values.location = composeAddress(values, values.location);
+  for (const other of ["location", ...PARTS]) {
+    if (other !== field) control(other).value = values[other];
+  }
 }
 
 /** Send the current edits to the background script, now. */
@@ -232,6 +255,7 @@ function show(view) {
   $("form-view").hidden = view !== "form";
   $("list-view").hidden = view !== "list";
   $("actions").hidden = view !== "form";
+  if (view !== "form") tellEmployer();
   $("show-form").hidden = !state;
   $("show-form").setAttribute("aria-pressed", String(view === "form"));
   $("show-list").setAttribute("aria-pressed", String(view === "list"));
@@ -260,13 +284,16 @@ const emptyValues = () => ({
 });
 
 /** Start editing: a draft if there is one, else the saved record, else the page. */
-async function openRecord(uid, page = null) {
+async function openRecord(uid, page = null, twin = false) {
+  if (page && !twin) uid = await send("resolve", { uid });
   const draft = await send("draft:get", { uid });
   const session = Date.now();
   $("messages").replaceChildren();
+  tellEmployer();
   if (draft) {
     state = { uid, values: draft.values, toCheck: new Set(draft.toCheck), options: draft.options,
       stored: draft.stored, edited: true, session, page };
+    Object.assign(state.values, partsOf(state.values)); // a draft of before version 1.16
     showForm();
     showMessage("", t("draftRestored", new Date(draft.updated).toLocaleString()));
     return;
@@ -274,9 +301,14 @@ async function openRecord(uid, page = null) {
   const { record, error } = await send("load", { uid });
   state = { uid, values: { ...emptyValues(), ...record, uid }, toCheck: new Set(), options: {},
     stored: !!record, edited: false, session, page };
-  if (page) await fillFromPage(page);
+  Object.assign(state.values, partsOf(state.values));
+  const added = page ? await fillFromPage(page, twin) : [];
   showForm();
   if (record) showMessage("good", t("alreadySaved", t(`status_${record.status}`)));
+  if (record && added.length) {
+    keepDraft();
+    showMessage("warn", t("completed", added.map((f) => t(`field_${f}`)).join(", ")));
+  }
   // Without the application, an earlier version of the record may exist.
   if (error) showMessage("warn", t("cannotCheckSaved"));
   // Sure of the description means that the post is in the page itself.
@@ -290,13 +322,71 @@ async function openRecord(uid, page = null) {
     const twin = await send("similar", { record: { ...state.values } });
     if (twin) {
       showMessage("warn", t("similar", `${twin.title} — ${twin.company}`, t(`status_${twin.status}`)),
-        [[t("openIt"), () => openRecord(twin.uid)], [t("anotherJob"), () => {}]]);
+        [[t("openIt"), () => openRecord(twin.uid, page, true)],
+          [t("anotherJob"), () => send("apart", { uids: [uid, twin.uid] })]]);
     }
+  }
+  if (page) state.reading = readEmployer(state).catch(() => {});
+}
+
+/** What the page of an employer can give, and the names of the fields that hold it. */
+const FROM_EMPLOYER = ["ref", "location", "contact", "contact_info", "description"];
+
+/** Say something about the employer's page, under the form: above it, the fields would move while one types. */
+function tellEmployer(kind = "", text = "", buttons = []) {
+  $("employer").hidden = !text;
+  $("employer").className = `notice ${kind}`;
+  $("employer").replaceChildren(text, ...buttons.map(([label, action]) =>
+    button(label, () => { tellEmployer(); action(); })));
+}
+
+/**
+ * Complete a post of a job site from the employer's page it links to.
+ * @param {object} mine The state at the start: the user may open another record meanwhile.
+ */
+async function readEmployer(mine) {
+  const { values } = mine;
+  if (!isJobBoard(values.url) || !/^https?:/.test(values.post_url) || isJobBoard(values.post_url) ||
+    mine.toCheck.has("post_url")) return;
+  if (values.ref && values.street && values.postcode && values.contact && values.description) return;
+  tellEmployer("", t("employerReading", URL.canParse(values.post_url) ? new URL(values.post_url).hostname : ""));
+  const answer = await send("employer", { record: { ...values } });
+  if (state !== mine) return;
+  tellEmployer();
+  if (!answer) return;
+  const added = [];
+  for (const field of FROM_EMPLOYER) {
+    const value = answer.found[field];
+    // The user may have typed something in the meantime. A town gives way to its full address.
+    const free = field === "location" ? !values.street && !values.po_box : !values[field] || mine.toCheck.has(field);
+    if (!value || !free || value === values[field]) continue;
+    values[field] = value;
+    control(field).value = value;
+    mine.toCheck.delete(field);
+    if (field === "location") keepAddress(field);
+    added.push(field);
+  }
+  if (added.length) {
+    keepDraft();
+    renderChecks();
+    tellEmployer("good", t("employerRead", added.map((f) => t(`field_${f}`)).join(", ")));
+  } else if (answer.error) {
+    tellEmployer("warn", t("employerFailed", answer.error), [
+      [t("employerOpen"), async () => { await browser.tabs.create({ url: values.post_url }); window.close(); }],
+      [t("stayHere"), () => {}]]);
   }
 }
 
-/** Fill the empty fields from the page, and note what to check. */
-async function fillFromPage(page) {
+/**
+ * Fill the empty fields from the page, and note what to check.
+ *
+ * @param {object} page From readPage().
+ * @param {boolean} [twin] Whether the page shows the same job on another site than the one it was
+ *   saved from.
+ * @returns {Promise<string[]>} The fields a saved record received.
+ */
+async function fillFromPage(page, twin = false) {
+  const added = [];
   const learned = await send("learn:get", { host: page.host });
   for (const field of READABLE) {
     const s = suggest(page.fields[field], learned[field]);
@@ -309,14 +399,32 @@ async function fillFromPage(page) {
       }
     }
     state.options[field] = s.options;
-    if (state.values[field]) continue; // saved before: never replaced
+    if (state.stored) {
+      // Only what is certain, since the user may have left the field empty on purpose. "Chur"
+      // gives way to an address in the same place; nothing else is replaced.
+      const better = field === "location" && s.value && !state.values.postcode && ((there) =>
+        there.postcode && (!state.values.town || there.town.toLowerCase()
+          .includes(state.values.town.toLowerCase())))(splitAddress(s.value));
+      if (s.value && s.sure && field !== "date_applied" && (!state.values[field] || better)) {
+        state.values[field] = s.value;
+        added.push(field);
+      }
+      continue;
+    }
+    if (state.values[field]) continue;
     state.values[field] = s.value;
     const required = field === "title" || field === "company";
     if ((s.value && !s.sure) || (required && !s.value)) state.toCheck.add(field);
   }
+  if (added.includes("location") || !state.stored) Object.assign(state.values, splitAddress(state.values.location));
+  if (twin && state.values.url && !state.values.post_url && !isJobBoard(page.url) && isJobBoard(state.values.url)) {
+    state.values.post_url = page.url;
+    added.push("post_url");
+  }
   state.values.url ||= page.url;
   state.values.site ||= page.host;
   if (!state.stored) state.values.status = statusFromDates(state.values);
+  return added;
 }
 
 /** Read the current page; null when the browser does not allow it. */
@@ -334,7 +442,7 @@ async function readPage(tab) {
     }
   }
   const pages = results.sort((a, b) => a.frameId - b.frameId).map((r) => r.result).filter(Boolean);
-  return pages.length ? mergeFrames(pages) : null;
+  return pages.length ? readLinks(mergeFrames(pages)) : null;
 }
 
 /** Remember which source the user kept, to rank it higher next time. */
@@ -352,6 +460,13 @@ async function learn() {
 
 async function save(event) {
   event?.preventDefault();
+  if (state.reading) {
+    // Saved with what the employer's page gives, unless its site is slow.
+    $("save").disabled = true;
+    await Promise.race([state.reading, new Promise((done) => setTimeout(done, 8000))]);
+    $("save").disabled = false;
+    state.reading = null;
+  }
   for (const field of ["title", "company"]) {
     if (!state.values[field].trim()) {
       state.toCheck.add(field);
@@ -393,12 +508,69 @@ async function save(event) {
     else if (error) showMessage("warn", t("savedNoCsv", error));
     else showMessage("good", t(where === "csv" ? "savedCsv" : where === "app" ? "savedApp" : "savedLocal"));
     renderActions();
+    await askMerge("messages", state.uid);
   } catch (e) {
     showMessage("bad", t("saveFailed", e.message));
   } finally {
     $("save").classList.remove("busy");
     $("save").disabled = false;
   }
+}
+
+// ── Merging ────────────────────────────────────────────────────────────
+
+/** "Texter — Muster AG (linkedin.com, 03.12.2026)" */
+function nameOf(r) {
+  const facts = [r.site || (URL.canParse(r.url) ? new URL(r.url).hostname : ""), r.location, formatDate(r.date_applied)];
+  return `${r.title || t("untitled")} — ${r.company} (${facts.filter(Boolean).join(", ")})`;
+}
+
+/**
+ * Ask whether two similar records are the same job, one pair after the other.
+ *
+ * @param {string} place Id of the element for the question.
+ * @param {string} [uid] Only ask about this record.
+ */
+async function askMerge(place, uid = "") {
+  const found = await send("pairs", { uid });
+  document.getElementById("msg-merge")?.remove();
+  if (!found.length) return;
+  const [a, b] = found[0];
+  const uids = [a.uid, b.uid];
+  const box = document.createElement("div");
+  box.className = "notice warn";
+  box.id = "msg-merge";
+  const names = document.createElement("ul");
+  names.append(...[a, b].map((r) => {
+    const li = document.createElement("li");
+    li.textContent = nameOf(r);
+    return li;
+  }));
+  box.append(t("mergeAsk"), names,
+    button(t("mergeYes"), async () => {
+      if (uid && state?.edited) { // typed since it was saved: it would be lost
+        showMessage("warn", t("mergeSaveFirst"), [], "msg-save");
+        return;
+      }
+      for (const b2 of box.querySelectorAll("button")) b2.disabled = true;
+      const answer = await send("merge", { uids });
+      box.remove();
+      if (!answer.ok) {
+        say(place === "messages" ? "messages" : "pairs", "bad", t("mergeFailed", answer.error));
+      } else if (uid) {
+        await openRecord(answer.uid);
+        $("messages").replaceChildren();
+        showMessage("good", t("merged"));
+        await askMerge(place, answer.uid);
+      } else {
+        await openList();
+      }
+    }),
+    button(t("mergeNo"), async () => {
+      await send("apart", { uids });
+      await askMerge(place, uid);
+    }));
+  $(place).append(box);
 }
 
 async function discard() {
@@ -515,6 +687,8 @@ async function openList() {
   if (!$("list-view").hidden) $("loading").hidden = true;
   records = answer.records;
   renderList();
+  $("pairs").replaceChildren();
+  await askMerge("pairs");
 }
 
 // ── Job-Room ───────────────────────────────────────────────────────────
@@ -523,12 +697,12 @@ async function openList() {
  * What can be sent to the Job-Room: the month prepared by the application,
  * else the applications saved with the extension.
  */
-let jobroom = { months: new Map(), done: {} };
+let jobroom = { months: new Map(), done: {}, options: undefined };
 
 async function openJobRoom(tab) {
   show("jobroom");
   $("show-jobroom").hidden = false;
-  const { prepared, records: own, done, error } = await send("jobroom");
+  const { prepared, records: own, done, choice, options, error } = await send("jobroom");
   const months = new Map();
   for (const r of own) {
     const month = r.date_applied.slice(0, 7);
@@ -537,12 +711,21 @@ async function openJobRoom(tab) {
   }
   // The prepared month comes from the Excel file, which may hold corrections.
   if (prepared.month) months.set(prepared.month, prepared.entries);
-  jobroom = { months, done };
+  jobroom = { months, done, options };
   const names = [...months.keys()].sort().reverse();
   $("jr-month").replaceChildren(...names.map((m) =>
     new Option(m === prepared.month ? t("jrPrepared", m) : m, m)));
-  if (prepared.month) $("jr-month").value = prepared.month;
-  $("jr-month").onchange = () => renderJobRoom(tab);
+  // The month chosen last stays, until the application prepares another one.
+  if (choice && months.has(choice.month) && choice.prepared === prepared.month) {
+    $("jr-month").value = choice.month;
+  } else if (prepared.month) {
+    $("jr-month").value = prepared.month;
+  }
+  $("jr-month").onchange = () => {
+    // At once: the popup closes without warning.
+    send("jobroom:month", { month: $("jr-month").value, prepared: prepared.month });
+    renderJobRoom(tab);
+  };
   if (error) jobRoomMessage("warn", t("notLinked"));
   else if (!names.length) jobRoomMessage("warn", t("jrNothing"));
   renderJobRoom(tab);
@@ -560,7 +743,8 @@ const jobRoomMessage = (kind, text) => say("jr-messages", kind, text);
 
 function renderJobRoom(tab) {
   const entries = [...(jobroom.months.get($("jr-month").value) ?? [])]
-    .sort((a, b) => a.date_applied.localeCompare(b.date_applied));
+    // Those already filled in go last.
+    .sort((a, b) => !!jobroom.done[a.uid] - !!jobroom.done[b.uid] || a.date_applied.localeCompare(b.date_applied));
   $("jr-entries").replaceChildren(...entries.map((r) => {
     const filled = jobroom.done[r.uid];
     const info = [formatDate(r.date_applied), filled ? t("jrFilledOn", formatDate(filled)) : ""];
@@ -575,7 +759,7 @@ async function fillJobRoom(tab, record) {
   let left;
   try {
     [{ result: left }] = await browser.scripting.executeScript({
-      target: { tabId: tab.id }, func: fillPage, args: [toJobRoom(record)],
+      target: { tabId: tab.id }, func: fillPage, args: [toJobRoom(record, jobroom.options)],
     });
   } catch (e) {
     jobRoomMessage("bad", t("jrFailed", e.message));

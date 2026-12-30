@@ -46,6 +46,18 @@ Python modules
 .. automodule:: jobmarmot.workbook
    :members:
 
+.. automodule:: jobmarmot.addresses
+   :members:
+
+.. automodule:: jobmarmot.identifiers
+   :members:
+
+.. automodule:: jobmarmot.completion
+   :members:
+
+.. automodule:: jobmarmot.registers
+   :members:
+
 .. automodule:: jobmarmot.posts
    :members:
 

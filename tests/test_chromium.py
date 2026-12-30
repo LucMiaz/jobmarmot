@@ -29,10 +29,12 @@ import pytest
 
 websocket = pytest.importorskip("websocket")
 
+import town_cases  # noqa: E402
 from jobmarmot import __version__, chatbots, chromium, jobroom  # noqa: E402
 from jobmarmot.importers import is_records_file  # noqa: E402
 from jobmarmot.models import Application  # noqa: E402
 from jobmarmot.storage import open_store  # noqa: E402
+from jobmarmot.storage.tables import SETTINGS  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 EDGE = os.environ.get("EDGE_BIN")
@@ -150,6 +152,22 @@ def load_builder():
 
 
 @pytest.fixture
+def employer_site(tmp_path, monkeypatch):
+    """A program linked to the browser that finds one page of an employer, and nothing else."""
+    folder = tmp_path / "patch"
+    folder.mkdir()
+    (folder / "sitecustomize.py").write_text(f"""
+from jobmarmot import sources
+def follow(url, accept=""):
+    if url.startswith("https://example.wd3.myworkdayjobs.com/ext/job/"):
+        return open({str(ROOT / "tests" / "pages" / "jsonld.html")!r}, "rb").read(), url
+    raise sources.SourceError("404")
+sources.follow = follow
+""", encoding="utf-8")
+    monkeypatch.setenv("PYTHONPATH", str(folder))
+
+
+@pytest.fixture
 def edge(tmp_path, home, monkeypatch):
     """Edge linked to the application, with an empty SQLite store."""
     monkeypatch.setenv("HOME", str(tmp_path))
@@ -232,6 +250,84 @@ def test_job_room_is_filled(edge):
     assert wait_for(lambda: "Exemple SA" in tab.run(company))
 
 
+def test_the_mention_replaces_a_missing_contact(edge):
+    with open_store() as store:
+        store.put(SETTINGS, [{"uid": jobroom.SETTING, "content": json.dumps({"contact": True})}])
+    jobroom.prepare([Application(dt.date(2026, 12, 4), "Exemple SA", "Rue du Marché 1, 1700 Fribourg",
+                                 title="Graphiste", rate="80")], "2026-12")
+    tab, popup = edge.popup(f"http://www.job-room.ch:{edge.pages_port}/work-efforts/create.html")
+    entry = "document.querySelector('#jr-entries button')"
+    assert wait_for(lambda: popup.run(f"return !!{entry}"))
+    popup.run(f"{entry}.click()")
+    contact = "return document.querySelector('input[id*=contact-person]').value"
+    assert wait_for(lambda: tab.run(contact)) == "Pas de personne de contact indiquée"
+
+
+def test_month_stays_and_filled_entries_go_last(edge):
+    def app(day, company, **more):
+        return Application(dt.date(2026, 12, day), company, title="Graphiste", **more)
+    # Saved in the browser in another month than the prepared one.
+    with open_store() as store:
+        store.upsert({"url": "https://example.org/11", "title": "Texter", "company": "Novembre SA",
+                      "date_applied": "2026-11-03"})
+    jobroom.prepare([app(4, "Exemple SA"), app(5, "Muster AG")], "2026-12")
+    address = f"http://www.job-room.ch:{edge.pages_port}/work-efforts/create.html"
+
+    def again():
+        """Click elsewhere, which closes the popup, and open it once more."""
+        popup.run("setTimeout(() => window.close())")
+        tab.send("Page.navigate", url=f"http://127.0.0.1:{edge.pages_port}/poor.html")
+        time.sleep(1)
+        return edge.popup(address)
+    names = "return [...document.querySelectorAll('#jr-entries .item-title')].map((e) => e.textContent).join('|')"
+    tab, popup = edge.popup(address)
+    assert wait_for(lambda: popup.run(names)) == "Graphiste — Exemple SA|Graphiste — Muster AG"
+    popup.run("document.querySelector('#jr-entries button').click()")
+    assert wait_for(lambda: popup.run(names) == "Graphiste — Muster AG|Graphiste — Exemple SA")
+    popup.run("const s = document.getElementById('jr-month'); s.value = '2026-11'; s.onchange()")
+    assert wait_for(lambda: popup.run(names) == "Texter — Novembre SA")
+    tab, popup = again()
+    assert wait_for(lambda: popup.run(names)) == "Texter — Novembre SA"
+    # Another month prepared by the application is shown at first.
+    jobroom.prepare([Application(dt.date(2026, 10, 1), "Octobre SA", title="Texter")], "2026-10")
+    tab, popup = again()
+    assert wait_for(lambda: popup.run(names)) == "Texter — Octobre SA"
+
+
+def test_town_and_country(edge):
+    form = f"http://www.job-room.ch:{edge.pages_port}/work-efforts/create.html"
+    tab, _popup = edge.popup(form)
+    for address, left, values in town_cases.CASES:
+        tab.send("Page.navigate", url=form)
+        assert wait_for(lambda: tab.run("return !!window.model && !window.answer"))
+        tab.run(town_cases.script(address))
+        assert wait_for(lambda: tab.run("return !!window.answer"), 20)
+        town_cases.check(tab.run("return JSON.stringify([window.answer, window.model])"),
+                         left, values)
+
+
+def test_the_page_of_the_employer_completes_a_saved_post(edge):
+    """The post was saved on LinkedIn; the user then opens it at the employer."""
+    with open_store() as store:
+        store.upsert({"url": "https://www.linkedin.com/jobs/view/4100000001/",
+                      "title": "Buchhändler/in 60 %", "company": "Muster AG",
+                      "location": "Chur, Graubünden, Schweiz"})
+    address = f"http://jobs.example.org:{edge.pages_port}/jsonld.html"
+    _tab, popup = edge.popup(address)
+    same = "[...document.querySelectorAll('#messages button')].find((b) => /C'est la même/.test(b.textContent))"
+    assert wait_for(lambda: popup.run(f"return !!{same}"))
+    popup.run(f"{same}.click()")
+    value = "return document.querySelector('[name={}]').value"
+    assert wait_for(lambda: popup.run(value.format("post_url")) == address)
+    assert popup.run(value.format("url")) == "https://www.linkedin.com/jobs/view/4100000001/"
+    popup.run("document.getElementById('save').click()")
+    assert wait_for(lambda: popup.run("return document.body.dataset.saved") == "yes")
+    with open_store() as store:
+        new = store.get("li:4100000001")
+    assert new["post_url"] == address
+    assert new["postcode"] and new["location"].endswith(f"{new['postcode']} {new['town']}")
+
+
 @pytest.mark.parametrize("query, posts", [("", True), ("?field", False)])
 def test_chat_receives_the_text(edge, tmp_path, query, posts):
     """Adding the files and sending the message are left to the user."""
@@ -262,3 +358,77 @@ def test_nothing_goes_to_another_site(edge):
     time.sleep(1)
     assert popup.run("return document.getElementById('chat-view').hidden")
     assert not tab.run("return window.text")
+
+
+def test_the_page_of_linkedin_completes_a_saved_post(edge):
+    """A post saved without the link of the employer, opened again by the user."""
+    with open_store() as store:
+        store.upsert({"url": "https://www.linkedin.com/jobs/view/1234567890/",
+                      "title": "Titre choisi", "company": "Institut Exemple"})
+    _tab, popup = edge.popup(
+        f"http://www.linkedin.com:{edge.pages_port}/linkedin.html?currentJobId=1234567890")
+    value = "return document.querySelector('[name={}]').value"
+    assert wait_for(lambda: popup.run(value.format("post_url")))
+    popup.run("document.getElementById('save').click()")
+    assert wait_for(lambda: popup.run("return document.body.dataset.saved") == "yes")
+    with open_store() as store:
+        new = store.get("li:1234567890")
+    assert new["post_url"] == "https://example.wd3.myworkdayjobs.com/ext/job/Chur/Designer_R-12345"
+    assert (new["ref"], new["title"]) == ("R-12345", "Titre choisi")
+    assert "Mise en page de brochures" in new["description"]
+
+
+def test_the_employers_page_completes_a_new_post(employer_site, edge):
+    """Without a click: the post is on LinkedIn, its address and contact at the employer."""
+    _tab, popup = edge.popup(
+        f"http://www.linkedin.com:{edge.pages_port}/linkedin.html?currentJobId=1234567890")
+    value = "return document.querySelector('[name={}]').value"
+    assert wait_for(lambda: popup.run(value.format("street"))) == "Beispielweg"
+    assert popup.run(value.format("contact")) == "Frau Anna Beispiel"
+    assert popup.run(value.format("ref")) == "R-12345"  # from the link; what is there stays
+    assert popup.run(value.format("title")).startswith("Graphic Designer")
+    assert "page de l'employeur" in popup.run("return document.getElementById('employer').textContent")
+
+
+def test_no_page_is_read_if_the_user_does_not_want_it(employer_site, edge):
+    edge.settings().run("document.getElementById('read-employer').click()")
+    _tab, popup = edge.popup(
+        f"http://www.linkedin.com:{edge.pages_port}/linkedin.html?currentJobId=1234567890")
+    time.sleep(2)
+    assert popup.run("return document.querySelector('[name=post_url]').value")
+    assert not popup.run("return document.querySelector('[name=street]').value")
+
+
+def test_two_saved_entries_are_merged(edge):
+    with open_store() as store:
+        store.upsert({"url": "https://www.linkedin.com/jobs/view/1234567890/", "title": "Texter/in 80 %",
+                      "company": "Muster AG", "location": "Bern, Schweiz", "description": "Text"})
+        store.upsert({"url": "https://muster.example/7", "title": "Texter/in", "company": "Muster AG",
+                      "location": "Marktgasse 1, 3011 Bern", "date_applied": "2026-12-03"})
+        store.upsert({"url": "https://other.example/7", "title": "Texter/in", "company": "Muster AG",
+                      "ref": "9999"})
+    _tab, popup = edge.popup(f"http://127.0.0.1:{edge.pages_port}/poor.html")
+    popup.run("document.getElementById('show-list').click()")
+    asked = "return document.getElementById('msg-merge')?.textContent ?? ''"
+    assert wait_for(lambda: "Texter/in" in popup.run(asked))
+    if os.environ.get("SCREENSHOTS"):
+        subprocess.run(["scrot", "-o", f"{os.environ['SCREENSHOTS']}/edge-merge.png"], check=False)
+    # Every pair is asked about; only the one of LinkedIn and the application is the same job.
+    for _ in range(3):
+        text = wait_for(lambda: popup.run(asked))
+        if not text:
+            break
+        same = "other.example" not in text
+        popup.run(f"document.querySelectorAll('#msg-merge button')[{0 if same else 1}].click()")
+        wait_for(lambda text=text: popup.run(asked) != text)
+        time.sleep(1)
+    with open_store() as store:
+        records = {r["uid"]: r for r in store.list()}
+    assert set(records) == {"url:muster.example/7", "url:other.example/7"}
+    new = records["url:muster.example/7"]
+    assert (new["url"], new["post_url"]) == (
+        "https://www.linkedin.com/jobs/view/1234567890/", "https://muster.example/7")
+    assert (new["description"], new["street"], new["date_applied"]) == ("Text", "Marktgasse", "2026-12-03")
+    # The page of LinkedIn now opens the merged entry.
+    page = edge.settings()
+    assert page.request({"type": "resolve", "uid": "li:1234567890"}) == "url:muster.example/7"

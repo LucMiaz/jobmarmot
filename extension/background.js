@@ -10,15 +10,25 @@
  *                 mode they are sent as soon as it answers; in "csv" mode they
  *                 stay here and the CSV file is made from them;
  *   settings      { mode: "app" | "csv", autoCsv: boolean, palette: one of PALETTES in
- *                 lib/headings.js, theme: "system" | "light" | "dark" }.
+ *                 lib/headings.js, theme: "system" | "light" | "dark",
+ *                 jrWorkload, jrPercent, jrContact: see JOBROOM_DEFAULTS in lib/jobroom.js;
+ *                 only used in "csv" mode, as the application has its own;
+ *                 readEmployer: whether the application reads the employer's page of a post }.
+ *
+ * The month chosen on the Job-Room and the entries filled in there are kept as well, and
+ * "apart", the pairs of similar records that the user has called different jobs.
  */
 
 import "./lib/browser.js";
-import { findSimilar, toCsv, today } from "./lib/model.js";
-import { call, hello } from "./lib/bridge.js";
+import { canonicalUid, findSimilar, toCsv, today } from "./lib/model.js";
+import { call, callAlone, hello } from "./lib/bridge.js";
+import { JOBROOM_DEFAULTS } from "./lib/jobroom.js";
+import { findPairs, mergeRecords, pairKey } from "./lib/merge.js";
 import { serve } from "./lib/messages.js";
 
-const DEFAULTS = { mode: "app", autoCsv: true, palette: "simple", theme: "system" };
+const DEFAULTS = { mode: "app", autoCsv: true, palette: "simple", theme: "system",
+  jrWorkload: JOBROOM_DEFAULTS.workload, jrPercent: JOBROOM_DEFAULTS.percent, jrContact: false,
+  readEmployer: true };
 
 /** Path of the CSV file, below the download folder. */
 const CSV_PATH = "jobmarmot/postulations.csv";
@@ -136,6 +146,81 @@ async function load({ uid }) {
   }
 }
 
+/**
+ * The uid under which the page *uid* is saved: another one if two records were merged, since only
+ * one of their uids stays.
+ */
+async function resolve({ uid }) {
+  const [draft, rec] = [`draft:${uid}`, `rec:${uid}`];
+  const here = await area.get([draft, rec]);
+  if (here[draft] || here[rec]) return uid;
+  const { records } = await list();
+  if (records.some((r) => r.uid === uid)) return uid;
+  for (const r of records) if (r.url && await canonicalUid(r.url) === uid) return r.uid;
+  return uid;
+}
+
+/** Pairs of saved records that may be the same job; only those of *uid* if it is given. */
+async function pairs({ uid = "" }) {
+  const { apart = [] } = await area.get("apart");
+  return findPairs((await list()).records, new Set(apart), uid);
+}
+
+/** The user says that two records are different jobs. */
+async function setApart({ uids }) {
+  const { apart = [] } = await area.get("apart");
+  await area.set({ apart: [...new Set([...apart, pairKey(...uids)])] });
+}
+
+/** Make one record out of two; see mergeRecords() in lib/merge.js. */
+async function merge({ uids }) {
+  const { mode, autoCsv } = await settings();
+  if (mode === "app") {
+    // What still waits here would come back after the merge.
+    const { left, error } = await flush();
+    if (left) return { ok: false, error };
+  }
+  const found = [];
+  for (const uid of uids) {
+    const { record, error } = await load({ uid });
+    if (!record) return { ok: false, error: error ?? "" };
+    found.push(record);
+  }
+  const { record, drop } = mergeRecords(...found);
+  if (mode === "app") {
+    try {
+      await call("merge", { record, drop });
+    } catch (e) {
+      return { ok: false, error: e.message };
+    }
+  } else {
+    await area.set({ [`rec:${record.uid}`]: { ...record, updated_at: new Date().toISOString() } });
+    await area.remove(`rec:${drop}`);
+    if (autoCsv) await exportCsv();
+  }
+  await dropDraft({ uid: drop });
+  const done = (await area.get("jobroom")).jobroom ?? {};
+  if (done[drop]) await area.set({ jobroom: { ...done, [record.uid]: done[record.uid] ?? done[drop] } });
+  return { ok: true, uid: record.uid };
+}
+
+/**
+ * What the employer's page adds to a post of a job site. The application reads the page, if the
+ * site allows programs to do so: the extension has no right to read other pages than the open one.
+ *
+ * @returns {Promise<{found: object, error: string} | null>} null if this is turned off.
+ */
+async function employer({ record }) {
+  const { mode, readEmployer } = await settings();
+  if (mode !== "app" || !readEmployer) return null;
+  try {
+    const { found, error } = await callAlone("employer", { record });
+    return { found, error };
+  } catch {
+    return null; // not linked, which the popup says already, or older than 1.16
+  }
+}
+
 /** Every saved record without its long texts, the latest first. */
 async function list() {
   const byUid = new Map();
@@ -159,19 +244,24 @@ async function list() {
  * filled in.
  */
 async function jobroom() {
-  const done = (await area.get("jobroom")).jobroom ?? {};
+  const { jobroom: done = {}, jobroomMonth: choice = null } = await area.get(["jobroom", "jobroomMonth"]);
+  const { mode, jrWorkload, jrPercent, jrContact } = await settings();
+  let options = { workload: jrWorkload, percent: jrPercent,
+    contact: jrContact ? browser.i18n.getMessage("noContact") : "" };
   let prepared = { month: "", entries: [] };
-  if ((await settings()).mode === "app") {
+  if (mode === "app") {
+    options = JOBROOM_DEFAULTS;
     try {
-      const { month, entries: rows } = await call("jobroom");
+      const { month, entries: rows, options: own } = await call("jobroom");
       prepared = { month, entries: rows };
+      options = own ?? options; // an application older than 1.16 has none
     } catch (e) {
       // An application older than 1.1 does not know the command; the records
       // are still offered. "fromHost" is unset when it cannot be reached.
-      if (!e.fromHost) return { prepared, done, records: await dated(), error: e.message };
+      if (!e.fromHost) return { prepared, done, choice, options, records: await dated(), error: e.message };
     }
   }
-  return { prepared, done, records: await dated(), error: "" };
+  return { prepared, done, choice, options, records: await dated(), error: "" };
 }
 
 /** What the application has left for the chat of an AI; null if there is nothing. */
@@ -255,7 +345,15 @@ const handlers = {
   load,
   list,
   remove,
-  similar: async ({ record }) => findSimilar(record, (await list()).records),
+  resolve,
+  pairs,
+  apart: setApart,
+  merge,
+  employer,
+  similar: async ({ record }) => {
+    const { apart = [] } = await area.get("apart");
+    return findSimilar(record, (await list()).records.filter((r) => !apart.includes(pairKey(r.uid, record.uid))));
+  },
   flush,
   "csv:export": exportCsv,
   "settings:get": settings,
@@ -269,6 +367,8 @@ const handlers = {
     const done = (await area.get("jobroom")).jobroom ?? {};
     await area.set({ jobroom: { ...done, [uid]: date } });
   },
+  // "prepared" is the month the application had prepared when the user chose.
+  "jobroom:month": ({ month, prepared }) => area.set({ jobroomMonth: { month, prepared } }),
   chat,
   "chat:done": ({ id }) => area.set({ chatDone: id }),
   // Which source the user preferred for each field of a site; see editor.js.

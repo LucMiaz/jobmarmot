@@ -6,6 +6,7 @@ import datetime as dt
 from abc import ABC, abstractmethod
 from collections.abc import Iterable
 
+from .. import addresses
 from ..models import RECORD_FIELDS, clean_record
 from .tables import APPLICATIONS, DECISIONS, JOBROOM, PROFILE, TABLES, Table
 
@@ -177,6 +178,7 @@ class Store(ABC):
         """
         new = clean_record(raw)
         old = self.get(new["uid"])
+        new = addresses.settle(old or {}, new)
         stamp = now_iso()
         record = self._complete({**(old or {}), **new})
         record["created_at"] = (old or {}).get("created_at") or new.get("created_at") or stamp
@@ -188,5 +190,25 @@ class Store(ABC):
 
     @staticmethod
     def _complete(rec: dict) -> dict[str, str]:
-        """*rec* with every field present and None turned into ""."""
-        return {k: "" if rec.get(k) is None else str(rec[k]) for k in RECORD_FIELDS}
+        """*rec* with every field present and None turned into "".
+
+        A record of before version 1.16 also gets the fields of its address.
+        """
+        return addresses.completed(
+            {k: "" if rec.get(k) is None else str(rec[k]) for k in RECORD_FIELDS})
+
+    def convert(self) -> int:
+        """Write the fields of the address in the records of before version 1.16.
+
+        They are made at every reading anyway; this lets a query on the database see them. The
+        time of the last change stays, since the user changed nothing.
+
+        Returns
+        -------
+        int
+            Number of records written.
+        """
+        old = [row for r in self.rows(APPLICATIONS)
+               if (row := self._complete(r)) != {k: r.get(k) or "" for k in RECORD_FIELDS}]
+        self.put(APPLICATIONS, old)
+        return len(old)

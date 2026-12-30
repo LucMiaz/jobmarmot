@@ -27,6 +27,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import parse_qsl, urlencode, urlsplit
 
+from . import addresses
 from .i18n import tr
 from .letters import is_junk_location
 
@@ -35,10 +36,12 @@ from .letters import is_junk_location
 #: Name shown in titles and messages.
 APP_NAME = "JobMarmot"
 
-#: Keys of a record, in the order of the CSV and database columns.
+#: Keys of a record, in the order of the CSV and database columns. ``location`` is the address in
+#: one line, also held by the fields after it (:mod:`jobmarmot.addresses`). ``url`` is where the
+#: post was saved, often a job site; ``post_url`` the same post at the employer, if known.
 RECORD_FIELDS: tuple[str, ...] = (
-    "uid", "status", "title", "company", "location", "contact", "contact_info",
-    "rate", "mode", "assigned", "ref", "url", "site", "description", "notes",
+    "uid", "status", "title", "company", "location", *addresses.PARTS, "contact",
+    "contact_info", "rate", "mode", "assigned", "ref", "url", "post_url", "site", "description", "notes",
     "reason", "date_saved", "date_applied", "date_interview", "date_rejected",
     "date_hired", "created_at", "updated_at",
 )
@@ -65,7 +68,7 @@ WITHDRAWN_REASON = "Candidature retirée"
 #: Longest value kept per field, in characters. The description is capped by
 #: Excel (32 767 characters per cell); the others are far above real values
 #: and only stop a broken page from filling the database.
-MAX_LENGTH: dict[str, int] = {"description": 32000, "notes": 8000, "url": 4000}
+MAX_LENGTH: dict[str, int] = {"description": 32000, "notes": 8000, "url": 4000, "post_url": 4000}
 DEFAULT_MAX_LENGTH: int = 1000
 
 #: Names of icons. Many sites draw their arrows and symbols with a font (Material Icons) that
@@ -105,6 +108,12 @@ COLUMNS = [
     ("Date", "date", 11),
     ("Entreprise", "company", 24),
     ("Adresse / lieu", "address", 22),
+    ("Rue", "street", 20),
+    ("Numéro", "house_number", 8),
+    ("Case postale", "po_box", 9),
+    ("NPA", "postcode", 8),
+    ("Localité", "town", 16),
+    ("Pays", "country", 7),
     ("Personne de contact", "contact", 18),
     ("Téléphone / e-mail", "phone", 18),
     ("Poste", "title", 32),
@@ -115,6 +124,7 @@ COLUMNS = [
     ("Résultat", "result", 12),
     ("Motif", "reason", 22),
     ("Lien", "url", 30),
+    ("Annonce de l'employeur", "post_url", 30),
     ("Description du poste", "description", 50),
     ("Statut", "at_status", 12),
     ("Source", "source", 11),
@@ -192,7 +202,24 @@ class Application:
     rejected_date: dt.date | None = None
     hired_date: dt.date | None = None
     notes: str = ""
+    street: str = ""
+    house_number: str = ""
+    po_box: str = ""
+    postcode: str = ""
+    town: str = ""
+    country: str = ""
+    post_url: str = ""
     row: int | None = field(default=None, compare=False)
+
+    def __post_init__(self) -> None:
+        if self.address and not any(getattr(self, key) for key in addresses.PARTS):
+            self.locate(self.address)
+
+    def locate(self, address: str) -> None:
+        """Change the address, and the fields that hold its parts."""
+        self.address = address
+        for key, value in addresses.split(address).items():
+            setattr(self, key, value)
 
     def key(self) -> str:
         """Identity used to avoid importing the same application twice."""
@@ -444,10 +471,10 @@ def record_to_application(rec: dict, source: str = "Extension Firefox") -> Appli
         activity, rate = activity_from_rate or activity, rate_only or get("rate")
     label, result = STATUSES.get(get("status"), STATUSES["applied"])
     reason = get("reason") or (WITHDRAWN_REASON if get("status") == "withdrawn" else "")
-    location = get("location")
+    junk = is_junk_location(get("location"))
     return Application(
         date=parse_date(get("date_applied")), company=get("company"),
-        address="" if is_junk_location(location) else location,
+        address="" if junk else get("location"),
         contact=get("contact"), phone=get("contact_info"), title=get("title"),
         activity=activity, rate=rate,
         assigned="oui" if get("assigned").lower() in ("oui", "yes", "true", "1") else "non",
@@ -456,7 +483,8 @@ def record_to_application(rec: dict, source: str = "Extension Firefox") -> Appli
         at_status=label, source=source, uid=get("uid"), added=parse_date(get("date_saved")),
         ref=get("ref"), interview_date=parse_date(get("date_interview")),
         rejected_date=parse_date(get("date_rejected")),
-        hired_date=parse_date(get("date_hired")), notes=get("notes"))
+        hired_date=parse_date(get("date_hired")), notes=get("notes"),
+        post_url=get("post_url"), **{key: "" if junk else get(key) for key in addresses.PARTS})
 
 
 #: Attribute of :class:`Application` -> key of a record, for the values both
@@ -469,6 +497,7 @@ ATTR_TO_FIELD: dict[str, str] = {
     "mode": "mode", "reason": "reason", "url": "url", "description": "description",
     "added": "date_saved", "ref": "ref", "interview_date": "date_interview",
     "rejected_date": "date_rejected", "hired_date": "date_hired", "notes": "notes",
+    "post_url": "post_url", **{key: key for key in addresses.PARTS},
 }
 
 

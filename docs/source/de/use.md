@@ -79,15 +79,46 @@ herunterzuladen, und zeigt Ihnen wo.
 
 Wenn Sie Ihre Bemühungen online melden, füllt die Erweiterung das Formular der Website für Sie aus.
 
-1. Wählen Sie in der Anwendung den Monat und klicken Sie auf **Job-Room vorbereiten**.
-2. Melden Sie sich in Firefox auf [job-room.ch](https://www.job-room.ch) an, öffnen Sie den Monat und klicken Sie auf
+1. Wählen Sie in der Anwendung den Monat und klicken Sie auf **Für Job-Room prüfen…**. Die Liste zeigt, was bei jeder
+   Bewerbung fehlt. Wählen Sie eine und klicken Sie auf **Ergänzen…**.
+2. Klicken Sie auf **Job-Room vorbereiten**.
+3. Melden Sie sich in Firefox auf [job-room.ch](https://www.job-room.ch) an, öffnen Sie den Monat und klicken Sie auf
    *Erfassen*.
-3. Klicken Sie auf die Schaltfläche von JobMarmot und dann auf eine Bewerbung.
-4. Prüfen Sie das Formular und speichern Sie es selbst auf der Website. Nehmen Sie dann die nächste.
+4. Klicken Sie auf die Schaltfläche von JobMarmot und dann auf eine Bewerbung.
+5. Prüfen Sie das Formular und speichern Sie es selbst auf der Website. Nehmen Sie dann die nächste.
 
-![Der Tab Job-Room. 1: der Tab. 2: der vorbereitete Monat. 3: schon ausgefüllt. 4: klicken, um das Formular auszufüllen.](images/jobroom.png)
+![Der Tab Job-Room. 1: der Tab. 2: der vorbereitete Monat. 3: klicken, um das Formular auszufüllen. 4: schon ausgefüllt.](images/jobroom.png)
 
-Die Erweiterung schickt nie etwas an Ihrer Stelle ab.
+Die Erweiterung schickt nie etwas an Ihrer Stelle ab. Sie behält den gewählten Monat, und schon ausgefüllte Bewerbungen
+stehen am Ende der Liste.
+
+Das Pensum wird aus dem Inserat abgeleitet. Unter **Einstellungen → Ausfüllen von Job-Room…** können Sie ein anderes Pensum
+bevorzugen oder das Feld leer lassen, und «Keine Kontaktperson angegeben» eintragen lassen, wenn das Inserat niemanden
+nennt. Hat ein Ort mehrere Postleitzahlen (z. B. Zürich) und ist Ihre nicht bekannt, wählen Sie sie selbst in der Liste
+der Website.
+
+### Inserate von LinkedIn oder Indeed
+
+Job-Room erhält wenn möglich den Link des Arbeitgebers. Auf LinkedIn nimmt die Erweiterung jenen der Schaltfläche zum
+Bewerben, falls das Inserat einen hat. Ist das Inserat schon gespeichert, öffnen Sie es und gehen Sie auf die Website des
+Arbeitgebers. Klicken Sie dort auf die Schaltfläche von JobMarmot. Sie schlägt **Es ist dasselbe: ergänzen** vor und trägt
+den Link, die Referenznummer und die Adresse in Ihre Bewerbung ein. Prüfen Sie sie und speichern Sie.
+
+Wenn Sie ein neues Inserat von LinkedIn, Indeed oder einer ähnlichen Website speichern, liest JobMarmot die Seite des Arbeitgebers,
+sofern das Inserat dorthin führt und die Website es erlaubt. Es übernimmt die Referenz, die Adresse und die Kontaktperson, wenn sie
+fehlen. Unten im Fenster steht, was ergänzt wurde: Prüfen Sie es vor dem Speichern. In den Einstellungen der
+Erweiterung (⚙) können Sie dies ausschalten.
+
+### Zwei Einträge für dasselbe Inserat
+
+Haben Sie dasselbe Inserat auf zwei Websites gespeichert, fragt die Erweiterung nach dem Speichern und im Register
+**Meine Bewerbungen**:
+
+- **Zusammenführen** behält einen einzigen Eintrag mit beiden Links und den Angaben von beiden. Die zweite Zeile
+  verschwindet beim nächsten Abgleich auch aus der Excel-Datei.
+- **Es sind zwei verschiedene Stellen** lässt beide stehen, und die Frage kommt nicht wieder.
+
+Zwei Bewerbungen mit verschiedenen Daten werden nie vorgeschlagen, da jede für das RAV zählt.
 
 ## Ausserhalb der Schweiz
 

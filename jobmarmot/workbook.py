@@ -14,7 +14,7 @@ import datetime as dt
 import os
 from pathlib import Path
 
-from . import letters
+from . import addresses, letters
 from .i18n import tr
 from .models import (ACTIVITIES, APP_DATES, COLUMNS, EXAMPLE_SOURCE, HEADER_TO_KEY,
                      KEY_TO_HEADER, MODES, RESULTS, SHEET_APPS, SHEET_PARAMS, YESNO,
@@ -87,6 +87,12 @@ def create_workbook(path: Path, with_example: bool = True) -> None:
     comments = {
         "date": "Date de la postulation (offre de service).",
         "address": "Lieu / adresse de l'entreprise (repris dans la colonne « Entreprise, adresse » du formulaire).",
+        "street": "Rue, sans le numéro. Ces colonnes sont celles que demande le Job-Room; elles suivent "
+                  "la colonne « Adresse / lieu », et inversement.",
+        "po_box": "Numéro de la case postale, s'il y en a une.",
+        "country": "Code du pays: CH, DE, FR…",
+        "post_url": "Adresse de l'annonce chez l'employeur, si « Lien » est celle d'un site d'emploi. "
+                    "C'est elle qui est donnée au Job-Room.",
         "activity": "plein temps ou temps partiel",
         "rate": "Taux d'activité en %, p. ex. 80 ou 50-80",
         "assigned": "oui si le poste vous a été assigné par l'ORP",
@@ -164,7 +170,9 @@ def set_cell(cell, key: str, value) -> None:
     if isinstance(value, str) and value.startswith("="):
         # Texts come from web pages: never let one become a formula.
         cell.data_type = "s"
-    if key == "url":
+    if key in ("house_number", "po_box", "postcode"):
+        cell.number_format = "@"  # or Excel would make a date of "5-7" typed there later
+    if key in ("url", "post_url"):
         cell.hyperlink = value if str(value or "").startswith("http") else None
 
 
@@ -175,8 +183,8 @@ def _write_row(ws, r: int, a: Application, cols: dict[str, int]) -> None:
         cell = ws.cell(row=r, column=c)
         set_cell(cell, key, getattr(a, key, None))
         cell.font = Font(name="Arial", size=10)
-        cell.alignment = Alignment(vertical="top", wrap_text=key not in ("description", "url"))
-        if key == "url" and cell.hyperlink:
+        cell.alignment = Alignment(vertical="top", wrap_text=key not in ("description", "url", "post_url"))
+        if key in ("url", "post_url") and cell.hyperlink:
             cell.font = Font(name="Arial", size=10, color="0563C1", underline="single")
 
 
@@ -253,6 +261,9 @@ def load_workbook_data(path: Path) -> tuple[list[Application], dict]:
                 setattr(a, k, parse_date(v))
             else:
                 setattr(a, k, _cell_str(v))
+        if a.address and not any(getattr(a, k) for k in addresses.PARTS):
+            a.locate(a.address)  # typed by hand, or a workbook of before version 1.16
+        a.country = addresses.country_code(a.country) or a.country
         apps.append(a)
     params = {"name": "", "avs": ""}
     if SHEET_PARAMS in wb.sheetnames:
@@ -328,6 +339,8 @@ def update_rows(path: Path, apps: list[Application], keys: tuple[str, ...]) -> N
     ws = wb[SHEET_APPS]
     ensure_columns(ws)
     cols = header_map(ws)
+    if "address" in keys:
+        keys = (*keys, *addresses.PARTS)
     for a in apps:
         for k in keys:
             if k in cols and a.row:

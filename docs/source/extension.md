@@ -70,20 +70,75 @@ it yet, and green once it has.
 
 If your ORP asks you to report on [job-room.ch](https://www.job-room.ch):
 
-1. In the application, choose the month and click **Prepare the Job-Room**. The entries are
-   those of the Excel file, so correct them there first.
+1. In the application, choose the month and click **Check for the Job-Room…** to see which data
+   are missing, then **Prepare the Job-Room**.
 2. In the browser, sign in to the Job-Room, open the month under *Work efforts*, and open the
    form of a new entry.
 3. Click the button of the extension. The tab **Job-Room** lists the applications.
 4. Click one. The extension fills the form and lists what it could not fill.
 5. Check the form and save it yourself, then open the next one.
 
-The extension never saves or sends an entry. A tick shows those already filled in.
+The extension never saves or sends an entry. A tick shows those already filled in, which go to the
+end of the list. The month you chose is kept when the window closes, until you prepare another one.
+
+| Field of the Job-Room | What is written |
+| --- | --- |
+| Address in Switzerland | Street, number and PO box, then the postcode and town chosen in the list of the website |
+| Address abroad | The same, with the country, and the postcode and town in two plain fields |
+| Workload | Full-time for 100 %, part-time below, according to the option |
+| Contact person | The name; if there is none, nothing or *No contact person given*, according to the option |
+| Link | That of the employer's post if it is known, otherwise that of the job site |
+
+The list of the website is searched by postcode first, then by town. If several places match (e.g. Zurich
+without a postcode), the field is left to you, since the extension does not guess.
+
+(job-room-options)=
+### Workload and contact person
+
+**Settings → Filling in the Job-Room…** in the application holds the options, which the set-up assistant asks
+for as well. If you use the extension without the application, they are on its settings page (⚙).
+
+- **The highest workload of the post** is the default: 80-100 % is reported as full-time.
+- **The workload closest to the one I prefer**: with 80 %, a post at 80-100 % is reported as part-time,
+  whereas a post at 100 % stays full-time.
+- **Do not fill in this field**: you answer the question yourself.
+- **If the post names nobody, write "No contact person given"** is off by default. The text is written in
+  the language of JobMarmot.
+- **Missing addresses of employers** can be looked for in [Zefix and OpenStreetMap](application.md#registers), only by the
+  application.
 
 :::{note}
-This was tested on a copy of the form, not on the website itself, which needs an account.
-If fields stay empty, please open an issue.
+All fields were found on an export of the form of December 2026. Filling was tested in Firefox and Edge on a copy with the same
+fields. However, the list of towns and the reason of a rejection only exist on the website itself, which needs an account, and were
+imitated after its source of 2019. If fields stay empty, please open an issue.
 :::
+
+(employer-link)=
+## The link of the employer
+
+A post has two addresses: the one of the job site where you found it (e.g. LinkedIn or Indeed), and the one of the
+employer or of its recruiting tool. The form holds both, and the second one is reported on the Job-Room.
+
+- On LinkedIn, the link of the button to apply is taken when it leads to another site. Posts with *Easy Apply*
+  have none.
+- The number of the post is read from that link when the recruiting tool writes it there, or from the text.
+- If the post is already saved, open it, follow it to the employer's page and click the button of the extension
+  there. **It is the same: complete it** adds the link, the number and the address to the saved application.
+- When you open a post of a job site that has such a link, the *application* reads the employer's page if `robots.txt`
+  allows it, and adds the reference, the address, the contact person and the description that are missing. The address must lie in the town of the post.
+  Pages that need a script or a login give nothing: open them and click the button of the extension there. The option
+  **Complete posts from the employer's page** (⚙) is on by default. It needs the application.
+
+(merging)=
+## Merging two entries
+
+After saving, and in the tab **My applications**, the extension asks whether two similar entries are the same job. They must come
+from two sites, and have the same reference, the same link to the employer with a similar title, or almost the same title and employer. Entries with two
+different dates of application or two different references are not proposed.
+
+The entry with a date of application stays, else the one of the job site. Its values win, and the other entry fills what is empty; the
+more complete address is taken as a whole, and the notes of both are kept. The next synchronisation removes the second row of
+the workbook, unless you changed it in Excel in the meantime: the log then names the row, and it stays. A merge cannot be undone.
 
 (chat)=
 ## Filling the chat of an AI
@@ -135,13 +190,15 @@ its own tab.
 
 A post is recognised by its address, without the tracking parameters of searches and
 newsletters. If a new post has the reference of an existing one, or nearly the same
-title and employer, the extension offers to open the existing entry instead.
+title and employer, the extension offers to open the existing entry instead. On the page of an
+employer, it also offers to complete an entry that was saved from a job site, see
+[The link of the employer](#employer-link).
 
 ## Without the application
 
 In the settings (⚙), choose **In a CSV file, without the application**. The extension
 then writes `jobmarmot/postulations.csv` in the download folder after each save,
-replacing the previous version. The application can import this file with *Import a CSV file…*, or use it as its storage.
+replacing the previous version. The same settings page holds the [options for the Job-Room](#job-room-options). The application can import this file with *Import a CSV file…*, or use it as its storage.
 
 If the application is expected but does not answer, posts wait in the browser and are sent
 the next time the extension is opened.
@@ -157,4 +214,4 @@ the next time the extension is opened.
 
 The extension declares that it handles *website content* and *browsing activity*,
 because the text and address of the posts you save leave the browser for the application.
-It contacts no server.
+It contacts no server; the pages of employers are read by the application.

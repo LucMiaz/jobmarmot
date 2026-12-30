@@ -33,7 +33,7 @@ from .storage.tables import (
     APPLICATIONS, DECISIONS, JOBROOM, NOTES, POST_TEXTS, POSTS, PROFILE, SETTINGS, Table)
 
 #: Settings that go with the data. The others stay in ``config.json``.
-SHARED = ("search", "chatbot", "chatbots")
+SHARED = ("search", "chatbot", "chatbots", "jobroom")
 
 #: Name of the setting with the day of the last search.
 LAST = "last_search"

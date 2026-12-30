@@ -135,13 +135,19 @@ ORDER BY p.closes;
 | --- | --- |
 | `uid` | Identity of the post: `li:<number>` for LinkedIn, `url:<address>` otherwise |
 | `status` | `saved`, `applied`, `interview`, `hired`, `rejected` or `withdrawn` |
-| `title`, `company`, `location` | The job |
+| `title`, `company`, `location` | The job. `location` holds the address in one line |
+| `street`, `house_number`, `po_box`, `postcode`, `town`, `country` | The same address in parts, as the Job-Room asks for it. `country` is a code of two letters, such as `CH` |
 | `contact`, `contact_info` | Person, and phone or e-mail |
-| `rate`, `ref`, `url`, `site`, `description` | From the post |
+| `rate`, `ref`, `url`, `site`, `description` | From the post. `url` is the page where you found it |
+| `post_url` | The page of the employer or of its recruiting tool, empty if unknown |
 | `mode`, `assigned` | For the form: `électronique`, `lettre`, `visite`, `téléphone`; `oui` or `non` |
 | `date_saved`, `date_applied`, `date_interview`, `date_rejected`, `date_hired` | Progress |
 | `reason`, `notes` | Your remarks |
 | `created_at`, `updated_at` | UTC time, as text |
+
+The address parts and `post_url` exist since version 1.16. The columns are added to an older database or CSV file by
+themselves, and the parts of the address are written at the first synchronisation. The line in `location` is kept, and both
+follow each other when one is changed.
 
 ### Posts
 

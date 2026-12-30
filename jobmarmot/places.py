@@ -123,6 +123,29 @@ def plain(text: str) -> str:
     return re.sub(r"[^a-z]+", "-", text).strip("-")
 
 
+#: Towns whose name changes with the language, in the form of :func:`plain`. LinkedIn writes
+#: "Berne" for a French reader, and the employer "Bern".
+_NAMES = tuple(frozenset(group.split()) for group in (
+    "bern berne berna", "basel bale basilea basle", "zuerich zurich zurigo", "geneve genf geneva ginevra",
+    "luzern lucerne lucerna", "solothurn soleure soletta", "st-gallen saint-gall san-gallo sankt-gallen",
+    "chur coire coira cuira", "fribourg freiburg friburgo freiburg-im-uechtland",
+    "biel bienne biel-bienne", "neuchatel neuenburg", "sion sitten", "sierre siders", "winterthur winterthour",
+    "schaffhausen schaffhouse sciaffusa", "thun thoune", "murten morat", "delemont delsberg",
+    "lausanne losanna", "bellinzona bellinzone", "burgdorf berthoud", "visp viege"))
+
+
+def same_town(a: str, b: str) -> bool:
+    """Whether two names are of the same town, also in two languages.
+
+    Examples
+    --------
+    >>> same_town("Bâle", "Basel"), same_town("Zurich", "Zürich"), same_town("Bern", "Biel/Bienne")
+    (True, True, False)
+    """
+    a, b = plain(a), plain(b)
+    return bool(a) and (a == b or any(a in group and b in group for group in _NAMES))
+
+
 _COUNTRY_CODES = {plain(name): code for code, names in COUNTRIES.items() for name in names}
 
 
@@ -155,6 +178,14 @@ def _towns() -> tuple[dict[str, set[str]], dict[str, set[str]]]:
     # "Zürich" is the town and the canton, but some small towns are named like another canton.
     names.update({name: {code} for name, code in {**OTHER_NAMES, **CANTON_NAMES}.items()})
     return names, postcodes
+
+
+def is_postcode(text: str) -> bool:
+    """Whether the official index of the Swiss localities has a postcode.
+
+    It has none that only serve boxes or a single company, such as 3003 Bern.
+    """
+    return text in _towns()[1]
 
 
 def _named(text: str) -> list[set[str]]:

@@ -29,6 +29,9 @@ Close the Excel file before you use this menu, because JobMarmot writes in it.
   ApplyTrack or Job Tracker.
 - **Complete from the letters**: fills empty cells with the contact, address, reference and
   date found in your cover letters.
+- **Complete from the employers' sites**: looks for the missing link, reference number and address,
+  first in the saved texts and then on the page of the employer. LinkedIn, Indeed and the Job-Room
+  are not read: JobMarmot lists the posts that you have to open yourself.
 - **Fetch the LinkedIn descriptions**: reads the public page of each LinkedIn post that has
   no description yet. Posts that are closed may stay without one.
 
@@ -71,6 +74,11 @@ them there. **Test the connection** changes nothing; **Save** tests too, and cha
 SQLite needs no setting; see [Storage](storage.md).
 
 ![Data storage](images/assistant_storage.png)
+
+**Filling in the Job-Room…** chooses what the extension writes on job-room.ch when the post does not say
+it clearly, that is the workload and the contact person, and whether missing addresses are looked for in Zefix and OpenStreetMap. See [Job-Room](../extension.md#job-room).
+
+![Filling in the Job-Room](images/assistant_jobroom.png)
 
 **Browser and extension…** installs the extension and links the browser. The link is made by
 itself when the application opens; the button is for the case that it did not work. The

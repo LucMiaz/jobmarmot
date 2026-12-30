@@ -87,7 +87,7 @@
     "message": "Vom RAV zugewiesen"
   },
   "field_url": {
-    "message": "Adresse des Inserats"
+    "message": "Adresse, wo das Inserat gefunden wurde"
   },
   "field_description": {
     "message": "Stellenbeschrieb"
@@ -193,7 +193,7 @@
     }
   },
   "openIt": {
-    "message": "Diesen Eintrag öffnen"
+    "message": "Es ist dasselbe: ergänzen"
   },
   "anotherJob": {
     "message": "Es ist eine andere Stelle"
@@ -632,5 +632,120 @@
   },
   "theme_dark": {
     "message": "Dunkel"
+  },
+  "field_street": {
+    "message": "Strasse"
+  },
+  "field_house_number": {
+    "message": "Hausnummer"
+  },
+  "field_po_box": {
+    "message": "Postfach"
+  },
+  "field_postcode": {
+    "message": "PLZ"
+  },
+  "field_town": {
+    "message": "Ort"
+  },
+  "field_country": {
+    "message": "Land"
+  },
+  "field_post_url": {
+    "message": "Inserat beim Arbeitgeber"
+  },
+  "jr_box": {
+    "message": "Postfach"
+  },
+  "jr_country": {
+    "message": "Land"
+  },
+  "noContact": {
+    "message": "Keine Kontaktperson angegeben"
+  },
+  "optWorkload": {
+    "message": "Arbeitspensum, wenn das Inserat eine Spanne nennt (80-100 %)"
+  },
+  "workload_max": {
+    "message": "Das höchste"
+  },
+  "workload_preferred": {
+    "message": "Das nächste an meinem bevorzugten Pensum"
+  },
+  "workload_empty": {
+    "message": "Dieses Feld nicht ausfüllen"
+  },
+  "optPercent": {
+    "message": "Bevorzugtes Pensum (%)"
+  },
+  "optWorkloadHint": {
+    "message": "Job-Room fragt nur nach Vollzeit (100 %) oder Teilzeit. Mit bevorzugten 80 % gilt ein Inserat mit 80-100 % als Teilzeit."
+  },
+  "optContact": {
+    "message": "Ohne Kontaktperson «Keine Kontaktperson angegeben» schreiben"
+  },
+  "completed": {
+    "message": "Von dieser Seite ergänzt: $FIELDS$. Bitte prüfen und speichern.",
+    "placeholders": {
+      "fields": {
+        "content": "$1"
+      }
+    }
+  },
+  "mergeAsk": {
+    "message": "Diese beiden Einträge scheinen dasselbe Inserat zu sein:"
+  },
+  "mergeYes": {
+    "message": "Zusammenführen"
+  },
+  "mergeNo": {
+    "message": "Es sind zwei verschiedene Stellen"
+  },
+  "merged": {
+    "message": "Die beiden Einträge sind zusammengeführt."
+  },
+  "mergeFailed": {
+    "message": "Das Zusammenführen ist fehlgeschlagen, es wurde nichts gelöscht. $TEXT$",
+    "placeholders": {
+      "text": {
+        "content": "$1"
+      }
+    }
+  },
+  "mergeSaveFirst": {
+    "message": "Speichern Sie zuerst Ihre Änderungen und führen Sie dann zusammen."
+  },
+  "employerReading": {
+    "message": "Die Seite des Arbeitgebers wird gelesen ($TEXT$)…",
+    "placeholders": {
+      "text": {
+        "content": "$1"
+      }
+    }
+  },
+  "employerRead": {
+    "message": "Von der Seite des Arbeitgebers ergänzt: $TEXT$. Bitte prüfen und speichern.",
+    "placeholders": {
+      "text": {
+        "content": "$1"
+      }
+    }
+  },
+  "employerFailed": {
+    "message": "Die Seite des Arbeitgebers konnte nicht gelesen werden: $TEXT$.",
+    "placeholders": {
+      "text": {
+        "content": "$1"
+      }
+    }
+  },
+  "employerOpen": {
+    "message": "Seite des Arbeitgebers öffnen"
+  },
+  "optEmployer": {
+    "message": "Inserate von der Seite des Arbeitgebers ergänzen"
+  },
+  "optEmployerHint": {
+    "message": "Hat ein Inserat von LinkedIn, Indeed oder einer ähnlichen Website einen Link zum Arbeitgeber, liest die Anwendung diese Seite, sofern die Website es erlaubt."
   }
 }

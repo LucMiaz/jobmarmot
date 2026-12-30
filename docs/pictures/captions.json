@@ -59,6 +59,12 @@
   "it": [["list", "I siti letti ogni giorno. Quattro sono già scelti. Fate clic nella prima colonna per sceglierne altri."], ["next", "Continuate."]],
   "en": [["list", "The sites read every day. Four are already ticked. Click in the first column to tick others."], ["next", "Go on."]]
  },
+ "assistant_jobroom": {
+  "fr": [["workload", "Le taux le plus élevé de l'annonce est proposé. Vous pouvez aussi laisser le champ vide."], ["percent", "Le taux que vous préférez, si vous choisissez la deuxième ligne."], ["contact", "Écrit cette mention quand l'annonce ne nomme personne. Sinon, le champ reste vide."], ["lookup", "Cherche les adresses manquantes, si vous le voulez."], ["next", "Continuez. Tout peut être changé dans le menu Réglages."]],
+  "de": [["workload", "Das höchste Pensum des Inserats ist eingestellt. Sie können das Feld auch leer lassen."], ["percent", "Ihr bevorzugtes Pensum, wenn Sie die zweite Zeile wählen."], ["contact", "Schreibt diesen Vermerk, wenn das Inserat niemanden nennt. Sonst bleibt das Feld leer."], ["lookup", "Sucht fehlende Adressen, wenn Sie es wünschen."], ["next", "Weiter. Alles lässt sich im Menü Einstellungen ändern."]],
+  "it": [["workload", "È proposto il grado più alto dell'annuncio. Potete anche lasciare vuoto il campo."], ["percent", "Il grado che preferite, se scegliete la seconda riga."], ["contact", "Scrive questa dicitura quando l'annuncio non nomina nessuno. Altrimenti il campo resta vuoto."], ["lookup", "Cerca gli indirizzi mancanti, se lo volete."], ["next", "Continuate. Tutto si può cambiare nel menu Impostazioni."]],
+  "en": [["workload", "The highest workload of the post is the default. You can also leave the field empty."], ["percent", "The workload you prefer, if you choose the second line."], ["contact", "Writes this mention when the post names nobody. Otherwise the field stays empty."], ["lookup", "Looks for missing addresses, if you want it."], ["next", "Go on. Everything can be changed in the menu Settings."]]
+ },
  "assistant_browser": {
   "fr": [["firefox", "Cliquez ici si l'extension n'est pas encore dans Firefox."], ["linked", "Si vous lisez « Le navigateur est relié », tout est en ordre."], ["next", "C'est fini."]],
   "de": [["firefox", "Klicken Sie hier, wenn die Erweiterung noch nicht in Firefox ist."], ["linked", "Steht hier «Der Browser ist verbunden», ist alles in Ordnung."], ["next", "Das war alles."]],
@@ -84,10 +90,10 @@
   "en": [["new", "For an application without an online post."], ["filter", "Click a status to see only that one."], ["record", "Click to open it and add a date."]]
  },
  "jobroom": {
-  "fr": [["tab", "Cet onglet apparaît sur job-room.ch."], ["month", "Le mois que vous avez préparé."], ["done", "Un crochet: déjà rempli."], ["next", "Cliquez: le formulaire du site se remplit. Vérifiez et enregistrez sur le site."]],
-  "de": [["tab", "Dieser Tab erscheint auf job-room.ch."], ["month", "Der Monat, den Sie vorbereitet haben."], ["done", "Ein Häkchen: schon ausgefüllt."], ["next", "Klicken Sie: Das Formular der Website wird ausgefüllt. Prüfen und auf der Website speichern."]],
-  "it": [["tab", "Questa scheda appare su job-room.ch."], ["month", "Il mese che avete preparato."], ["done", "Un segno di spunta: già compilato."], ["next", "Fate clic: il modulo del sito si compila. Verificate e salvate sul sito."]],
-  "en": [["tab", "This tab appears on job-room.ch."], ["month", "The month you have prepared."], ["done", "A tick: already filled in."], ["next", "Click: the form of the website is filled in. Check it and save it on the website."]]
+  "fr": [["tab", "Cet onglet apparaît sur job-room.ch."], ["month", "Le mois que vous avez préparé."], ["next", "Cliquez: le formulaire du site se remplit. Vérifiez et enregistrez sur le site."], ["done", "Un crochet: déjà rempli."]],
+  "de": [["tab", "Dieser Tab erscheint auf job-room.ch."], ["month", "Der Monat, den Sie vorbereitet haben."], ["next", "Klicken Sie: Das Formular der Website wird ausgefüllt. Prüfen und auf der Website speichern."], ["done", "Ein Häkchen: schon ausgefüllt."]],
+  "it": [["tab", "Questa scheda appare su job-room.ch."], ["month", "Il mese che avete preparato."], ["next", "Fate clic: il modulo del sito si compila. Verificate e salvate sul sito."], ["done", "Un segno di spunta: già compilato."]],
+  "en": [["tab", "This tab appears on job-room.ch."], ["month", "The month you have prepared."], ["next", "Click: the form of the website is filled in. Check it and save it on the website."], ["done", "A tick: already filled in."]]
  },
  "options": {
   "fr": [["where", "Laissez ce choix."], ["linked", "Vert: l'extension parle avec l'application."], ["test", "Vérifie le lien."], ["colours", "Les couleurs."], ["theme", "Clair, sombre, ou comme l'ordinateur."]],

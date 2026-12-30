@@ -28,13 +28,13 @@ def test_only_the_changed_cells_are_written(xlsx):
     """What was typed in Excel since the window was opened stays."""
     app = rows(xlsx)[0]
     wb = load_workbook(xlsx)
-    wb[SHEET_APPS].cell(row=2, column=4).value = "Mme Dupont"
+    wb[SHEET_APPS].cell(row=2, column=10).value = "Mme Dupont"
     wb.save(xlsx)
     workbook.save_edits(xlsx, [(app, {"description": "=1+1\x0b\nligne", "url": "https://example.org/1"})])
     new, other = rows(xlsx)
     assert (new.contact, new.description, new.url) == ("Mme Dupont", "=1+1\nligne", "https://example.org/1")
     assert other.description == ""
-    cell = load_workbook(xlsx)[SHEET_APPS].cell(row=2, column=14)
+    cell = load_workbook(xlsx)[SHEET_APPS].cell(row=2, column=21)
     assert cell.data_type == "s"  # a text, not a formula
 
 

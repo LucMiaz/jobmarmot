@@ -20,6 +20,9 @@ const TIMEOUT_MS = 20000;
 /** Delay before closing an unused port. */
 const IDLE_MS = 20000;
 
+/** Longest wait for a page of an employer, which the application reads after its robots.txt. */
+const PAGE_TIMEOUT_MS = 45000;
+
 let port = null;
 let nextId = 1;
 let idleTimer = null;
@@ -79,6 +82,29 @@ export function call(cmd, args = {}) {
     }
     clearTimeout(idleTimer);
     idleTimer = setTimeout(close, IDLE_MS);
+  });
+}
+
+/**
+ * Send one command to a program of its own, so that a slow answer does not hold up the others.
+ * @returns {Promise<object>} As call().
+ */
+export function callAlone(cmd, args = {}) {
+  return new Promise((resolve, reject) => {
+    const p = browser.runtime.connectNative(HOST);
+    const timer = setTimeout(() => end(reject, new Error("timeout")), PAGE_TIMEOUT_MS);
+    function end(how, value) {
+      clearTimeout(timer);
+      how(value);
+      p.disconnect();
+    }
+    p.onMessage.addListener((answer) => (answer.ok ? end(resolve, answer)
+      : end(reject, Object.assign(new Error(answer.error), { fromHost: true }))));
+    p.onDisconnect.addListener(() => {
+      clearTimeout(timer);
+      reject(new Error((p.error ?? browser.runtime.lastError)?.message || "disconnected"));
+    });
+    p.postMessage({ id: 1, cmd, ...args });
   });
 }
 

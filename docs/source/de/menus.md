@@ -23,6 +23,9 @@ Schliessen Sie die Excel-Datei, bevor Sie dieses Menü benutzen, denn JobMarmot 
 - **CSV importieren…**: liest die Datei, die die Erweiterung schreibt, oder den Export von ApplyTrack oder Job Tracker.
 - **Aus den Bewerbungsschreiben ergänzen**: füllt leere Felder mit Kontakt, Adresse, Referenz und Datum aus Ihren
   Schreiben.
+- **Von den Websites der Arbeitgeber ergänzen**: sucht den Link, die Referenznummer und die Adresse, die fehlen, zuerst
+  in den gespeicherten Texten und dann auf der Seite des Arbeitgebers. LinkedIn, Indeed und Job-Room werden nicht
+  gelesen: JobMarmot nennt Ihnen die Inserate, die Sie selbst öffnen müssen.
 - **LinkedIn-Beschriebe holen**: liest die öffentliche Seite der LinkedIn-Inserate, die noch keinen Beschrieb haben. Ein
   geschlossenes Inserat bleibt vielleicht ohne.
 
@@ -47,6 +50,8 @@ Schliessen Sie die Excel-Datei, bevor Sie dieses Menü benutzen, denn JobMarmot 
 - **Datenspeicher…**: wo Ihre Daten bleiben, in einer Datenbank (SQLite, MariaDB oder PostgreSQL) oder in CSV-Dateien. Sie
   können jederzeit wechseln. JobMarmot kopiert dann alle Daten und löscht den alten Speicher nicht. Siehe
   [Wo sind meine Daten](storage.md).
+- **Ausfüllen von Job-Room…**: was die Erweiterung auf job-room.ch schreibt, wenn das Inserat es nicht klar sagt, das
+  heisst das Pensum und die Kontaktperson, und ob fehlende Adressen in Zefix und OpenStreetMap gesucht werden. Siehe [JobMarmot benutzen](use.md).
 - **Browser und Erweiterung…**: installiert die Erweiterung und verbindet den Browser.
 - **Unterschrift…**: zeichnet Ihre Unterschrift oder nimmt sie aus einem Bild.
 - **Sprache**: **Français**, **Deutsch**, **Italiano** oder **English**. Das Fenster wechselt sofort. Die Excel-Datei bleibt

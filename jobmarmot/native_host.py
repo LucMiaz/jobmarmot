@@ -21,8 +21,12 @@ Commands
     Every record without its long texts, the latest first.
 ``delete``
     Remove ``uid``.
+``merge``
+    Save ``record``, made of two, and remove ``drop``, the one of them that goes away.
+``employer``
+    What the employer's page adds to ``record``, see :func:`jobmarmot.completion.from_employer`.
 ``jobroom``
-    The month prepared for the Job-Room, see :mod:`jobmarmot.jobroom`.
+    The month prepared for the Job-Room and the choices of the user, see :mod:`jobmarmot.jobroom`.
 ``chat``
     What waits for the chat of an AI, or null, see :mod:`jobmarmot.chatbots`.
 
@@ -39,7 +43,7 @@ import sys
 from logging.handlers import RotatingFileHandler
 from typing import BinaryIO
 
-from . import __version__, chatbots, i18n, jobroom
+from . import __version__, chatbots, completion, i18n, jobroom, sync
 from .config import config_dir, load_config
 from .storage import StoreError, open_store
 
@@ -99,7 +103,11 @@ def write_message(stream: BinaryIO, message: dict) -> None:
 def _summaries() -> dict:
     """The answer to ``list``, shortened if it would exceed the browser's limit."""
     with open_store() as store:
-        records = [{k: v for k, v in r.items() if k not in LONG_FIELDS} for r in store.list()]
+        # The description stays here, so what the Job-Room needs of it is read here too.
+        records = [{**{k: v for k, v in r.items() if k not in LONG_FIELDS},
+                    **({} if r["rate"] or not r["date_applied"] else
+                       {"guessed_rate": jobroom.guess_rate(r["title"], r["description"])})}
+                   for r in store.list()]
     total = len(records)
     size = 0
     for i, rec in enumerate(records):
@@ -152,6 +160,17 @@ def handle(message: dict) -> dict:
             raise ValueError("record manquant")
         with open_store() as store:
             return {"record": store.upsert(message["record"])}
+    if cmd == "merge":
+        record, drop = message.get("record"), message.get("drop")
+        if not isinstance(record, dict) or not isinstance(drop, str) or not drop:
+            raise ValueError("record ou uid manquant")
+        with open_store() as store:
+            return {"record": sync.merge_records(store, record, drop)}
+    if cmd == "employer":
+        if not isinstance(message.get("record"), dict):
+            raise ValueError("record manquant")
+        found, error = completion.from_employer(message["record"])
+        return {"found": found, "error": error}
     if cmd in ("get", "delete"):
         uid = message.get("uid")
         if not isinstance(uid, str) or not uid:

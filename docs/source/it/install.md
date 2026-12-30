@@ -68,7 +68,7 @@ alla **barra degli strumenti**.
 
 ## Passo 5: rispondere alle domande
 
-JobMarmot si apre e pone le sue domande su sette pagine. Se avete dubbi, tenete ciò che è proposto: tutto si può cambiare
+JobMarmot si apre e pone le sue domande su otto pagine. Se avete dubbi, tenete ciò che è proposto: tutto si può cambiare
 più tardi nel menu **Impostazioni**.
 
 ### Pagina 1: la lingua
@@ -103,7 +103,25 @@ i mestieri in tutte le lingue che leggete. Se non volete annunci, lasciate vuoto
 
 ![1: i siti letti ogni giorno, quattro sono scelti. 2: continuate.](images/assistant_sites.png)
 
-### Pagina 7: il browser
+### Pagina 7: Job-Room
+
+![1: il grado di occupazione da scrivere. 2: il vostro grado preferito. 3: la dicitura quando l'annuncio non nomina nessuno. 4: gli indirizzi mancanti. 5: continuate.](images/assistant_jobroom.png)
+
+L'estensione può compilare per voi il modulo di job-room.ch. Il sito chiede se vi siete candidati a tempo pieno o a tempo
+parziale, e la risposta è dedotta dall'annuncio. Avete tre possibilità:
+
+- **il grado più alto** dell'annuncio (proposto all'inizio): 80-100 % diventa «A tempo pieno»;
+- **il vostro grado preferito**: se scrivete 80, lo stesso annuncio diventa «A tempo parziale»;
+- **non compilare** questo campo e rispondere ogni volta voi stessi.
+
+Inoltre, una casella permette di scrivere «Nessuna persona di contatto indicata» quando l'annuncio non nomina nessuno. Senza
+di essa, il campo resta vuoto.
+
+Infine, JobMarmot può cercare gli indirizzi mancanti dei datori di lavoro in **Zefix** (l'indice ufficiale dei registri di
+commercio), oppure in Zefix e poi in **OpenStreetMap**. Senza la vostra scelta non è cercato nulla. Se non usate job-room.ch,
+continuate semplicemente.
+
+### Pagina 8: il browser
 
 ![1: installa l'estensione in Firefox. 2: dice se il browser è collegato. 3: termina.](images/assistant_browser.png)
 
@@ -117,7 +135,7 @@ L'installazione è finita. Leggete ora come [usare JobMarmot](use.md).
 2. Fate doppio clic sul file, poi trascinate `JobMarmot` nella cartella **Applicazioni** *prima* di aprirlo.
 3. Fate doppio clic su JobMarmot. Se macOS rifiuta di aprirlo, scegliete il menu Apple → **Impostazioni di Sistema** →
    **Privacy e sicurezza**, scendete e fate clic su **Apri comunque**.
-4. Rispondete alle domande come nel passo 5. A pagina 7 fate clic su **Installa in Firefox**.
+4. Rispondete alle domande come nel passo 5. A pagina 8 fate clic su **Installa in Firefox**.
 
 ## Su Linux
 

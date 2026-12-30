@@ -27,6 +27,9 @@ Fermez l'Excel avant d'utiliser ce menu, car JobMarmot y écrit.
   Job Tracker.
 - **Compléter depuis les lettres**: remplit les cases vides avec le contact, l'adresse, la
   référence et la date trouvés dans vos lettres.
+- **Compléter depuis les sites des employeurs**: cherche le lien, le numéro de référence et l'adresse
+  qui manquent, dans les textes enregistrés puis sur la page de l'employeur. LinkedIn, Indeed et
+  Job-Room ne sont pas lus: JobMarmot vous donne la liste des annonces à ouvrir vous-même.
 - **Récupérer les descriptions LinkedIn**: lit la page publique des annonces LinkedIn encore
   sans description. Une annonce fermée peut rester sans description.
 
@@ -54,6 +57,10 @@ Fermez l'Excel avant d'utiliser ce menu, car JobMarmot y écrit.
   et vos critères: dans une base de données (SQLite, MariaDB ou PostgreSQL) ou dans des fichiers
   CSV. Vous pouvez changer à tout moment. JobMarmot copie alors toutes les données, sans effacer
   l'ancien stockage. Voir [Où sont mes données](storage.md).
+- **Remplissage de Job-Room…**: ce que l'extension écrit sur job-room.ch quand l'annonce ne le dit pas
+  clairement, c'est-à-dire le taux d'occupation et la personne de contact, et s'il faut chercher les adresses manquantes
+  dans Zefix et OpenStreetMap. Voir
+  [Utiliser JobMarmot](use.md).
 - **Navigateur et extension…**: installe l'extension et relie le navigateur.
 - **Signature…**: dessine votre signature ou la prend d'une image.
 - **Langue**: **Français**, **Deutsch**, **Italiano** ou **English**. La fenêtre change tout de

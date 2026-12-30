@@ -1,0 +1,38 @@
+{
+ "links": [
+  ["https://www.linkedin.com/safety/go/?url=https%3A%2F%2Fcareers.example.org%2Fjob%2F48213%3Futm_source%3Dlinkedin&trk=x", "https://careers.example.org/job/48213"],
+  ["https://www.linkedin.com/jobs/view/externalApply/4100000000?url=https%3A%2F%2Fexample%2Ewd3%2Emyworkdayjobs%2Ecom%2Fext%2Fjob%2FBern%2FTexter_R-12345%3Fsource%3DLinkedIn&urlHash=ab", "https://example.wd3.myworkdayjobs.com/ext/job/Bern/Texter_R-12345"],
+  ["https://boards.greenhouse.io/example/jobs/4567890?gh_src=abc&lang=de", "https://boards.greenhouse.io/example/jobs/4567890?lang=de"],
+  ["https://www.linkedin.com/company/example", ""],
+  ["https://www.linkedin.com/safety/go?url=https%3A%2F%2Fwww.facebook.com%2Fexample", ""],
+  ["https://jobs.sbb.ch/offene-stellen/texter/123", "https://jobs.sbb.ch/offene-stellen/texter/123"],
+  ["mailto:jobs@example.org", ""]
+ ],
+ "urls": [
+  ["https://example.wd3.myworkdayjobs.com/de-CH/ext/job/Bern/Texter_R-12345", "R-12345"],
+  ["https://example.wd3.myworkdayjobs.com/ext/job/Basel/Data-Analyst_JR1012345-1", "JR1012345-1"],
+  ["https://boards.greenhouse.io/example/jobs/4567890", "4567890"],
+  ["https://example.org/careers?gh_jid=4567890", "4567890"],
+  ["https://jobs.smartrecruiters.com/Example/743999912345678-graphic-designer", "743999912345678"],
+  ["https://recruitingapp-2800.umantis.com/Vacancies/512/Description/1", "512"],
+  ["https://career5.successfactors.eu/career?career_ns=job_listing&company=ex&career_job_req_id=48213", "48213"],
+  ["https://jobs.example.org/job/Bern-Texter-3000/987654321/", "987654321"],
+  ["https://jobs.lever.co/example/0a1b2c3d-1234-4567-89ab-0123456789ab", ""],
+  ["https://www.linkedin.com/jobs/view/4100000000", ""],
+  ["https://example.org/news/2026/12345", ""],
+  ["https://example.org/jobs/2026/texter", ""],
+  ["https://example.org/#/jobs?jobId=A-7781", "A-7781"]
+ ],
+ "texts": [
+  ["Taux 80 %\nJob ID: 48213", "48213"],
+  ["Requisition ID R-0012345.", "R-0012345"],
+  ["Référence de l'annonce: JRQ$540-12345", "JRQ$540-12345"],
+  ["Ihre Referenz: AB-1234, Bern", "AB-1234"],
+  ["Stellennummer 48213", "48213"],
+  ["Réf. 2026", ""],
+  ["avec d'excellentes références 12 ans", ""],
+  ["Referenznummer: 12.01.2027", ""],
+  ["We refer to our values. Job no longer available", ""],
+  ["", ""]
+ ]
+}

@@ -70,7 +70,7 @@ JobMarmot, et choisissez **Épingler à la barre d'outils**.
 
 ## Étape 5: répondre aux questions
 
-JobMarmot s'ouvre et pose ses questions sur sept pages. Si vous hésitez, gardez ce qui est proposé:
+JobMarmot s'ouvre et pose ses questions sur huit pages. Si vous hésitez, gardez ce qui est proposé:
 tout peut être changé plus tard dans le menu **Réglages**.
 
 ### Page 1: la langue
@@ -106,7 +106,25 @@ premier champ vide.
 
 ![1: les sites lus chaque jour, quatre sont cochés. 2: continuez.](images/assistant_sites.png)
 
-### Page 7: le navigateur
+### Page 7: Job-Room
+
+![1: le taux d'occupation à écrire. 2: votre taux préféré. 3: la mention quand l'annonce ne nomme personne. 4: les adresses manquantes. 5: continuez.](images/assistant_jobroom.png)
+
+L'extension peut remplir pour vous le formulaire de job-room.ch. Le site demande si vous avez postulé à temps
+plein ou à temps partiel, ce qui est déduit de l'annonce. Vous avez trois possibilités:
+
+- **le taux le plus élevé** de l'annonce (proposé au départ): 80-100 % devient « A plein temps »;
+- **votre taux préféré**: si vous écrivez 80, la même annonce devient « A temps partiel »;
+- **ne pas remplir** ce champ, et répondre vous-même à chaque fois.
+
+En outre, une case permet d'écrire « Pas de personne de contact indiquée » quand l'annonce ne nomme
+personne. Sans elle, le champ reste vide.
+
+Enfin, JobMarmot peut chercher les adresses d'employeurs qui manquent dans **Zefix** (l'index officiel des registres
+du commerce), ou dans Zefix puis dans **OpenStreetMap**. Rien n'est cherché si vous ne le choisissez pas. Si vous
+n'utilisez pas job-room.ch, continuez simplement.
+
+### Page 8: le navigateur
 
 ![1: installe l'extension dans Firefox. 2: dit si le navigateur est relié. 3: termine.](images/assistant_browser.png)
 
@@ -123,7 +141,7 @@ L'installation est terminée. Lisez maintenant comment [utiliser JobMarmot](use.
 3. Double-cliquez sur JobMarmot. Si macOS refuse de l'ouvrir, choisissez le menu Pomme → **Réglages
    Système** → **Confidentialité et sécurité**, descendez jusqu'à *Sécurité* et cliquez sur **Ouvrir quand
    même**.
-4. Répondez aux questions comme à l'étape 5. À la page 7, cliquez sur **Installer dans Firefox**.
+4. Répondez aux questions comme à l'étape 5. À la page 8, cliquez sur **Installer dans Firefox**.
 
 ## Sous Linux
 

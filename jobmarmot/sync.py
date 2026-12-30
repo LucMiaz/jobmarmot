@@ -34,11 +34,12 @@ import json
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import letters
+from . import addresses, letters
 from .i18n import tr
 from .models import (APP_DATES, ATTR_TO_FIELD, EXAMPLE_SOURCE, KEY_TO_HEADER, MAX_UID, SHEET_APPS,
                      Application, application_to_record, canonical_uid, record_to_application)
 from .storage import Store, StoreError
+from .storage.tables import JOBROOM, SETTINGS
 from .workbook import (_write_row, create_workbook, ensure_columns, header_map,
                        load_workbook_data, save_workbook, set_cell)
 
@@ -48,6 +49,9 @@ SHEET_STATE = "_sync"
 #: Line of the hidden sheet that tells which store the values were read from.
 #: No uid starts with an underscore.
 STORE_LINE = "_store"
+
+#: Name of the setting that tells which record took the place of another one, by uid.
+MERGED = "merged"
 
 #: Start of the uids that only the workbook gave: rows made from a cover letter,
 #: and rows typed by hand (see :func:`_row_uid`).
@@ -60,6 +64,7 @@ SYNC_KEYS: tuple[str, ...] = (
     "date", "company", "address", "contact", "phone", "title", "activity", "rate",
     "assigned", "mode", "result", "reason", "url", "description", "at_status", "added",
     "ref", "interview_date", "rejected_date", "hired_date", "notes",
+    *addresses.PARTS, "post_url",
 )
 
 #: Values a row has when nobody chose them. They count as untouched the first
@@ -188,7 +193,7 @@ def _merge_row(ws, row: int, cols: dict[str, int], app: Application,
             continue
         cell = ws.cell(row=row, column=cols[key])
         current, new = _text(cell.value), _text(getattr(app, key))
-        if current == new:
+        if current == new or key == "country" and addresses.country_code(current) == new != "":
             continue
         previous = (seen or {}).get(key)
         if seen is None:
@@ -354,6 +359,111 @@ def _adopt(store: Store, records: dict[str, dict[str, str]], old: str, new: str)
     store.delete(old)
 
 
+def _merged(store: Store) -> dict[str, str]:
+    rows = store.rows(SETTINGS, MERGED)
+    try:
+        found = json.loads(rows[0]["content"]) if rows else {}
+    except ValueError:
+        found = {}
+    return found if isinstance(found, dict) else {}
+
+
+def merge_records(store: Store, record: dict, drop: str) -> dict[str, str]:
+    """Save a record made of two, and remove the other one of them.
+
+    Which one took the place of the other is kept, so that the next synchronisation also removes
+    the second row of the workbook (:func:`_drop_merged`).
+
+    Parameters
+    ----------
+    store : Store
+        The store.
+    record : dict
+        The merged record; its uid is the one of the record that stays.
+    drop : str
+        The uid that goes away.
+
+    Returns
+    -------
+    dict of str to str
+        The record as stored.
+
+    Raises
+    ------
+    ValueError
+        If the record is not valid, or both are the same.
+    StoreError
+        If the store cannot be written. The second record is then still there.
+    """
+    if record.get("uid") == drop:
+        raise ValueError("uid")
+    new = store.upsert(record)
+    # A former merge may have led to the record that goes away now.
+    merged = {old: new["uid"] if to == drop else to for old, to in _merged(store).items()}
+    store.put(SETTINGS, [{"uid": MERGED, "content": json.dumps({**merged, drop: new["uid"]})}])
+    store.delete(drop)
+    # The month prepared for the Job-Room would still offer both.
+    prepared = store.rows(JOBROOM)
+    if any(r["application_uid"] == new["uid"] for r in prepared):
+        store.remove(JOBROOM, [r["uid"] for r in prepared if r["application_uid"] == drop])
+    return new
+
+
+def _delete_row(ws, row: int) -> None:
+    """Delete a row; openpyxl moves the cells, but neither their links nor the heights."""
+    heights = {r: d.height for r, d in ws.row_dimensions.items()}
+    ws.delete_rows(row)
+    for r in range(row, ws.max_row + 2):
+        if r in heights or r + 1 in heights:
+            ws.row_dimensions[r].height = heights.get(r + 1)
+    for line in ws.iter_rows(min_row=row):
+        for cell in line:
+            if cell.hyperlink:
+                cell.hyperlink.ref = cell.coordinate
+
+
+def _drop_merged(ws, existing: list[Application], cols: dict[str, int], merged: dict[str, str],
+                 records: dict[str, dict[str, str]], state: dict[str, dict[str, str]],
+                 report: SyncReport) -> bool:
+    """Remove the rows of the records that were merged into another one.
+
+    A row that the user has changed since the last synchronisation stays, and is reported.
+
+    Returns
+    -------
+    bool
+        Whether the sheet changed.
+    """
+    changed = False
+    for old, new in merged.items():
+        if old in records or new not in records:
+            continue
+        row = next((a for a in existing if a.uid == old), None)
+        if row is None:
+            continue
+        if not any(a.uid == new for a in existing):
+            # The only row of the two now belongs to the record that stays.
+            row.uid = ws.cell(row=row.row, column=cols["uid"]).value = new
+            if old in state:
+                state[new] = state.pop(old)
+            changed = True
+            continue
+        seen = state.get(old)
+        if seen is None or any(key in cols and _fingerprint(_text(getattr(row, key))) != seen.get(key, "")
+                               for key in SYNC_KEYS):
+            report.messages.append(tr(
+                "Ligne {row} ({company}): fusionnée dans l'extension, mais modifiée dans Excel. Elle "
+                "est gardée; supprimez-la si elle est en trop.").format(row=row.row, company=row.company))
+            continue
+        _delete_row(ws, row.row)
+        existing.remove(row)
+        for other in existing:
+            if other.row > row.row:
+                other.row -= 1
+        changed = True
+    return changed
+
+
 def sync_store(path: Path, store: Store, letters_dir: Path | None = None,
                push: bool = True) -> SyncReport:
     """Bring the workbook and the store to the same state.
@@ -389,6 +499,11 @@ def sync_store(path: Path, store: Store, letters_dir: Path | None = None,
     """
     from openpyxl import load_workbook  # slow import, not needed to open the window
     report = SyncReport()
+    if push:
+        try:
+            store.convert()
+        except StoreError:
+            pass  # without the right to write, the fields are made at each reading
     records = {r["uid"]: r for r in store.list()}
     if not records and not (push and Path(path).exists()):
         return report
@@ -403,6 +518,8 @@ def sync_store(path: Path, store: Store, letters_dir: Path | None = None,
     state = _read_state(wb)
     before = json.dumps(state, sort_keys=True)
     known_store = state.pop(STORE_LINE, {}).get("id")
+
+    dropped = push and _drop_merged(ws, existing, cols, _merged(store), records, state, report)
 
     by_key = {}
     for row in existing:
@@ -475,7 +592,7 @@ def sync_store(path: Path, store: Store, letters_dir: Path | None = None,
         state[STORE_LINE] = {"id": _store_id(store)}
     elif known_store:
         state[STORE_LINE] = {"id": known_store}
-    if report.added or report.updated or renamed or json.dumps(state, sort_keys=True) != before:
+    if report.added or report.updated or renamed or dropped or json.dumps(state, sort_keys=True) != before:
         _write_state(wb, state)
         save_workbook(wb, path)
     return report

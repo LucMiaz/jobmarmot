@@ -30,6 +30,7 @@ selenium = pytest.importorskip("selenium")
 from selenium import webdriver  # noqa: E402
 from selenium.webdriver.common.by import By  # noqa: E402
 
+import town_cases  # noqa: E402
 from jobmarmot import __version__, chatbots, firefox, jobroom  # noqa: E402
 from jobmarmot.models import Application  # noqa: E402
 from jobmarmot.storage import open_store  # noqa: E402
@@ -343,7 +344,7 @@ def test_csv_mode_writes_a_file_the_application_reads(ff, record):
 
 def test_the_prepared_month_fills_the_job_room(ff):
     """The popup fills the site's form; saving it is left to the user."""
-    form = "portal.work-efforts.edit-form."
+    form, company = "portal.work-efforts.edit-form.", "home.tools.job-publication.company."
     jobroom.prepare([
         Application(date=dt.date(2026, 12, 3), company="Exemple SA", title="Graphic Designer",
                     address="Rue du Marché 1, 1700 Fribourg", contact="Mme Dupont",
@@ -352,42 +353,67 @@ def test_the_prepared_month_fills_the_job_room(ff):
         Application(date=dt.date(2026, 12, 9), company="Muster AG", title="Buchhändler/in",
                     address="8001 Zürich", mode="téléphone", phone="026 000 00 00",
                     assigned="oui", activity="plein temps", result="entretien"),
+        Application(date=dt.date(2026, 12, 10), company="Beispiel GmbH", title="Texter",
+                    address="Hauptstrasse 5, Postfach 12, 79100 Freiburg, Deutschland",
+                    url="https://www.linkedin.com/jobs/view/1", rate="80-100",
+                    post_url="https://example.org/job/2"),
         Application(date=dt.date(2026, 11, 9), company="Avant", title="Autre mois"),
     ], "2026-12")
     expected = [
-        {f"alv-date-input-{form}date-0": "03.12.2026",
+        {"alv-date-input-portal.global.date-1": "03.12.2026",
          f"alv-checkbox-{form}apply-channel.electronic-0": True,
-         f"alv-input-field-{form}company.name-0": "Exemple SA",
-         f"alv-input-field-{form}company.street-0": "Rue du Marché",
-         f"alv-input-field-{form}company.house-number-0": "1",
+         f"alv-input-field-{company}name-0": "Exemple SA",
+         f"alv-input-field-{company}street-0": "Rue du Marché",
+         f"alv-input-field-{company}house-number-0": "1",
          f"alv-input-field-{form}contact-person-0": "Mme Dupont",
-         f"alv-input-field-{form}contact.email-0": "a@exemple.example",
-         f"alv-input-field-{form}online-form-url-0": "https://example.org/job/1",
-         f"alv-input-field-{form}job-title-0": "Graphic Designer",
+         "alv-input-field-global.contact.email-0": "a@exemple.example",
+         f"alv-input-field-{form}company.online-form-url.label-0": "https://example.org/job/1",
+         "alv-input-field-portal.global.job-title-0": "Graphic Designer",
          "r0": "false", "r1": "PARTTIME", "r2": "REJECTED", "town": "1700 Fribourg",
          f"alv-textarea-{form}rejection-reason-0": "Poste repourvu"},
-        {f"alv-date-input-{form}date-0": "09.12.2026",
+        {"alv-date-input-portal.global.date-1": "09.12.2026",
          f"alv-checkbox-{form}apply-channel.phone-0": True,
-         f"alv-input-field-{form}company.name-0": "Muster AG",
-         "alv-input-field-global.phone-0": "026 000 00 00",
-         f"alv-input-field-{form}job-title-0": "Buchhändler/in",
+         f"alv-input-field-{company}name-0": "Muster AG",
+         "alv-input-field-portal.global.phone-0": "026 000 00 00",
+         "alv-input-field-portal.global.job-title-0": "Buchhändler/in",
          "r0": "true", "r1": "FULLTIME", "r2": "PENDING", "town": "8001 Zürich",
-         f"alv-checkbox-{form}interview-0": True},
+         "alv-checkbox-0": True},
+        {"alv-date-input-portal.global.date-1": "10.12.2026",
+         f"alv-checkbox-{form}apply-channel.electronic-0": True,
+         f"alv-input-field-{company}name-0": "Beispiel GmbH",
+         f"alv-input-field-{company}street-0": "Hauptstrasse",
+         f"alv-input-field-{company}house-number-0": "5",
+         f"alv-input-field-{company}postbox-number-0": "12", "country": "2: DE",
+         f"alv-select-{company}country-0": "2: DE", "zip": "79100", "city": "Freiburg",
+         "alv-input-field-zip1": "79100", "alv-input-field-city1": "Freiburg",
+         f"alv-input-field-{form}company.online-form-url.label-0": "https://example.org/job/2",
+         "alv-input-field-portal.global.job-title-0": "Texter",
+         "r0": "false", "r1": "FULLTIME", "r2": "PENDING"},
     ]
-    for n, (y, values) in enumerate(zip((300, 352), expected)):
+    # What is filled goes last, so the next one is always at the top.
+    for n, values in enumerate(expected):
         ff.visit("work-efforts/create.html", host="www.job-room.ch")
         ff.open_popup()
         ff.shot(f"jobroom-{n}-list")
-        ff.click(1050, y)
-        time.sleep(2)
+        ff.click(1050, 300)
+        time.sleep(3)
         ff.shot(f"jobroom-{n}-filled")
         ff.click_away()
         ff.driver.switch_to.window(ff.main)
         model = ff.driver.execute_script("return window.model")
-        typed = "alv-single-typeahead-postal-code-/-city-0"
-        assert {k: v for k, v in model.items() if k != typed} == values
+        typed = "alv-single-typeahead-npa-/-lieu-0"
+        assert {k: v for k, v in model.items() if k != typed and v} == values
         assert not ff.driver.execute_script("return window.saved")
-    assert len(ff.storage()["jobroom"]) == 2
+    assert len(ff.storage()["jobroom"]) == 3
+
+
+def test_town_and_country(ff):
+    for address, left, values in town_cases.CASES:
+        ff.visit("work-efforts/create.html", host="www.job-room.ch")
+        ff.driver.execute_script(town_cases.script(address))
+        assert wait_for(lambda: ff.driver.execute_script("return !!window.answer"), 20)
+        town_cases.check(ff.driver.execute_script(
+            "return JSON.stringify([window.answer, window.model])"), left, values)
 
 
 def test_the_job_room_without_an_open_form(ff):

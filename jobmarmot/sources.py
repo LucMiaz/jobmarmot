@@ -81,8 +81,15 @@ def fetch(url: str) -> bytes:
     return follow(url)[0]
 
 
-def follow(url: str) -> tuple[bytes, str]:
+def follow(url: str, accept: str = "") -> tuple[bytes, str]:
     """Read an address, and tell where the site led to.
+
+    Parameters
+    ----------
+    url : str
+        The address.
+    accept : str, optional
+        The format wanted, for a site that has several.
 
     Returns
     -------
@@ -100,7 +107,8 @@ def follow(url: str) -> tuple[bytes, str]:
         raise SourceError(tr("Adresse refusée: {url}").format(url=url))
     request = urllib.request.Request(url, headers={
         "User-Agent": USER_AGENT, "Accept-Encoding": "gzip",
-        "Accept-Language": "de-CH,fr-CH;q=0.9,it-CH;q=0.8,en;q=0.7"})
+        "Accept-Language": "de-CH,fr-CH;q=0.9,it-CH;q=0.8,en;q=0.7",
+        **({"Accept": accept} if accept else {})})
     try:
         with urllib.request.urlopen(request, timeout=TIMEOUT) as answer:
             data, url = answer.read(MAX_SIZE + 1), answer.geturl()
@@ -119,10 +127,10 @@ def follow(url: str) -> tuple[bytes, str]:
     return data, url
 
 
-def read_json(url: str):
+def read_json(url: str, accept: str = ""):
     """Read an address that answers with JSON; see :func:`follow`."""
     try:
-        return json.loads(fetch(url))
+        return json.loads(follow(url, accept)[0] if accept else fetch(url))
     except ValueError as exc:
         raise SourceError(tr("la réponse du site n'est pas comprise")) from exc
 
@@ -181,9 +189,15 @@ def job_posting(page: str) -> dict:
             data = json.loads(block, strict=False)  # some hold line breaks in their texts
         except ValueError:
             continue
-        for item in data if isinstance(data, list) else [data]:
-            if isinstance(item, dict) and item.get("@type") == "JobPosting":
+        items = data if isinstance(data, list) else [data]
+        for item in items:
+            if not isinstance(item, dict):
+                continue
+            kind = item.get("@type")
+            if kind == "JobPosting" or isinstance(kind, list) and "JobPosting" in kind:
                 return item
+            if isinstance(item.get("@graph"), list):
+                items.extend(item["@graph"])  # looked at next
     return {}
 
 

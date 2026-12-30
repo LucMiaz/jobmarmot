@@ -87,7 +87,7 @@
     "message": "Assignée par l'ORP"
   },
   "field_url": {
-    "message": "Adresse de l'annonce"
+    "message": "Adresse où l'annonce a été trouvée"
   },
   "field_description": {
     "message": "Description du poste"
@@ -193,7 +193,7 @@
     }
   },
   "openIt": {
-    "message": "Ouvrir cette entrée"
+    "message": "C'est la même: la compléter"
   },
   "anotherJob": {
     "message": "C'est un autre poste"
@@ -632,5 +632,120 @@
   },
   "theme_dark": {
     "message": "Sombre"
+  },
+  "field_street": {
+    "message": "Rue"
+  },
+  "field_house_number": {
+    "message": "Numéro"
+  },
+  "field_po_box": {
+    "message": "Case postale"
+  },
+  "field_postcode": {
+    "message": "NPA"
+  },
+  "field_town": {
+    "message": "Localité"
+  },
+  "field_country": {
+    "message": "Pays"
+  },
+  "field_post_url": {
+    "message": "Annonce chez l'employeur"
+  },
+  "jr_box": {
+    "message": "case postale"
+  },
+  "jr_country": {
+    "message": "pays"
+  },
+  "noContact": {
+    "message": "Pas de personne de contact indiquée"
+  },
+  "optWorkload": {
+    "message": "Taux d'occupation, si l'annonce donne une fourchette (80-100 %)"
+  },
+  "workload_max": {
+    "message": "Le plus élevé"
+  },
+  "workload_preferred": {
+    "message": "Le plus proche du taux que je préfère"
+  },
+  "workload_empty": {
+    "message": "Ne pas remplir ce champ"
+  },
+  "optPercent": {
+    "message": "Taux préféré (%)"
+  },
+  "optWorkloadHint": {
+    "message": "Job-Room demande seulement plein temps (100 %) ou temps partiel. Avec 80 % préférés, une annonce 80-100 % devient temps partiel."
+  },
+  "optContact": {
+    "message": "Sans personne de contact, écrire « Pas de personne de contact indiquée »"
+  },
+  "completed": {
+    "message": "Complété depuis cette page: $FIELDS$. Vérifiez, puis enregistrez.",
+    "placeholders": {
+      "fields": {
+        "content": "$1"
+      }
+    }
+  },
+  "mergeAsk": {
+    "message": "Ces deux entrées semblent être la même annonce:"
+  },
+  "mergeYes": {
+    "message": "Les fusionner"
+  },
+  "mergeNo": {
+    "message": "Ce sont deux postes différents"
+  },
+  "merged": {
+    "message": "Les deux entrées sont fusionnées."
+  },
+  "mergeFailed": {
+    "message": "La fusion a échoué, rien n'a été supprimé. $TEXT$",
+    "placeholders": {
+      "text": {
+        "content": "$1"
+      }
+    }
+  },
+  "mergeSaveFirst": {
+    "message": "Enregistrez d'abord vos changements, puis fusionnez."
+  },
+  "employerReading": {
+    "message": "Lecture de la page de l'employeur ($TEXT$)…",
+    "placeholders": {
+      "text": {
+        "content": "$1"
+      }
+    }
+  },
+  "employerRead": {
+    "message": "Complété depuis la page de l'employeur: $TEXT$. Vérifiez, puis enregistrez.",
+    "placeholders": {
+      "text": {
+        "content": "$1"
+      }
+    }
+  },
+  "employerFailed": {
+    "message": "La page de l'employeur n'a pas pu être lue: $TEXT$.",
+    "placeholders": {
+      "text": {
+        "content": "$1"
+      }
+    }
+  },
+  "employerOpen": {
+    "message": "Ouvrir la page de l'employeur"
+  },
+  "optEmployer": {
+    "message": "Compléter les annonces depuis la page de l'employeur"
+  },
+  "optEmployerHint": {
+    "message": "Si une annonce de LinkedIn, d'Indeed ou d'un site semblable a un lien vers l'employeur, l'application lit cette page, pour autant que le site l'autorise."
   }
 }

@@ -163,6 +163,8 @@ def enrich_from_linkedin(app: Application) -> bool:
                       ("title", "title"), ("address", "location")):
         if not getattr(app, attr) and info.get(key):
             setattr(app, attr, info[key][:32000])
+            if attr == "address":
+                app.locate(app.address)
             changed = True
     if not app.activity:
         emp = info.get("employment", "")

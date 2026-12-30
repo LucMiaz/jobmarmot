@@ -23,7 +23,7 @@ from pathlib import Path
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
-from . import (__version__, browsers, chatbots, config, documents, fonts, form, i18n, importers,
+from . import (__version__, browsers, chatbots, completion, config, documents, fonts, form, i18n, importers,
                jobroom, linkedin, moresites, orppdf, palettes, pdfforms, posts, profiles, settings, signature, sources,
                sync, texts, theme, update, userdata, workbook)
 from .dialogs import MappingWindow, SignatureWindow
@@ -43,6 +43,7 @@ from .models import (
 )
 from .postwindow import PostsPanel
 from .profilepage import ProfilePage
+from .reviewwindow import ReviewWindow
 from .searchpages import SearchPage, SitesPage
 from .storage import StoreError, open_store
 
@@ -72,10 +73,11 @@ SYSTEM_EVERY = 10_000
 
 #: What the assistant asks at the first start, in this order.
 ASSISTANT_PAGES = (settings.LanguagePage, settings.FilesPage, settings.PersonPage,
-                   settings.StoragePage, SearchPage, SitesPage, settings.BrowserPage)
+                   settings.StoragePage, SearchPage, SitesPage, settings.JobRoomPage,
+                   settings.BrowserPage)
 
 #: Pages that change what is in the storage.
-DATA_PAGES = (SearchPage, SitesPage, ProfilePage, LettersPage)
+DATA_PAGES = (SearchPage, SitesPage, ProfilePage, LettersPage, settings.JobRoomPage)
 
 
 class App(tk.Tk):
@@ -135,6 +137,7 @@ class App(tk.Tk):
         self.apps: list[Application] = []
         self._row_apps: dict[str, Application] = {}  # by line of the table
         self._editors: dict[int, EditWindow] = {}  # by row of the workbook
+        self._review: ReviewWindow | None = None
         self._newer: update.Release | None = None  # a version to offer
         self._busy = False
         self._closing = False  # the user has asked to close while a step was running
@@ -203,6 +206,8 @@ class App(tk.Tk):
         entries.add_separator()
         entries.add_command(label=tr("Importer un CSV…"), command=self.import_csv)
         entries.add_command(label=tr("Compléter depuis les lettres"), command=self.scan_letters)
+        entries.add_command(label=tr("Compléter depuis les sites des employeurs"),
+                            command=self.complete_records)
         entries.add_command(label=tr("Récupérer les descriptions LinkedIn"),
                             command=self.fetch_descriptions)
 
@@ -223,7 +228,7 @@ class App(tk.Tk):
 
         entries = menu(mark("Réglages"))
         for page in (settings.PersonPage, settings.FilesPage, settings.StoragePage,
-                     settings.BrowserPage):
+                     settings.JobRoomPage, settings.BrowserPage):
             entries.add_command(label=tr(page.TITLE) + "…",
                                 command=lambda p=page: self.open_settings(p))
         entries.add_command(label=tr("Signature…"), command=self.open_signature)
@@ -342,6 +347,8 @@ class App(tk.Tk):
         self.folder_btn = ttk.Button(gen, text=tr("Ouvrir le dossier"),
                                      command=self.open_documents)
         self.folder_btn.pack(side="left", **pad)
+        ttk.Button(gen, text=tr("Vérifier pour Job-Room…"), command=self.open_review).pack(
+            side="left", **pad)
         ttk.Button(gen, text=tr("Préparer Job-Room"), command=self.prepare_jobroom).pack(
             side="left", **pad
         )
@@ -638,7 +645,7 @@ class App(tk.Tk):
         chosen = self.selected()
         one = len(chosen) == 1
         self.edit_btn.state(["!disabled" if one else "disabled"])
-        self.open_btn.state(["!disabled" if one and chosen[0].url else "disabled"])
+        self.open_btn.state(["!disabled" if one and (chosen[0].post_url or chosen[0].url) else "disabled"])
         for status, button in self.status_btns.items():
             useful = any(status_of(a) != status for a in chosen)
             button.state(["!disabled" if useful else "disabled"])
@@ -667,15 +674,23 @@ class App(tk.Tk):
     def open_link(self):
         """Open the job post of the chosen row."""
         chosen = self.selected()
-        if chosen and chosen[0].url:
-            webbrowser.open(chosen[0].url)
+        if chosen:
+            self.open_post(chosen[0])
+
+    def open_post(self, a: Application):
+        """Open a post, at the employer if its address there is known."""
+        if a.post_url or a.url:
+            webbrowser.open(a.post_url or a.url)
 
     def edit_selected(self):
         """Open the chosen application in a window of its own."""
         chosen = self.selected()
         if len(chosen) != 1:
             return
-        a = chosen[0]
+        self.edit(chosen[0])
+
+    def edit(self, a: Application):
+        """Open an application in a window of its own."""
         window = self._editors.get(a.row)
         if window and window.winfo_exists():
             window.lift()
@@ -960,6 +975,7 @@ class App(tk.Tk):
             self.month.set(months[0])
         self.refresh_table()
         self._refresh_posts()
+        self.refresh_review()
 
     def refresh_table(self):
         """Show the applications of the selected month; the choice is kept."""
@@ -1174,6 +1190,31 @@ class App(tk.Tk):
                                                  "activity", "rate"))
             self.say(tr("{n} description(s) enregistrée(s).").format(n=len(done)))
         self._run(tr("Descriptions LinkedIn"), work, lambda _: self.reload())
+
+    def complete_records(self):
+        """Complete what is saved from the employers' own sites, see :mod:`jobmarmot.completion`."""
+        path, folder = self.path(), self._letters_folder()
+        lookup = self.jobroom_options()["lookup"]
+
+        def work():
+            try:
+                with open_store() as store:
+                    # First, so that the rows of the workbook are in the storage as well.
+                    sync.sync_store(path, store, folder)
+                    changed, waiting = completion.complete(store, self.say, lookup)
+                    if changed:
+                        sync.sync_store(path, store, folder)
+            except StoreError as exc:
+                self.say(tr("Base de données inaccessible. {error}").format(error=exc))
+                return
+            self.say(tr("{n} postulation(s) ou annonce(s) complétée(s).").format(n=changed))
+            if waiting:
+                self.say(tr("{n} ne sont connues que par LinkedIn, Indeed ou un autre site d'emploi, "
+                            "que JobMarmot ne lit pas. Ouvrez l'annonce, puis cliquez sur le bouton "
+                            "JobMarmot du navigateur:").format(n=len(waiting)))
+                for r in waiting[:30]:
+                    self.say(f"  {r['company'] or '?'} — {r['title']}: {r['url']}")
+        self._run(tr("Compléter depuis les sites des employeurs"), work, lambda _: self.reload())
 
     # ----------------------------------------------------------- new posts
     def matches(self) -> list[posts.Match]:
@@ -1630,6 +1671,23 @@ class App(tk.Tk):
                 open_path(files[0])
         self._run(f"{document.label}, {m}", work, done)
 
+    def jobroom_options(self) -> dict:
+        """What the user wants written in the Job-Room, see :data:`jobmarmot.jobroom.DEFAULTS`."""
+        return jobroom.options(self.cfg.get("jobroom"))
+
+    def open_review(self):
+        """Show what the applications lack for the Job-Room."""
+        if self._review and self._review.winfo_exists():
+            self._review.lift()
+            self._review.focus_set()
+        else:
+            self._review = ReviewWindow(self)
+
+    def refresh_review(self):
+        """Show the current applications in the window of :meth:`open_review`, if it is open."""
+        if self._review and self._review.winfo_exists():
+            self._review.refresh()
+
     def prepare_jobroom(self):
         """Hand the selected month to the extension, for the site of the ORP."""
         if not self.month.get():
@@ -1638,6 +1696,8 @@ class App(tk.Tk):
             )
             return
         apps, month = self.apps, self.month.get()
+        chosen = self.jobroom_options()
+        lacking = sum(bool(jobroom.gaps(a, chosen)[0]) for a in workbook.apps_for_month(apps, month))
 
         def done(n):
             self.say(
@@ -1647,6 +1707,9 @@ class App(tk.Tk):
                     "mois, puis « Saisir », et cliquez sur le bouton JobMarmot."
                 ).format(n=n, month=month)
             )
+            if lacking:
+                self.say(tr("Attention: il manque des données obligatoires à {n} d'entre elles "
+                            "(« Vérifier pour Job-Room… »).").format(n=lacking))
             if not browsers.is_registered():
                 self.say(tr("Attention: le navigateur n'est pas encore relié "
                          "(« Réglages », « Navigateur et extension… »)."))

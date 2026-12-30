@@ -87,7 +87,7 @@
     "message": "Assigned by the ORP"
   },
   "field_url": {
-    "message": "Address of the post"
+    "message": "Address where the post was found"
   },
   "field_description": {
     "message": "Job description"
@@ -193,7 +193,7 @@
     }
   },
   "openIt": {
-    "message": "Open that entry"
+    "message": "It is the same: complete it"
   },
   "anotherJob": {
     "message": "It's another job"
@@ -632,5 +632,120 @@
   },
   "theme_dark": {
     "message": "Dark"
+  },
+  "field_street": {
+    "message": "Street"
+  },
+  "field_house_number": {
+    "message": "House number"
+  },
+  "field_po_box": {
+    "message": "PO box"
+  },
+  "field_postcode": {
+    "message": "Postcode"
+  },
+  "field_town": {
+    "message": "Town"
+  },
+  "field_country": {
+    "message": "Country"
+  },
+  "field_post_url": {
+    "message": "Post at the employer"
+  },
+  "jr_box": {
+    "message": "PO box"
+  },
+  "jr_country": {
+    "message": "country"
+  },
+  "noContact": {
+    "message": "No contact person given"
+  },
+  "optWorkload": {
+    "message": "Workload, if the post gives a range (80-100%)"
+  },
+  "workload_max": {
+    "message": "The highest"
+  },
+  "workload_preferred": {
+    "message": "The closest to the one I prefer"
+  },
+  "workload_empty": {
+    "message": "Do not fill in this field"
+  },
+  "optPercent": {
+    "message": "Preferred workload (%)"
+  },
+  "optWorkloadHint": {
+    "message": "The Job-Room only asks for full time (100%) or part time. With 80% preferred, a post of 80-100% becomes part time."
+  },
+  "optContact": {
+    "message": "Without a contact person, write “No contact person given”"
+  },
+  "completed": {
+    "message": "Completed from this page: $FIELDS$. Please check, then save.",
+    "placeholders": {
+      "fields": {
+        "content": "$1"
+      }
+    }
+  },
+  "mergeAsk": {
+    "message": "These two entries seem to be the same job post:"
+  },
+  "mergeYes": {
+    "message": "Merge them"
+  },
+  "mergeNo": {
+    "message": "They are two different jobs"
+  },
+  "merged": {
+    "message": "The two entries are merged."
+  },
+  "mergeFailed": {
+    "message": "Merging failed, nothing was deleted. $TEXT$",
+    "placeholders": {
+      "text": {
+        "content": "$1"
+      }
+    }
+  },
+  "mergeSaveFirst": {
+    "message": "Save your changes first, then merge."
+  },
+  "employerReading": {
+    "message": "Reading the employer's page ($TEXT$)…",
+    "placeholders": {
+      "text": {
+        "content": "$1"
+      }
+    }
+  },
+  "employerRead": {
+    "message": "Completed from the employer's page: $TEXT$. Please check, then save.",
+    "placeholders": {
+      "text": {
+        "content": "$1"
+      }
+    }
+  },
+  "employerFailed": {
+    "message": "The employer's page could not be read: $TEXT$.",
+    "placeholders": {
+      "text": {
+        "content": "$1"
+      }
+    }
+  },
+  "employerOpen": {
+    "message": "Open the employer's page"
+  },
+  "optEmployer": {
+    "message": "Complete posts from the employer's page"
+  },
+  "optEmployerHint": {
+    "message": "If a post of LinkedIn, Indeed or a similar site has a link to the employer, the application reads that page, provided that the site allows it."
   }
 }

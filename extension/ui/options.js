@@ -108,6 +108,20 @@ async function start() {
   }
   $("auto-csv").addEventListener("change", () =>
     send("settings:set", { values: { autoCsv: $("auto-csv").checked } }));
+  $("read-employer").checked = settings.readEmployer;
+  $("read-employer").addEventListener("change", () =>
+    send("settings:set", { values: { readEmployer: $("read-employer").checked } }));
+  $("jr-workload").value = settings.jrWorkload;
+  $("jr-percent").value = settings.jrPercent;
+  $("jr-contact").checked = settings.jrContact;
+  const keep = () => {
+    $("jr-percent").disabled = $("jr-workload").value !== "preferred";
+    const percent = Math.round(Number($("jr-percent").value));
+    return send("settings:set", { values: { jrWorkload: $("jr-workload").value,
+      ...(percent >= 10 && percent <= 100 ? { jrPercent: percent } : {}), jrContact: $("jr-contact").checked } });
+  };
+  $("jr-percent").disabled = settings.jrWorkload !== "preferred";
+  for (const id of ["jr-workload", "jr-percent", "jr-contact"]) $(id).addEventListener("change", keep);
   $("test").addEventListener("click", () => test());
   $("export").addEventListener("click", async () => {
     try {

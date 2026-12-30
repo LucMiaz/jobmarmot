@@ -65,7 +65,7 @@ piece, then the cogwheel next to JobMarmot, and choose **Pin to Toolbar**.
 
 ## Step 5: answer the questions
 
-JobMarmot opens and asks its questions on seven pages. If you hesitate, keep what is proposed: everything can be changed later in
+JobMarmot opens and asks its questions on eight pages. If you hesitate, keep what is proposed: everything can be changed later in
 the menu **Settings**.
 
 ### Page 1: the language
@@ -100,7 +100,23 @@ read. If you do not want this, leave the first field empty.
 
 ![1: the sites read every day, four are ticked. 2: go on.](images/assistant_sites.png)
 
-### Page 7: the browser
+### Page 7: Job-Room
+
+![1: the workload to write. 2: the workload you prefer. 3: the mention when the post names nobody. 4: missing addresses. 5: go on.](images/assistant_jobroom.png)
+
+The extension can fill the form of job-room.ch for you. The website asks whether you applied for a full-time or a part-time job, which
+is inferred from the post. You have three possibilities:
+
+- **the highest workload** of the post (the default): 80-100 % becomes full-time;
+- **the workload you prefer**: if you write 80, the same post becomes part-time;
+- **leave the field empty**, and answer yourself each time.
+
+In addition, a box allows JobMarmot to write "No contact person given" when the post names nobody. Without it, the field stays empty.
+
+Finally, JobMarmot can look for the missing addresses of employers in **Zefix** (the official index of the Swiss commercial registers), or in
+Zefix and then in **OpenStreetMap**. Nothing is looked for unless you choose it. If you do not use job-room.ch, simply go on.
+
+### Page 8: the browser
 
 ![1: installs the extension in Firefox. 2: says whether the browser is linked. 3: ends.](images/assistant_browser.png)
 
@@ -114,7 +130,7 @@ The installation is finished. Now read how to [use JobMarmot](use.md).
 2. Double-click the file, then drag `JobMarmot` into the folder **Applications** *before* you open it.
 3. Double-click JobMarmot. If macOS refuses to open it, choose the Apple menu → **System Settings** → **Privacy & Security**, scroll
    down and click **Open Anyway**.
-4. Answer the questions as in step 5. On page 7, click **Install in Firefox**.
+4. Answer the questions as in step 5. On page 8, click **Install in Firefox**.
 
 ## On Linux
 

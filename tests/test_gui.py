@@ -594,11 +594,15 @@ def test_assistant_asks_everything_at_the_first_start(first_start, tmp_path, rec
         assistant.page.tree.selection_set(key)
         assistant.page.toggle()
     go_on(6)
+    assert isinstance(assistant.page, settings.JobRoomPage)
+    assistant.page.workload.set("empty")
+    go_on(7)
     assistant.save()
     assert run_until(app, lambda: app.apps and not app._busy)
     assert not assistant.winfo_exists()
     saved = config.load_config()
     assert (saved["language"], saved["canton"], saved["assistant"]) == ("de", "BE", "done")
+    assert app.jobroom_options()["workload"] == "empty"
     assert app.chosen().key == "orp:de" and app.name.get() == "Muster Anna"
     assert run_until(app, lambda: searched and not app.searching)
     assert [(s.words, s.off, s.on) for s in searched] == [
@@ -1173,3 +1177,51 @@ def test_sections_of_a_description_are_coloured(window):
     assert text.get(*text.tag_ranges("head-profile")) == "Votre profil\n"
     assert not text.edit_modified()
     editor.destroy()
+
+
+def test_choices_for_the_job_room_are_kept(window):
+    choose_first(window)
+    dialog = open_page(window, settings.JobRoomPage)
+    page = dialog.page
+    assert page.box.instate(["disabled"])  # the highest rate, for a start
+    page.workload.set("preferred")
+    page._show_percent()
+    page.percent.set("abc")
+    dialog.save()
+    assert "10" in dialog.message.cget("text")
+    page.percent.set("60")
+    page.contact.set(True)
+    page.lookup.set("both")
+    dialog.save()
+    assert closed(window, dialog)
+    window.keeper.flush()
+    assert jobroom.prepared()["options"] == {
+        "workload": "preferred", "percent": 60, "contact": "Pas de personne de contact indiquée"}
+    assert window.jobroom_options()["lookup"] == "both"  # for the application alone
+
+
+def test_review_lists_what_the_job_room_would_ask_for(window):
+    app = choose_first(window)
+    window.save_edits([(app, {"mode": "lettre", "address": "", "street": "", "house_number": "",
+                              "po_box": "", "postcode": "", "town": "", "country": ""})])
+    assert run_until(window, lambda: not window.apps[-1].town and not window._busy)
+    window.open_review()
+    review = window._review
+    [row] = review.tree.get_children()
+    assert "NPA" in review.tree.set(row, "required")
+    review.tree.selection_set(row)
+    review.edit()
+    window.update()
+    editor = window._editors[window.apps[-1].row]
+    for key, value in {"street": "Marktgasse", "house_number": "1", "postcode": "3011",
+                       "town": "Bern", "country": "Atlantis"}.items():
+        editor.vars[key].set(value)
+    editor.save()
+    assert "Atlantis" in editor.message.cget("text")
+    editor.vars["country"].set("Suisse")
+    editor.save()
+    # The window follows the change, and the line of the forms is made from the fields.
+    assert run_until(window, lambda: not any(
+        "NPA" in review.tree.set(r, "required") for r in review.tree.get_children()))
+    assert window.apps[-1].address == "Marktgasse 1, 3011 Bern"
+    assert run_until(window, lambda: stored()["postcode"] == "3011")

@@ -1,19 +1,22 @@
 <!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Preuves de recherches personnelles d'emploi</title></head><body>
-<!-- Imitation of the form of the Job-Room: same ids, invented content. -->
+<!-- Imitation of the form of the Job-Room: ids of December 2026, invented content. The address behaves as in
+     the source of the site published in 2019: a list to pick from in Switzerland, two plain fields elsewhere. -->
 <h1>Saisir</h1>
 <form id="f" onsubmit="return false">
-<p><label>Date <input id="alv-date-input-portal.work-efforts.edit-form.date-0"></label></p>
+<p><label>Date <input id="alv-date-input-portal.global.date-1"></label></p>
 <p id="modes"></p>
-<p><label>Entreprise <input id="alv-input-field-portal.work-efforts.edit-form.company.name-0"></label></p>
-<p><label>Rue <input id="alv-input-field-portal.work-efforts.edit-form.company.street-0"></label>
-<label>No <input id="alv-input-field-portal.work-efforts.edit-form.company.house-number-0"></label></p>
-<p><label>NPA / Localité <input id="alv-single-typeahead-postal-code-/-city-0" autocomplete="off"></label><span id="list"></span></p>
+<p><label>Entreprise <input id="alv-input-field-home.tools.job-publication.company.name-0"></label></p>
+<p><label>Rue <input id="alv-input-field-home.tools.job-publication.company.street-0"></label>
+<label>No <input maxlength="10" id="alv-input-field-home.tools.job-publication.company.house-number-0"></label></p>
+<p><input maxlength="6" id="alv-input-field-home.tools.job-publication.company.postbox-number-0"><label for="alv-input-field-home.tools.job-publication.company.postbox-number-0">Case postale</label></p>
+<p id="place"></p><span id="list"></span>
+<p><select id="alv-select-home.tools.job-publication.company.country-0"><option value="0: CH" selected>Suisse</option><option value="1: LI">Liechtenstein</option><option value="2: DE">Allemagne</option><option value="3: FR">France</option></select></p>
 <p><label>Personne <input id="alv-input-field-portal.work-efforts.edit-form.contact-person-0"></label></p>
 <p id="online"></p>
-<p><label>Poste <input id="alv-input-field-portal.work-efforts.edit-form.job-title-0"></label></p>
+<p><label>Poste <input id="alv-input-field-portal.global.job-title-0"></label></p>
 <p><label>Non <input type="radio" name="r0" id="alv-radio-button-0-false"></label><label>Oui <input type="radio" name="r0" id="alv-radio-button-0-true"></label></p>
-<p><label>Plein temps <input type="radio" name="r1" id="alv-radio-button-1-FULLTIME"></label><label>Temps partiel <input type="radio" name="r1" id="alv-radio-button-1-PARTTIME"></label></p>
-<p><label>Entretien <input type="checkbox" id="alv-checkbox-portal.work-efforts.edit-form.interview-0"></label></p>
+<p><label>A plein temps <input type="radio" name="r1" id="alv-radio-button-1-FULLTIME"></label><label>A temps partiel <input type="radio" name="r1" id="alv-radio-button-1-PARTTIME"></label></p>
+<p><label>Entretien d'embauche <input type="checkbox" id="alv-checkbox-0"></label></p>
 <p><label>En suspens <input type="radio" name="r2" id="alv-radio-button-2-PENDING"></label><label>Engagement <input type="radio" name="r2" id="alv-radio-button-2-EMPLOYED"></label><label>Négatif <input type="radio" name="r2" id="alv-radio-button-2-REJECTED"></label></p>
 <p id="why"></p>
 <button id="save">Enregistrer</button></form>
@@ -30,17 +33,38 @@ document.addEventListener("change", (e) => {
 for (const m of ["electronic", "mail", "personal", "phone"]) $("modes").insertAdjacentHTML("beforeend", `<label>${m} <input type="checkbox" id="alv-checkbox-${form}apply-channel.${m}-0"></label>`);
 // These fields appear a moment after the choice they depend on.
 document.addEventListener("click", (e) => {
-  if (e.target.id?.includes("apply-channel.electronic")) setTimeout(() => { $("online").innerHTML = `<label>E-mail <input id="alv-input-field-${form}contact.email-0"></label><label>Lien <input id="alv-input-field-${form}online-form-url-0"></label>`; }, 150);
-  if (e.target.id?.includes("apply-channel.phone")) setTimeout(() => { $("online").innerHTML = `<label>Téléphone <input id="alv-input-field-global.phone-0"></label>`; }, 150);
+  if (e.target.id?.includes("apply-channel.electronic")) setTimeout(() => { $("online").innerHTML = `<label>E-mail <input id="alv-input-field-global.contact.email-0"></label><label>Lien <input id="alv-input-field-${form}company.online-form-url.label-0"></label>`; }, 150);
+  if (e.target.id?.includes("apply-channel.phone")) setTimeout(() => { $("online").innerHTML = `<label>Téléphone <input id="alv-input-field-portal.global.phone-0"></label>`; }, 150);
   if (e.target.id?.endsWith("REJECTED")) setTimeout(() => { $("why").innerHTML = `<label>Motif <textarea id="alv-textarea-${form}rejection-reason-0"></textarea></label>`; }, 150);
 });
 // A town only counts once it was picked from the list.
-const town = $("alv-single-typeahead-postal-code-/-city-0"), towns = ["1700 Fribourg", "7000 Chur", "8000 Zürich", "8001 Zürich", "8001 Zurich-Flughafen"];
+const towns = ["1700 Fribourg", "1723 Marly", "2502 Biel/Bienne", "3000 Bern", "7000 Chur", "8000 Zürich", "8001 Zürich", "8001 Zurich-Flughafen",
+  "1262 Eysins", "1262 Eysins-Dessus", "5033 Buchs AG", "9470 Buchs SG"];
+const country = document.querySelector("select");
+let n = 0, last = 0;
+function place() {
+  const swiss = country.value.includes("CH");
+  model.town = model.zip = model.city = "";
+  $("list").innerHTML = "";
+  $("place").innerHTML = swiss
+    ? `<input id="alv-single-typeahead-npa-/-lieu-${n}" autocomplete="off"><label for="alv-single-typeahead-npa-/-lieu-${n}">NPA / Lieu</label>`
+    : `<input maxlength="12" id="alv-input-field-zip${n}"><label for="alv-input-field-zip${n}">NPA</label><input id="alv-input-field-city${n}"><label for="alv-input-field-city${n}">Localité</label>`;
+  if (swiss) search($("place").firstChild);
+  else [...$("place").querySelectorAll("input")].forEach((el, i) => el.addEventListener("input", () => { model[i ? "city" : "zip"] = el.value; }));
+  n++;
+}
+country.addEventListener("change", () => { model.country = country.value; setTimeout(place, 100); });
+const search = (town) => {
 town.addEventListener("blur", () => { $("list").innerHTML = ""; });
-town.addEventListener("input", () => setTimeout(() => {
+// Asked 200 ms after the last key, and answered by the server later.
+town.addEventListener("input", () => { model.town = ""; $("list").innerHTML = ""; const mine = ++last; setTimeout(() => {
+  if (mine !== last || town.value.length < 2) return;
   const hits = towns.filter((x) => x.toLowerCase().includes(town.value.toLowerCase()));
+  if (!hits.length) return;
   $("list").innerHTML = `<ngb-typeahead-window role="listbox">${hits.map((x) => `<button type="button" class="dropdown-item" role="option">${x}</button>`).join("")}</ngb-typeahead-window>`;
   for (const b of $("list").querySelectorAll("button")) b.onclick = () => { town.value = b.textContent; model.town = b.textContent; $("list").innerHTML = ""; };
-}, 200));
+}, 200 + 700); });
+};
+place();
 $("save").onclick = () => { window.saved = true; };
 </script></body></html>

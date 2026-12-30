@@ -1,15 +1,17 @@
 """Records reach the workbook, and the user's own edits survive."""
 
 import datetime as dt
+import json
 
 import pytest
 from openpyxl import load_workbook
 
-from jobmarmot import form, workbook
+from jobmarmot import form, jobroom, workbook
 from jobmarmot.models import SHEET_APPS, Application, change_status, status_of
 from jobmarmot.storage import StoreError
 from jobmarmot.storage.sql import SQLiteStore
-from jobmarmot.sync import SHEET_STATE, STORE_LINE, sync_store
+from jobmarmot.storage.tables import JOBROOM, SETTINGS
+from jobmarmot.sync import SHEET_STATE, STORE_LINE, merge_records, sync_store
 
 
 @pytest.fixture
@@ -244,7 +246,7 @@ def test_letter_dates_a_post_and_the_date_stays(store, xlsx, record, tmp_path):
 def test_formula_in_a_title_stays_text(store, xlsx, record):
     store.upsert({**record, "title": '=HYPERLINK("http://x")'})
     sync_store(xlsx, store)
-    assert load_workbook(xlsx)[SHEET_APPS]["F2"].data_type == "s"
+    assert load_workbook(xlsx)[SHEET_APPS]["L2"].data_type == "s"
 
 
 def test_form_is_filled(store, xlsx, record, tmp_path):
@@ -301,3 +303,65 @@ def test_changes_made_in_the_window_reach_the_extension(store, xlsx, record):
         assert store.get(uid)["date_hired"] == ("2026-12-20" if status == "hired" else "")
         assert (store.get(uid)["reason"] == "Candidature retirée") == (status == "withdrawn")
         assert sync_store(xlsx, store).sent == 0
+
+
+def two_posts(store, record):
+    """The same job, applied to once but saved from two sites; a third one comes after."""
+    here = store.upsert({**record, "uid": "li:1", "url": "https://www.linkedin.com/jobs/view/1/"})
+    there = store.upsert({**record, "uid": "url:exemple.example/job/7", "url": "https://exemple.example/job/7"})
+    store.upsert({**record, "uid": "li:9", "url": "https://www.linkedin.com/jobs/view/9/",
+                  "title": "Autre poste", "ref": "", "date_applied": "2026-12-20"})
+    return here, there
+
+
+def test_merged_records_leave_one_row(store, xlsx, record):
+    here, there = two_posts(store, record)
+    sync_store(xlsx, store)
+    assert len(rows(xlsx)) == 3
+    merge_records(store, {**here, "post_url": there["url"]}, there["uid"])
+    sync_store(xlsx, store)
+    assert [r["uid"] for r in store.list()].count(there["uid"]) == 0
+    left = rows(xlsx)
+    assert {a.uid for a in left} == {"li:1", "li:9"}
+    assert [a.row for a in left] == [2, 3]
+    assert next(a for a in left if a.uid == "li:1").post_url == there["url"]
+    ws = load_workbook(xlsx)[SHEET_APPS]
+    links = {c.coordinate: c.hyperlink.target for line in ws.iter_rows(min_row=2) for c in line if c.hyperlink}
+    assert all(ws[place].value == target for place, target in links.items()) and len(links) == 3
+    before = xlsx.stat().st_mtime_ns
+    report = sync_store(xlsx, store)
+    assert xlsx.stat().st_mtime_ns == before and not report.sent
+    assert len(store.list()) == 2
+
+
+def test_merged_row_changed_in_excel_is_kept(store, xlsx, record):
+    here, there = two_posts(store, record)
+    sync_store(xlsx, store)
+    row = next(a.row for a in rows(xlsx) if a.uid == there["uid"])
+    edit(xlsx, "Notes", "à garder", row)
+    merge_records(store, here, there["uid"])
+    report = sync_store(xlsx, store)
+    assert len(rows(xlsx)) == 3
+    assert any("fusionnée" in m for m in report.messages)
+
+
+def test_row_follows_the_record_that_stays(store, xlsx, record):
+    here, there = two_posts(store, record)
+    store.delete(there["uid"])
+    sync_store(xlsx, store)
+    store.upsert(there)
+    merge_records(store, there, here["uid"])
+    sync_store(xlsx, store)
+    assert {a.uid for a in rows(xlsx)} == {there["uid"], "li:9"}
+    assert len(store.list()) == 2
+
+
+def test_merge_updates_the_prepared_month_and_former_merges(store, record):
+    here, there = two_posts(store, record)
+    third = store.upsert({**record, "uid": "li:3", "url": "https://www.linkedin.com/jobs/view/3/"})
+    store.put(JOBROOM, jobroom.rows("2026-12", [{"uid": here["uid"]}, {"uid": there["uid"]}]))
+    merge_records(store, there, third["uid"])
+    merge_records(store, here, there["uid"])
+    assert [r["application_uid"] for r in store.rows(JOBROOM)] == ["li:1"]
+    assert json.loads(store.rows(SETTINGS, "merged")[0]["content"]) == {
+        "li:3": "li:1", there["uid"]: "li:1"}

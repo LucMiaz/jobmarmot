@@ -720,16 +720,18 @@ def fill_from_letter(app, letter: CoverLetter) -> list[str]:
             changed.append(attr)
 
     if is_junk_location(app.address):
-        app.address = ""
+        app.locate("")
     # A LinkedIn-style location ("Chur, Graubünden, Switzerland", "Chur") has
     # no postcode; the letter's postal address is better for the ORP form.
     # Addresses typed by hand nearly always carry a postcode, so they stay.
     if app.address and not re.search(r"\d{4}", app.address) and _POSTCODE.search(
             letter.address.split(", ")[-1] if letter.address else ""):
-        app.address = ""
+        app.locate("")
     put("date", letter.date)
     put("contact", letter.contact)
-    put("address", letter.address)
+    if letter.address and not app.address:
+        app.locate(letter.address)
+        changed.append("address")
     put("ref", letter.ref)
     put("letter", letter.path.name)
     put("company", letter.company)

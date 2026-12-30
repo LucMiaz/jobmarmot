@@ -55,6 +55,18 @@
 
         <details id="more" data-kind="offer">
           <summary data-i18n="details"></summary>
+          <div class="pair address">
+            <div data-field="street"></div>
+            <div data-field="house_number"></div>
+          </div>
+          <div class="pair">
+            <div data-field="po_box"></div>
+            <div data-field="postcode"></div>
+          </div>
+          <div class="pair">
+            <div data-field="town"></div>
+            <div data-field="country"></div>
+          </div>
           <div data-field="contact"></div>
           <div data-field="contact_info"></div>
           <div class="pair">
@@ -66,6 +78,7 @@
             <div data-field="assigned"></div>
           </div>
           <div data-field="url"></div>
+          <div data-field="post_url"></div>
         </details>
 
         <fieldset data-kind="apply">
@@ -81,6 +94,7 @@
         <input id="search" type="search" class="grow" data-i18n-placeholder="search" data-i18n-label="search">
         <button type="button" id="new" data-i18n="addManually"></button>
       </div>
+      <div id="pairs" aria-live="polite"></div>
       <div id="filters" class="chips" role="group"></div>
       <p id="list-state" class="hint"></p>
       <ul id="records" class="entries"></ul>
@@ -108,6 +122,8 @@
       <button type="button" id="chat-again" data-i18n="chatAgain"></button>
     </section>
   </main>
+
+  <div id="employer" aria-live="polite" hidden></div>
 
   <footer id="actions" hidden>
     <span id="draft-state" class="hint grow" role="status"></span>

@@ -3,6 +3,35 @@
 All notable changes to JobMarmot are listed here, newest first. Versions
 follow [semantic versioning](https://semver.org/).
 
+## 1.16 (2026-12-30)
+
+### Added
+- **Check for the Job-Room…** lists the applications that lack data for the Job-Room, for a month or for all.
+- The extension answers the question of the Job-Room about the workload, which is inferred from the post. By
+  default, the highest one is taken. **Settings → Filling in the Job-Room…** and the set-up assistant allow you
+  to prefer a percentage or to leave the field empty.
+- The same page has an option to write "No contact person given" when the post names nobody.
+- The address of an employer is kept in separate fields: street, number, PO box, postcode, town and
+  country. Existing applications are converted at the first synchronisation, and the Excel file gets the new columns.
+- The link of the employer's post is kept beside the one of the job site, and is the one reported on the
+  Job-Room. On LinkedIn, the extension takes it from the button to apply, as well as the number of the post if
+  the link holds one.
+- On the page of an employer, the extension offers to complete an application saved from a job site.
+- **Import → Complete from the employers' sites** looks for missing links, reference numbers and addresses, and lists
+  the posts of LinkedIn and Indeed that you have to open yourself.
+- When a post is added from LinkedIn, Indeed or a similar site, the application reads the page of the employer it links to, if
+  that site allows it, and completes the reference, address, contact person and description. The settings of the extension turn this off.
+- The extension asks whether two similar entries, e.g. one from LinkedIn and one from the employer's site, are the
+  same job, and merges them. The second row also leaves the Excel file.
+- **Import → Complete from the employers' sites** can look for missing addresses in Zefix, or in Zefix and OpenStreetMap. This is off by default, and is
+  chosen in the set-up assistant or under **Settings → Filling in the Job-Room…**.
+
+### Changed
+- In the tab *Job-Room* of the extension, the chosen month is kept when the window closes, and the applications already
+  filled in go to the end.
+- On the Job-Room, the postcode and town are chosen in the list of the website, or written in two fields for other
+  countries. If several places match, the field is left to you.
+
 ## 1.15 (2026-12-29)
 
 Version 1.14 was not published. This one holds all that is listed there.

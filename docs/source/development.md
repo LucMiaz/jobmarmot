@@ -41,6 +41,7 @@ The palettes are in `jobmarmot/data/palettes.json` and the words by which sectio
 python packaging/build_shared.py
 ```
 
+This also writes the names of the countries (`jobmarmot/data/countries.json`) for the extension.
 The tests fail if the copy is old, or if a text would have too little contrast.
 
 ## Translations
