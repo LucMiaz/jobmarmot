@@ -34,7 +34,11 @@ Everything here is in the menu **Import**.
 
 **Synchronise with the extension** brings the Excel file and the extension to the same
 state. With **Synchronise at each start** ticked, this happens each time the window
-opens and after an import. Close the Excel file first.
+opens, after an import, and when you record an application in the browser. Close the Excel
+file first.
+
+A post saved with the extension appears in an open window by itself, under **Kept** in the tab
+*Posts found*, whether the box is ticked or not.
 
 - Every application of the Excel file appears in the extension, under **My applications**,
   and every application of the extension in the Excel file.

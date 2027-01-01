@@ -15,7 +15,7 @@ import tkinter as tk
 from collections.abc import Callable
 from tkinter import ttk
 
-from . import moresites, places, posts, sources, theme, webpage
+from . import moresites, places, posts, sources, tables, theme, webpage
 from .i18n import mark, tr
 from .settings import PAD, Page
 
@@ -139,6 +139,7 @@ class SitesPage(Page):
             self.tree.heading(key, text=label)
             self.tree.column(key, width=theme.px(self, width), stretch=key in ("name", "url"),
                              anchor="center" if key == "on" else "w")
+        self.sorter = tables.Sorter(self.tree)
         bar = ttk.Scrollbar(self.body, orient="vertical", command=self.tree.yview)
         self.tree.configure(yscrollcommand=bar.set)
         self.tree.grid(row=0, column=0, columnspan=2, sticky="nsew", padx=(8, 0), pady=5)
@@ -146,7 +147,8 @@ class SitesPage(Page):
         self.tree.bind("<Button-1>", self._clicked)
         self.tree.bind("<space>", lambda _e: self.toggle())
         self.tree.bind("<Delete>", lambda _e: self.remove())
-        self.tree.bind("<Double-1>", lambda e: self.tree.identify_column(e.x) != "#1"
+        self.tree.bind("<Double-1>", lambda e: self.tree.identify_row(e.y)
+                       and self.tree.identify_column(e.x) != "#1"
                        and self.edit())
         self.tree.bind("<<TreeviewSelect>>", lambda _e: self._enable())
         row = ttk.Frame(self.body)
@@ -172,6 +174,7 @@ class SitesPage(Page):
         for key, *values in rows:
             self.tree.insert("", "end", iid=key,
                              values=("✓" if key in self.read else "", *values))
+        self.sorter.apply()
         if chosen:
             self.tree.selection_set(chosen)
             self.tree.see(chosen)

@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from tkinter import ttk
 
-from . import chatbots, coverletters, i18n, posts, theme
+from . import chatbots, coverletters, i18n, posts, tables, theme
 from .i18n import mark, tr
 from .settings import PAD, Page
 
@@ -33,6 +33,7 @@ class LettersPage(Page):
             self.tree.column(key, width=theme.px(self, width), stretch=key in ("title", "company"),
                              anchor="center" if key == "on" else "w")
         self.tree.heading("on", command=self.toggle_all)
+        self.sorter = tables.Sorter(self.tree, {"closes": tables.by_day}, skip=("on",))
         bar = ttk.Scrollbar(self.body, orient="vertical", command=self.tree.yview)
         self.tree.configure(yscrollcommand=bar.set)
         self.tree.grid(row=0, column=0, sticky="nsew", padx=(8, 0), pady=5)
@@ -66,6 +67,7 @@ class LettersPage(Page):
                 "✓", hit.version.title, hit.version.company,
                 closes.strftime("%d.%m.%Y") if closes else ""))
             self.found[row] = hit
+        self.sorter.apply()
         self.wanted = set(self.found)
         self._enable()
         if not self.found:

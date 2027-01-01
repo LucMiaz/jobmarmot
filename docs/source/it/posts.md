@@ -29,7 +29,12 @@ l'estensione.
 
 - **Conserva** mette da parte l'annuncio, anche se il sito poi lo elimina.
 - **Scarta** lo nasconde.
+- **Tutti** mostra anche gli annunci conservati e scartati. La colonna **Decisione** dice che cosa avete scelto. In caso di
+  errore, fate clic sull'annuncio e poi su un altro pulsante.
 - **Mi sono candidato/a…** apre una candidatura già compilata. Verificate e salvate.
+
+Per ordinare una tabella, fate clic sul titolo di una colonna, per esempio **IA**, **Posto** o **Luogo**. Un secondo clic
+inverte l'ordine, e un terzo ristabilisce quello abituale.
 
 ## Con l'aiuto di un'IA
 

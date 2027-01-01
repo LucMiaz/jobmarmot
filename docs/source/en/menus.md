@@ -97,7 +97,7 @@ The other entries:
   has a light and a dark version, and the **Appearance** decides which one is shown. See
   [Colours](../application.md#colours).
 - **Synchronise at each start**: when ticked, brings the Excel file and the extension to the
-  same state each time JobMarmot opens, and after each import or change.
+  same state each time JobMarmot opens, and after each import or change, also one made in the browser.
 - **Check for an update every day**: when ticked, asks GitHub once a day for the latest
   version. A button appears at the top of the window if there is a newer one.
 - **Set-up assistant…**: asks the questions of the first start again, with your present

@@ -2,8 +2,9 @@
 Tab of the main window with the job posts found.
 
 The posts come from :mod:`jobmarmot.sources` and are compared in :mod:`jobmarmot.posts`.
-The tab shows three lists: those to look at, those kept, and those dismissed. With a profile
-(:mod:`jobmarmot.profiles`) it also says how well each post fits.
+The tab shows three lists: those to look at, those kept, and those dismissed. A fourth one holds
+them all and says what was decided, so that a wrong decision is found and changed. With a profile
+(:mod:`jobmarmot.profiles`) the tab also says how well each post fits.
 """
 
 from __future__ import annotations
@@ -14,7 +15,7 @@ import webbrowser
 from tkinter import ttk
 from urllib.parse import urlsplit
 
-from . import headings, posts, profiles, theme
+from . import headings, posts, profiles, tables, theme
 from .i18n import mark, tr
 from .letterpage import LettersPage
 from .profilepage import KIND_NAMES, ProfilePage
@@ -22,7 +23,10 @@ from .searchpages import SearchPage
 
 #: Lists of the window: key → label with the number of posts.
 VIEWS: dict[str, str] = {"new": mark("À voir ({n})"), "kept": mark("Gardées ({n})"),
-                         "dismissed": mark("Écartées ({n})")}
+                         "dismissed": mark("Écartées ({n})"), "all": mark("Toutes ({n})")}
+#: What the list of all posts says of each; the keys are those of the three other lists.
+DECISIONS: dict[str, str] = {"new": mark("À voir"), "kept": mark("Gardée"),
+                             "dismissed": mark("Écartée")}
 
 
 def _verdict(score: int) -> str:
@@ -46,6 +50,7 @@ class PostsPanel(ttk.Frame):
         self.app = app
         self.view = tk.StringVar(value="new")
         self._rows: dict[str, posts.Match] = {}
+        self._decided: dict[str, str] = {}  # row → key of DECISIONS
         self._shown: set[str] = set()  # keys listed since the tab was opened
         self._build()
         self.bind("<<ThemeChanged>>", lambda _e: self._colour())
@@ -93,8 +98,8 @@ class PostsPanel(ttk.Frame):
         panes.pack(fill="both", expand=True, padx=6, pady=4)
         upper = ttk.Frame(panes)
         panes.add(upper, weight=1)
-        heads = {"fit": (tr("Profil"), 60), "ai": (tr("IA"), 50), "title": (tr("Poste"), 240),
-                 "company": (tr("Entreprise"), 160), "location": (tr("Lieu"), 120),
+        heads = {"decision": (tr("Décision"), 90), "fit": (tr("Profil"), 60), "ai": (tr("IA"), 50),
+                 "title": (tr("Poste"), 240), "company": (tr("Entreprise"), 160), "location": (tr("Lieu"), 120),
                  "rate": (tr("Taux (%)"), 90),
                  "closes": (tr("Jusqu'au"), 90), "why": (tr("Mots trouvés"), 130),
                  "source": (tr("Site"), 110)}
@@ -104,6 +109,9 @@ class PostsPanel(ttk.Frame):
             self.tree.column(key, width=theme.px(self, width),
                              anchor="center" if key in ("fit", "ai") else "w",
                              stretch=key in ("title", "company", "why"))
+        self.sorter = tables.Sorter(
+            self.tree, {"fit": tables.by_number, "ai": tables.by_number, "rate": tables.by_number,
+                        "closes": tables.by_day}, best_first=("fit", "ai"), moved=self._stripe)
         self.tree.tag_configure("new", font="SunValleyBodyStrongFont")
         bar = ttk.Scrollbar(upper, orient="vertical", command=self.tree.yview)
         self.tree.configure(yscrollcommand=bar.set)
@@ -141,6 +149,12 @@ class PostsPanel(ttk.Frame):
         self.tree.tag_configure("stripe", background=theme.colour(self, "stripe"))
         self.text.tag_configure("text", lmargin1=theme.px(self, 8), lmargin2=theme.px(self, 8))
 
+    def _stripe(self):
+        """Shade every second line, whatever the order."""
+        for n, row in enumerate(self.tree.get_children()):
+            tags = [t for t in self.tree.item(row, "tags") if t != "stripe"]
+            self.tree.item(row, tags=tags + ["stripe"] * (n % 2))
+
     # ------------------------------------------------------------- content
     def refresh(self):
         """Show the present posts; the one that was chosen stays chosen."""
@@ -148,30 +162,36 @@ class PostsPanel(ttk.Frame):
         unseen = {m.post.key for m in self.app.box.unseen(new)}
         lists = {"new": new, "kept": self.app.chosen_posts("kept"),
                  "dismissed": self.app.chosen_posts("dismissed")}
+        lines = {key: [(found, key) for found in some] for key, some in lists.items()}
+        lines["all"] = [line for some in lines.values() for line in some]
         for key, button in self.tabs.items():
-            button.configure(text=tr(VIEWS[key]).format(n=len(lists[key])))
+            button.configure(text=tr(VIEWS[key]).format(n=len(lines[key])))
         self.tree.delete(*self.tree.get_children())
-        self._rows = {}
-        # Without a profile or an answer of an AI, their columns would be empty.
-        hidden = {"fit": not self.app.profile, "ai": not self.app.notes}
+        self._rows, self._decided = {}, {}
+        # Without a profile or an answer of an AI, their columns would be empty. In the three
+        # other lists, the decision is the same for all.
+        hidden = {"fit": not self.app.profile, "ai": not self.app.notes,
+                  "decision": self.view.get() != "all"}
         self.tree.configure(displaycolumns=[c for c in self.tree["columns"]
                                             if not hidden.get(c)])
-        for n, found in enumerate(lists[self.view.get()]):
+        for found, decision in lines[self.view.get()]:
             post, version = found.post, found.version
             closes = posts.shown_deadline(post)
             rate = "" if not post.high else str(post.high) if post.low in (0, post.high) \
                 else f"{post.low}–{post.high}"
             note = self.app.notes.get(post.key)
-            tags = ["new"] * (post.key in unseen) + ["stripe"] * (n % 2)
+            unread = decision == "new" and post.key in unseen
             row = self.tree.insert("", "end", values=(
+                tr(DECISIONS[decision]),
                 self.app.profile.fit(post).score if self.app.profile else "",
                 note.score if note else "", version.title, version.company, version.location, rate,
                 closes.strftime("%d.%m.%Y") if closes else "", self._why(found),
-                self._site(post)), tags=tags)
-            self._rows[row] = found
-            if self.view.get() == "new" and self.app.posts_shown():
+                self._site(post)), tags=["new"] * unread)
+            self._rows[row], self._decided[row] = found, decision
+            if decision == "new" and self.app.posts_shown():
                 self._shown.add(post.key)
-        rows = list(self._rows)
+        self.sorter.apply()
+        rows = self.tree.get_children()
         same = [r for r in rows if before and self._rows[r].post.key == before.post.key]
         if rows:
             self.tree.selection_set(same or rows[:1])
@@ -222,8 +242,10 @@ class PostsPanel(ttk.Frame):
 
     def _show(self):
         """Show the text of the chosen post, with the words in colour."""
-        found, view = self.chosen(), self.view.get()
-        useful = {"keep": view != "kept", "dismiss": view != "dismissed", "back": view != "new",
+        found = self.chosen()
+        decision = self._decided[self.tree.selection()[0]] if found else ""
+        useful = {"keep": decision != "kept", "dismiss": decision != "dismissed",
+                  "back": decision != "new",
                   "applied": True, "open": True}
         for name, button in self.buttons.items():
             button.state(["!disabled" if found and useful[name] else "disabled"])
@@ -322,17 +344,19 @@ class PostsPanel(ttk.Frame):
 
     # ------------------------------------------------------------- actions
     def _decide(self, action):
-        """Apply a decision to the chosen post, and go to the next one."""
+        """Apply a decision to the chosen post, and go to the next one.
+
+        In the list of all posts, the same one stays chosen, as its line stays in the list.
+        """
         found = self.chosen()
         if not found:
             return
-        rows = list(self._rows)
-        place = rows.index(self.tree.selection()[0])
+        place = self.tree.index(self.tree.selection()[0])
         action(found.post)
         self.app.keeper.keep_posts(self.app.box)
         self.refresh()
-        rows = list(self._rows)
-        if rows:
+        rows, now = self.tree.get_children(), self.chosen()
+        if rows and now.post.key != found.post.key:
             row = rows[min(place, len(rows) - 1)]
             self.tree.selection_set(row)
             self.tree.see(row)

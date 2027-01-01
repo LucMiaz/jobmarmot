@@ -58,7 +58,7 @@ Chiudete il file Excel prima di usare questo menu, perché JobMarmot ci scrive.
   Windows la barra dei menu resta chiara.
 - **Colori**: **Simple**, **Astro**, **Grand Budapest**, **Zissou** o **Moonrise Kingdom**. Ogni tavolozza ha una
   versione chiara e una scura; quale si usa lo decide l'**Aspetto**.
-- **Sincronizza a ogni apertura**: con la spunta, sincronizza anche a ogni apertura e dopo ogni importazione o modifica.
+- **Sincronizza a ogni apertura**: con la spunta, sincronizza anche a ogni apertura e dopo ogni importazione o modifica, anche nel browser.
 - **Cerca ogni giorno un aggiornamento**: con la spunta, chiede una volta al giorno a GitHub se c'è una nuova versione.
 - **Assistente iniziale…**: pone di nuovo le domande del primo avvio, con le vostre risposte attuali.
 

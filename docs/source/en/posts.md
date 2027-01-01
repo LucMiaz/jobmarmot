@@ -25,7 +25,12 @@ Job-Room, LinkedIn and Indeed do not want to be read by a program. Search there 
 
 - **Keep** puts the post aside, even if the site deletes it later.
 - **Dismiss** hides it.
+- **All** also shows the posts you kept and dismissed. The column **Decision** says what you chose. If it was a mistake, click the
+  post, then another button.
 - **I have applied…** opens an application that is already filled in. Check it and save.
+
+To sort a table, click the heading of a column, for example **AI**, **Position** or **Place**. A second click reverses the order, and a
+third one brings back the usual one.
 
 ## With the help of an AI
 

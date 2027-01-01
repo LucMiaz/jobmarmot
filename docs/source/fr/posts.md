@@ -31,7 +31,12 @@ les annonces avec l'extension.
 
 - **Garder** met l'annonce de côté, même si le site la supprime ensuite.
 - **Écarter** la cache.
+- **Toutes** montre aussi les annonces gardées et écartées. La colonne **Décision** dit ce que vous avez choisi. En cas
+  d'erreur, cliquez sur l'annonce, puis sur un autre bouton.
 - **J'ai postulé…** ouvre une postulation déjà remplie. Vérifiez et enregistrez.
+
+Pour trier un tableau, cliquez sur le titre d'une colonne, par exemple **IA**, **Poste** ou **Lieu**. Un deuxième clic
+inverse l'ordre, et un troisième rétablit l'ordre habituel.
 
 ## Avec l'aide d'une IA
 

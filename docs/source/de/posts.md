@@ -30,7 +30,12 @@ die Inserate mit der Erweiterung.
 
 - **Behalten** legt das Inserat beiseite, auch wenn die Website es später löscht.
 - **Verwerfen** blendet es aus.
+- **Alle** zeigt auch die behaltenen und die verworfenen Inserate. Die Spalte **Entscheid** sagt, was Sie gewählt haben.
+  Bei einem Irrtum klicken Sie auf das Inserat und dann auf eine andere Schaltfläche.
 - **Ich habe mich beworben…** öffnet eine schon ausgefüllte Bewerbung. Prüfen und speichern Sie.
+
+Um eine Tabelle zu sortieren, klicken Sie auf den Titel einer Spalte, zum Beispiel **KI**, **Stelle** oder **Ort**. Ein
+zweiter Klick kehrt die Reihenfolge um, ein dritter stellt die übliche wieder her.
 
 ## Mit Hilfe einer KI
 

@@ -3,6 +3,20 @@
 All notable changes to JobMarmot are listed here, newest first. Versions
 follow [semantic versioning](https://semver.org/).
 
+## 1.17 (2027-01-01)
+
+### Added
+- The tables are sorted by a click on the heading of a column, e.g. by the score of the AI, the title or the place.
+  A second click reverses the order, and a third one brings back the usual one. Empty cells come last.
+- In the tab of the posts found, the list **All** shows the posts to look at, kept and dismissed together, and the column
+  **Decision** says which is which. A post kept or dismissed by mistake is thus found quickly, and the buttons below
+  the table change the decision.
+
+### Fixed
+- A post saved with the extension appears in the open window at once, and an application recorded in the browser reaches
+  the table and the Excel file. Both needed a restart or a synchronisation by hand before.
+- A post that its site had removed was lost when it was no longer kept. It now stays until the next search.
+
 ## 1.16 (2026-12-30)
 
 ### Added

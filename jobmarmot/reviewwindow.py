@@ -5,7 +5,7 @@ from __future__ import annotations
 import tkinter as tk
 from tkinter import ttk
 
-from . import identifiers, jobroom, theme
+from . import identifiers, jobroom, tables, theme
 from .i18n import tr
 from .models import EXAMPLE_SOURCE, Application
 from .workbook import apps_for_month, months_available
@@ -73,12 +73,13 @@ class ReviewWindow(tk.Toplevel):
             self.tree.heading(key, text=label, anchor="w")
             self.tree.column(key, width=theme.px(self, width), anchor="w",
                              stretch=key in ("title", "required", "advised"))
+        self.sorter = tables.Sorter(self.tree, {"date": tables.by_day})
         bar = ttk.Scrollbar(table, orient="vertical", command=self.tree.yview)
         self.tree.configure(yscrollcommand=bar.set)
         bar.pack(side="right", fill="y")
         self.tree.pack(side="left", fill="both", expand=True)
         self.tree.bind("<<TreeviewSelect>>", lambda _e: self._show_choice())
-        self.tree.bind("<Double-1>", lambda _e: self.edit())
+        self.tree.bind("<Double-1>", lambda e: self.tree.identify_row(e.y) and self.edit())
         self.tree.bind("<Return>", lambda _e: self.edit())
 
     def refresh(self):
@@ -111,6 +112,7 @@ class ReviewWindow(tk.Toplevel):
             self._rows[row] = a
             if before and a.key() == before.key():
                 self.tree.selection_set(row)
+        self.sorter.apply()
         text = tr("{n} postulation(s), dont {blocked} à compléter avant Job-Room.").format(
             n=len(shown), blocked=blocked)
         if links:

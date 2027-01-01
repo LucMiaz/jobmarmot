@@ -44,7 +44,7 @@ from logging.handlers import RotatingFileHandler
 from typing import BinaryIO
 
 from . import __version__, chatbots, completion, i18n, jobroom, sync
-from .config import config_dir, load_config
+from .config import config_dir, load_config, signal_change
 from .storage import StoreError, open_store
 
 logger = logging.getLogger(__name__)
@@ -58,6 +58,9 @@ MAX_ANSWER = 1_000_000
 #: Largest request accepted, in bytes. A record with a full description is
 #: below 200 KB, so anything larger is not one of our messages.
 MAX_REQUEST = 4_000_000
+
+#: Commands that change the storage. An open window of the application is told about them.
+CHANGES = ("upsert", "merge", "delete")
 
 #: Fields left out of ``list``, to stay far below :data:`MAX_ANSWER`.
 LONG_FIELDS = ("description", "notes")
@@ -188,6 +191,8 @@ def serve(inp: BinaryIO, out: BinaryIO) -> None:
             return
         try:
             answer = {"ok": True, **handle(message)}
+            if message.get("cmd") in CHANGES:
+                signal_change()
         except (ValueError, StoreError) as exc:
             answer = {"ok": False, "error": str(exc)}
         except Exception as exc:  # noqa: BLE001 - one bad request must not end the bridge

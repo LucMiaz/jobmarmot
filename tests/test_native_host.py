@@ -46,6 +46,19 @@ def test_session(record):
     assert gone["deleted"] is True
 
 
+def test_only_a_change_tells_the_window(record):
+    """Otherwise an open window would read the storage for nothing."""
+    assert config.last_signal() == 0
+    talk(HOST, {"id": 1, "cmd": "hello"}, {"id": 2, "cmd": "list"},
+         {"id": 3, "cmd": "upsert", "record": {"title": "x"}})  # refused
+    assert config.last_signal() == 0
+    talk(HOST, {"id": 1, "cmd": "upsert", "record": record})
+    first = config.last_signal()
+    assert first
+    talk(HOST, {"id": 1, "cmd": "delete", "uid": "li:1234567890"})
+    assert config.last_signal() > first
+
+
 def test_list_stays_below_the_limit_of_firefox(monkeypatch, record):
     """Firefox drops the connection above 1 MB."""
     from jobmarmot import native_host

@@ -115,7 +115,10 @@ def test_decisions_hide_posts():
     assert [m.post for m in box.chosen("kept", search, [])] == [post]
     assert box.chosen("kept", search, [Application(ref="JRQ$540-99999")]) == []
     box.dismiss(post)
-    assert box.chosen("kept", search, []) == [] and box.chosen("dismissed", search, []) == []
+    assert box.chosen("kept", search, []) == []
+    assert len(box.chosen("dismissed", search, [])) == 1  # in reach, although the site has it no more
+    box.replace({}, TODAY)
+    assert box.chosen("dismissed", search, []) == []
     box.replace({post.key: post}, TODAY)
     assert box.matches(search, []) == [] and len(box.chosen("dismissed", search, [])) == 1
     box.put_back(post)

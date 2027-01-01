@@ -650,13 +650,23 @@ class PostBox:
 
     def dismiss(self, post: Post) -> None:
         """Never show a post again, unless the user takes it back."""
-        self.kept.pop(post.key, None)
+        self._release(post)
         self.dismissed[post.key] = dt.date.today().isoformat()
 
     def put_back(self, post: Post) -> None:
         """Forget the decision about a post."""
-        self.kept.pop(post.key, None)
+        self._release(post)
         self.dismissed.pop(post.key, None)
+
+    def _release(self, post: Post) -> None:
+        """Keep a post no more, but leave it in reach until the next search.
+
+        Its site may have removed it meanwhile. Without this copy, a wrong click on a post that
+        was kept would lose it.
+        """
+        kept = self.kept.pop(post.key, None)
+        if kept:
+            self.posts.setdefault(post.key, kept)
 
     def unseen(self, found: list[Match]) -> list[Match]:
         """Those that were never shown."""

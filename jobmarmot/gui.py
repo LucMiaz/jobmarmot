@@ -25,7 +25,7 @@ from tkinter import filedialog, messagebox, ttk
 
 from . import (__version__, browsers, chatbots, completion, config, documents, fonts, form, i18n, importers,
                jobroom, linkedin, moresites, orppdf, palettes, pdfforms, posts, profiles, settings, signature, sources,
-               sync, texts, theme, update, userdata, workbook)
+               sync, tables, texts, theme, update, userdata, workbook)
 from .dialogs import MappingWindow, SignatureWindow
 from .editor import STATUS_LABELS, EditWindow
 from .i18n import mark, tr
@@ -139,6 +139,13 @@ class App(tk.Tk):
         self._editors: dict[int, EditWindow] = {}  # by row of the workbook
         self._review: ReviewWindow | None = None
         self._newer: update.Release | None = None  # a version to offer
+        self._signal = config.last_signal()  # last change by the browser that was noticed
+        self._focused = True
+        self._look_due = False  # the storage may hold something new
+        self._looking = False
+        self._sync_due = False  # an application was changed in the browser
+        #: Applications at the last synchronisation: uid → time of the last change.
+        self._synced: dict[str, str] | None = None
         self._busy = False
         self._closing = False  # the user has asked to close while a step was running
         self._calls: queue.SimpleQueue = queue.SimpleQueue()
@@ -387,6 +394,7 @@ class App(tk.Tk):
         for c, h, w in zip(cols, heads, widths):
             self.tree.heading(c, text=h)
             self.tree.column(c, width=theme.px(self, w), anchor="w", stretch=c in ("company", "title"))
+        self.sorter = tables.Sorter(self.tree, {"date": tables.by_day})
         sb = ttk.Scrollbar(mid, orient="vertical", command=self.tree.yview)
         self.tree.configure(yscrollcommand=sb.set)
         self.tree.pack(side="left", fill="both", expand=True)
@@ -430,6 +438,7 @@ class App(tk.Tk):
         if self.state_lbl.cget("text") != text:
             self.state_lbl.configure(text=text, style=f"{self.contour.state or 'Muted'}.TLabel")
         self.star.turn(self._busy or self.loading or self.searching)
+        self._notice_changes()
         self._watching = self.after(200, self._watch)
 
     def post(self, call):
@@ -990,6 +999,7 @@ class App(tk.Tk):
                 tr("retirée") if status_of(a) == "withdrawn" else tr(a.result),
                 tr("oui") if a.description else "—"), tags=[status_of(a)])
             self._row_apps[iid] = a
+        self.sorter.apply()
         self.tree.selection_set([i for i, a in self._row_apps.items() if a.row in chosen])
         if self.tree.selection():
             self.tree.see(self.tree.selection()[0])
@@ -1077,23 +1087,110 @@ class App(tk.Tk):
             self._show_theme()
         self._following = self.after(SYSTEM_EVERY, self._follow_system)
 
-    def import_extension(self):
-        """Bring the workbook and the extension's records to the same state."""
+    def _notice_changes(self):
+        """Read the storage again once the browser has changed it.
+
+        The bridge leaves a signal after each change. Coming back to the window counts too: an
+        older bridge leaves none, and a database may be changed from another computer.
+        """
+        signal, focused = config.last_signal(), bool(self.tk.call("focus"))
+        if signal != self._signal or focused and not self._focused:
+            self._look_due = True
+        self._signal, self._focused = signal, focused
+        if self._busy or self._looking or not self.has_data():
+            return
+        if self._look_due:
+            self._look_due = False
+            self._read_saved()
+        # An open editor remembers the number of its row, which a synchronisation may change.
+        elif self._sync_due and not any(w.winfo_exists() for w in self._editors.values()):
+            self._sync_due = False
+            self.import_extension(asked=False)
+
+    def _read_saved(self):
+        """Show the posts saved in the browser meanwhile, in a thread."""
+        self._looking = True
+        box, synced = self.box, self._synced
+
+        def work():
+            records, problem = None, ""
+            try:
+                with open_store() as store:
+                    records = store.list()
+            except Exception as exc:  # noqa: BLE001 - shown; the next change tries again
+                problem = str(exc) or type(exc).__name__
+            self.post(lambda: finish(records, problem))
+
+        def finish(records, problem):
+            self._looking = False
+            if records is None:
+                self.say(tr("Base de données inaccessible. {error}").format(error=problem))
+                return
+            if self._busy or self.box is not box or self._synced is not synced:
+                self._look_due = True  # something newer was read, or soon will be
+                return
+            saved = userdata.saved_posts(records)
+            if saved != self.box.saved:
+                self.box.saved = saved
+                self._in_place(self._refresh_posts)
+            self._sync_due = self.auto_sync.get() and browsers.is_registered() \
+                and self._applications(records) != synced
+        threading.Thread(target=work, daemon=True).start()
+
+    @staticmethod
+    def _applications(records: list[dict[str, str]]) -> dict[str, str]:
+        """The time of the last change of each application; posts only saved are left out."""
+        waiting = userdata.saved_posts(records)
+        return {r["uid"]: r["updated_at"] for r in records if r["uid"] not in waiting}
+
+    def _in_place(self, show):
+        """Call *show*, which fills the lists again, without moving the text being read."""
+        panel = self.posts_panel
+        before, top = panel.chosen(), panel.text.index("@0,0")
+        show()
+
+        def restore():
+            after = panel.chosen()
+            if before and after and before.post.key == after.post.key:
+                panel.text.yview(top)
+        restore()
+        # Tk announces the line chosen again a moment later, and the panel then writes the text anew.
+        self.after(1, restore)
+
+    def import_extension(self, asked: bool = True):
+        """Bring the workbook and the extension's records to the same state.
+
+        Parameters
+        ----------
+        asked : bool, default True
+            False when a change in the browser is the reason. No window then interrupts the user
+            if Excel holds the file; the next change or return to the window tries again.
+        """
         path, folder = self.path(), self._letters_folder()
 
         def work():
             try:
                 with open_store() as store:
                     report = sync.sync_store(path, store, folder)
-                    saved = userdata.saved_posts(store.list())
+                    records = store.list()
             except StoreError as exc:
                 self.say(tr("Base de données inaccessible. {error}").format(error=exc))
+                return
+            except PermissionError:
+                if asked:
+                    raise
+                self.say(tr("Le fichier Excel est ouvert ailleurs: fermez-le puis recommencez."))
                 return
             for line in report.messages:
                 self.say(line)
             self.say(tr("Extension: {summary}.").format(summary=report.summary()))
-            self.post(lambda: setattr(self.box, "saved", saved))
-        self._run(tr("Synchronisation avec l'extension"), work, lambda _: self.reload())
+            self.post(lambda: use(records))
+
+        def use(records):
+            self.box.saved = userdata.saved_posts(records)
+            self._synced = self._applications(records)
+        self._run(tr("Synchronisation avec l'extension"), work,
+                  lambda _: self._in_place(self.reload))
 
     def _letters_folder(self) -> Path | None:
         d = Path(self.letters_dir.get())

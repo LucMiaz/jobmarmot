@@ -4,8 +4,10 @@ Needs tkinter and a display; skipped otherwise.
 """
 
 import gc
+import io
 import json
 import os
+import struct
 import sys
 import threading
 import time
@@ -19,7 +21,7 @@ if sys.platform.startswith("linux") and not os.environ.get("DISPLAY"):
     pytest.skip("no display", allow_module_level=True)
 
 from jobmarmot import (chatbots, config, dialogs, firefox, form, gui, i18n,  # noqa: E402
-                       jobroom, moresites, orppdf, palettes, posts, profilepage, profiles, searchpages,
+                       jobroom, moresites, native_host, orppdf, palettes, posts, profilepage, profiles, searchpages,
                        settings, signature, sources, theme, update, userdata, webpage)
 from jobmarmot.storage import StoreError, open_store  # noqa: E402
 
@@ -696,7 +698,7 @@ def searching(window, monkeypatch):
 
 
 def titles(dialog):
-    return [dialog.tree.item(row, "values")[2] for row in dialog.tree.get_children()]
+    return [dialog.tree.set(row, "title") for row in dialog.tree.get_children()]
 
 
 def criteria_page(window):
@@ -789,6 +791,60 @@ def test_an_empty_list_says_why(searching):
     assert "1 déjà" in window.posts_panel.status.cget("text")
 
 
+def test_a_wrong_decision_is_found_and_changed(searching):
+    window, _calls = searching
+    dialog = search_for(window, "RFID")
+    assert "decision" not in dialog.tree["displaycolumns"]  # the same for the whole list
+    dialog.buttons["dismiss"].invoke()
+    dialog.buttons["keep"].invoke()
+    dialog.tabs["all"].invoke()
+    assert "decision" in dialog.tree["displaycolumns"]
+    assert "(2)" in dialog.tabs["all"].cget("text")
+    dialog.sorter.click("decision")
+
+    def decisions():
+        return {dialog.tree.set(r, "title"): dialog.tree.set(r, "decision")
+                for r in dialog.tree.get_children()}
+    assert list(decisions().items()) == [("Spécialiste RFID", "Écartée"),
+                                         ("Documentaliste", "Gardée")]
+    dialog.tree.selection_set(dialog.tree.get_children()[0])
+    dialog._show()
+    assert dialog.buttons["dismiss"].instate(["disabled"])
+    dialog.buttons["keep"].invoke()
+    assert set(decisions().values()) == {"Gardée"}
+    # The same post stays chosen, so that the decision can be changed again.
+    assert dialog.chosen().version.title == "Spécialiste RFID"
+    dialog.buttons["back"].invoke()
+    assert decisions()["Spécialiste RFID"] == "À voir"
+
+
+def test_posts_are_sorted_by_any_column(searching):
+    window, _calls = searching
+    dialog = search_for(window, "RFID, RFIA")
+    usual = titles(dialog)
+    assert usual == ["Spécialiste RFID", "Documentaliste", "Juriste"]
+    dialog.sorter.click("title")
+    assert titles(dialog) == ["Documentaliste", "Juriste", "Spécialiste RFID"]
+    assert dialog.tree.heading("title", "text") == "Poste ▲"
+    dialog.refresh()
+    assert titles(dialog) == ["Documentaliste", "Juriste", "Spécialiste RFID"]  # kept
+    assert ["stripe" in dialog.tree.item(r, "tags") for r in dialog.tree.get_children()] == [
+        False, True, False]
+    dialog.sorter.click("title")
+    assert titles(dialog) == ["Spécialiste RFID", "Juriste", "Documentaliste"]
+    dialog.sorter.click("title")
+    assert titles(dialog) == usual and dialog.tree.heading("title", "text") == "Poste"
+    # A post without workload comes last in both directions.
+    dialog.sorter.click("rate")
+    assert titles(dialog) == ["Spécialiste RFID", "Documentaliste", "Juriste"]
+    dialog.sorter.click("rate")
+    assert titles(dialog) == ["Documentaliste", "Spécialiste RFID", "Juriste"]
+    # The one below the post just dismissed is chosen, in the order shown.
+    dialog.tree.selection_set(dialog.tree.get_children()[1])
+    dialog.buttons["dismiss"].invoke()
+    assert dialog.chosen().version.title == "Juriste"
+
+
 def test_criteria_are_checked(searching):
     window, _calls = searching
     window.open_settings(searchpages.SearchPage)
@@ -849,6 +905,85 @@ def test_a_post_saved_in_the_browser_is_among_those_kept(searching, record):
         return len(found) == 1 and found[0]["date_applied"] and found[0]["status"] == "applied"
     assert run_until(window, dated)
     assert run_until(window, lambda: titles(dialog) == [])
+
+
+def save_in_browser(record, signal=True, **values):
+    """What the bridge does, one older than version 1.17 without the signal."""
+    message = {"cmd": "upsert", "record": {**record, **values}}
+    if signal:
+        native_host.serve(io.BytesIO(struct.pack("=I", len(raw := json.dumps(message).encode()))
+                                     + raw), io.BytesIO())
+    else:
+        native_host.handle(message)
+
+
+@pytest.mark.parametrize("signal", [True, False], ids=["signal", "back to the window"])
+def test_a_post_saved_while_the_window_is_open_appears(searching, record, signal):
+    window, _calls = searching
+    run_until(window, lambda: not window._look_due and not window._looking)
+    waiting = {"url": "https://www.job-room.ch/job-search/1", "status": "saved",
+               "date_applied": "", "ref": "", "company": "Muster AG"}
+    window.posts_panel.tabs["kept"].invoke()
+    save_in_browser(record, signal, **waiting, title="Fonds anciens")
+    if not signal:
+        window._focused = False  # the browser was in front
+        window.focus_force()
+    assert run_until(window, lambda: titles(window.posts_panel) == ["Fonds anciens"])
+    assert not window._sync_due  # the workbook is not concerned
+
+
+def test_the_text_being_read_stays_in_place(searching, record):
+    window, _calls = searching
+    waiting = {"status": "saved", "date_applied": "", "ref": ""}
+    window.open_posts()
+    criteria_page(window).destroy()
+    panel = window.posts_panel
+    panel.tabs["kept"].invoke()
+    save_in_browser(record, **waiting, url="https://jobs.example/1", title="Lu",
+                    company="A", description="Une ligne.\n" * 300)
+    assert run_until(window, lambda: titles(panel) == ["Lu"])
+    window.update()
+    panel.text.yview_moveto(0.5)
+    top = panel.text.index("@0,0")
+    assert int(top.split(".")[0]) > 100
+    save_in_browser(record, **waiting, url="https://jobs.example/2", title="Neuf", company="B")
+    assert run_until(window, lambda: len(titles(panel)) == 2)
+    assert panel.chosen().version.title == "Lu"
+    # Tk selects the line again in an event of its own, which writes the text anew.
+    run_until(window, lambda: False, seconds=0.3)
+    assert panel.text.index("@0,0") == top
+
+
+def test_an_application_recorded_in_the_browser_reaches_the_table(window, record, monkeypatch):
+    """Without a window in the way if Excel holds the file, and not under an open editor."""
+    run_until(window, lambda: window.tree.get_children() and window.has_data()
+              and not window._busy)
+    shown = []
+    monkeypatch.setattr(gui.messagebox, "showwarning", lambda *a, **k: shown.append(a))
+    real, calls = gui.sync.sync_store, []
+
+    def held(*args, **kwargs):
+        calls.append(args)
+        if len(calls) == 1:
+            raise PermissionError
+        return real(*args, **kwargs)
+    monkeypatch.setattr(gui.sync, "sync_store", held)
+    choose_first(window)
+    window.edit_selected()
+    editor, = (w for w in window._editors.values() if w.winfo_exists())
+    save_in_browser(record, url="https://jobs.example/9", title="Archiviste", company="Muster AG",
+                    ref="")
+    assert run_until(window, lambda: window._sync_due)
+    run_until(window, lambda: False, seconds=0.6)
+    assert not calls
+    editor.destroy()
+    assert run_until(window, lambda: len(calls) == 1 and not window._busy)
+    assert len(window.tree.get_children()) == 1 and not shown
+    window._focused = False  # Excel was closed
+    window.focus_force()
+    assert run_until(window, lambda: len(window.tree.get_children()) == 2)
+    run_until(window, lambda: False, seconds=1)
+    assert len(calls) == 2  # a synchronisation does not cause another one
 
 
 # ── Sites of the user ─────────────────────────────────────────────────
@@ -968,8 +1103,9 @@ def test_profile_sorts_the_posts_and_an_ai_judges_them(searching, monkeypatch):
     assert "stripe" in dialog.tree.item(first[1], "tags")
     page.by_profile.set(True)
     window.show_by_profile(True)  # the box was ticked
-    values = [dialog.tree.item(row, "values") for row in dialog.tree.get_children()]
-    assert values[0][2] == "Juriste" and int(values[0][0]) >= profiles.GOOD
+    first = dialog.tree.get_children()[0]
+    assert dialog.tree.set(first, "title") == "Juriste"
+    assert int(dialog.tree.set(first, "fit")) >= profiles.GOOD
     window.keeper.flush()
     assert at_next_start().search.by_profile
 

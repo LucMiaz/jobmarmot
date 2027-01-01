@@ -11,9 +11,11 @@ Manager, macOS Keychain, Secret Service on Linux). The environment variable
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import sys
+import time
 from pathlib import Path
 from .i18n import mark, tr
 
@@ -58,6 +60,26 @@ def config_dir() -> Path:
     else:
         base = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config"))
     return base / "JobMarmot"
+
+
+def signal_file() -> Path:
+    """The file the bridge writes after each change, so that an open window reads the storage."""
+    return config_dir() / "changed.signal"
+
+
+def signal_change() -> None:
+    """Tell an open window that the storage was changed by the browser."""
+    # The change itself is saved. At worst it is shown when the window is used again.
+    with contextlib.suppress(OSError):
+        signal_file().write_text(str(time.time_ns()), encoding="ascii")
+
+
+def last_signal() -> int:
+    """When the browser last changed the storage, to compare with an earlier answer; 0 if never."""
+    try:
+        return signal_file().stat().st_mtime_ns
+    except OSError:
+        return 0
 
 
 def _legacy_dir() -> Path | None:

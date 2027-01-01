@@ -71,7 +71,7 @@ Fermez l'Excel avant d'utiliser ce menu, car JobMarmot y écrit.
 - **Couleurs**: **Simple**, **Astro**, **Grand Budapest**, **Zissou** ou **Moonrise Kingdom**.
   Chacune a une version claire et une version sombre; c'est **Apparence** qui choisit laquelle.
 - **Synchroniser à chaque ouverture**: si la case est cochée, synchronise aussi à chaque
-  ouverture, et après chaque import ou modification.
+  ouverture, et après chaque import ou modification, y compris dans le navigateur.
 - **Chercher une mise à jour chaque jour**: si la case est cochée, demande une fois par jour à
   GitHub s'il y a une nouvelle version.
 - **Assistant de démarrage…**: repose les questions du premier démarrage, avec vos réponses

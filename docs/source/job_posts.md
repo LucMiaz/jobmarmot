@@ -50,9 +50,18 @@ text. New posts are bold. The column **Words found** says why a post is there.
 
 - **Keep** puts a post aside, for you to apply. It stays there after the site has removed it.
 - **Dismiss** (Delete key) hides a post for good. **Put back to look at** takes that back.
+- **All** shows the three lists together. Its column **Decision** says whether a post is kept,
+  dismissed or still to look at. To correct a mistake, choose the post there and click another button.
 - **Open the job post** or a double-click opens its page.
 - **I have applied…** opens the window of a new application with everything filled in. Check it
   and save.
+
+A click on the heading of a column sorts the table by it, e.g. by the score of the AI, the title or the
+place. A second click reverses the order, and a third one brings back the usual one. Empty cells come last in
+both directions. The other tables of the application are sorted in the same way.
+
+A dismissed post is listed as long as its site has it. If you dismiss a post that you had kept and that its site
+has already removed, it stays until the next search.
 
 Posts you have already applied to are left out, also when you found them on another site. The
 line at the bottom of the tab counts the posts that fit but were dealt with, so that an empty

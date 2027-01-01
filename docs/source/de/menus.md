@@ -60,7 +60,7 @@ Schliessen Sie die Excel-Datei, bevor Sie dieses Menü benutzen, denn JobMarmot 
   eines davon fest. Unter Windows bleibt die Menüleiste hell.
 - **Farben**: **Simple**, **Astro**, **Grand Budapest**, **Zissou** oder **Moonrise Kingdom**. Jede Palette
   hat eine helle und eine dunkle Fassung; welche gilt, bestimmt die **Darstellung**.
-- **Bei jedem Start abgleichen**: Ist es angekreuzt, wird auch bei jedem Start und nach jedem Import oder jeder Änderung
+- **Bei jedem Start abgleichen**: Ist es angekreuzt, wird auch bei jedem Start und nach jedem Import oder jeder Änderung, auch im Browser,
   abgeglichen.
 - **Täglich nach einer neuen Version suchen**: Ist es angekreuzt, fragt JobMarmot einmal am Tag bei GitHub nach.
 - **Startassistent…**: stellt die Fragen des ersten Starts noch einmal, mit Ihren jetzigen Antworten.
