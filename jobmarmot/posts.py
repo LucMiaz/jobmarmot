@@ -27,7 +27,7 @@ import unicodedata
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
-from .models import Application, canonical_uid, parse_date, without_icons
+from .models import STATUSES, Application, canonical_uid, parse_date, without_icons
 from .places import COUNTRIES, abroad_in, cantons_in, cantons_of, country_of
 
 #: Languages tried for a post that has no version in the one of the user.
@@ -466,12 +466,15 @@ def is_applied(post: Post, apps: list[Application]) -> bool:
     """Whether the workbook already holds an application for a post.
 
     It is recognised by its address, by its number or by its employer and title, since
-    the same vacancy may have been found on another site.
+    the same vacancy may have been found on another site. A row taken back with
+    :meth:`jobmarmot.gui.App.keep_again` is no application any more.
     """
     uids = {canonical_uid(v.url) for v in post.versions.values() if v.url}
     names = {(fold(v.company), fold(v.title)) for v in post.versions.values()}
     number = re.search(r"\d{5,}$", post.ref)
     for a in apps:
+        if not a.date and a.at_status == STATUSES["saved"][0]:
+            continue
         if a.url and canonical_uid(a.url) in uids:
             return True
         if number and re.search(rf"(?<!\d){number[0]}(?!\d)", a.ref):
@@ -539,6 +542,9 @@ class PostBox:
     kept : dict of str to Post
         Posts kept by the user. They are stored whole, since a site removes its post
         as soon as it is closed.
+    preparing : dict of str to str
+        Key → ISO date since when the user prepares the application. These posts are also in
+        *kept* or *saved*.
     dismissed, seen : dict of str to str
         Key → ISO date of the decision, or of the day the post was first shown.
     last : str
@@ -551,6 +557,7 @@ class PostBox:
     def __init__(self):
         self.posts: dict[str, Post] = {}
         self.kept: dict[str, Post] = {}
+        self.preparing: dict[str, str] = {}
         self.dismissed: dict[str, str] = {}
         self.seen: dict[str, str] = {}
         self.last = ""
@@ -611,12 +618,13 @@ class PostBox:
 
     def chosen(self, which: str, search: Search, apps: list[Application],
                language: str = "fr") -> list[Match]:
-        """The posts kept or dismissed, the latest first.
+        """The posts kept, in preparation or dismissed, the latest first.
 
         Parameters
         ----------
-        which : {"kept", "dismissed"}
-            Which ones. Posts saved in the browser count as kept. Those applied to are
+        which : {"kept", "preparing", "dismissed"}
+            Which ones; a post in preparation is not among those kept. Posts saved in the
+            browser count as kept. Those applied to are
             left out, and dismissed ones that a site no longer has are gone.
         search : Search
             Only used to name the words found.
@@ -625,10 +633,12 @@ class PostBox:
         language : str, default "fr"
             Language to prefer.
         """
-        if which == "kept":
+        if which != "dismissed":
             known = {_uid(p) for p in self.kept.values()}
             posts = {**self.kept, **{k: p for k, p in self.saved.items()
                                      if k not in self.dismissed and _uid(p) not in known}}
+            posts = {k: p for k, p in posts.items()
+                     if (k in self.preparing) == (which == "preparing")}
         else:
             available = {**self.posts, **self.saved}
             posts = {k: available[k] for k in self.dismissed if k in available}
@@ -646,7 +656,29 @@ class PostBox:
     def keep(self, post: Post) -> None:
         """Put a post among those to apply to."""
         self.dismissed.pop(post.key, None)
-        self.kept[post.key] = post
+        self.preparing.pop(post.key, None)
+        if post.key not in self.saved:  # those are kept already, where the browser saved them
+            self.kept[post.key] = post
+
+    def prepare(self, post: Post) -> None:
+        """Say that the application for a post is being prepared."""
+        self.keep(post)
+        self.preparing[post.key] = dt.date.today().isoformat()
+
+    def keep_again(self, uid: str) -> None:
+        """Take back what was decided about a post whose application was none.
+
+        Parameters
+        ----------
+        uid : str
+            Identity of the application, see :meth:`jobmarmot.models.Application.key`. The
+            post may have been found on a site too, and then has another key there.
+        """
+        known = {**self.posts, **self.saved, **self.kept}
+        # The post itself is only among those saved after the next synchronisation.
+        for key in {uid, *(k for k, p in known.items() if _uid(p) == uid)}:
+            self.dismissed.pop(key, None)
+            self.preparing.pop(key, None)
 
     def dismiss(self, post: Post) -> None:
         """Never show a post again, unless the user takes it back."""
@@ -664,6 +696,7 @@ class PostBox:
         Its site may have removed it meanwhile. Without this copy, a wrong click on a post that
         was kept would lose it.
         """
+        self.preparing.pop(post.key, None)
         kept = self.kept.pop(post.key, None)
         if kept:
             self.posts.setdefault(post.key, kept)

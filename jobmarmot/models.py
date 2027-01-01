@@ -210,6 +210,8 @@ class Application:
     country: str = ""
     post_url: str = ""
     row: int | None = field(default=None, compare=False)
+    #: Texts for the annex of a document; they are not in the workbook. See :mod:`jobmarmot.dossier`.
+    documents: tuple = field(default=(), compare=False, repr=False)
 
     def __post_init__(self) -> None:
         if self.address and not any(getattr(self, key) for key in addresses.PARTS):
@@ -538,7 +540,8 @@ def change_status(app: Application, status: str, day: dt.date | None = None) -> 
     -------
     dict of str to object
         New values by attribute. The date of a refusal or of a contract is None
-        when it contradicts the new status.
+        when it contradicts the new status. "saved" means that the user has not applied yet, so
+        it erases every date of the application.
 
     Examples
     --------
@@ -551,6 +554,8 @@ def change_status(app: Application, status: str, day: dt.date | None = None) -> 
         new[key] = (getattr(app, key) or day or dt.date.today()) if status == owner else None
     if status == "withdrawn":
         new["reason"] = app.reason or WITHDRAWN_REASON
+    elif status == "saved":
+        new.update(date=None, interview_date=None, reason="")
     elif app.reason == WITHDRAWN_REASON:
         new["reason"] = ""
     return {key: value for key, value in new.items() if value != getattr(app, key)}

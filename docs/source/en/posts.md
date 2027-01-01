@@ -24,6 +24,8 @@ Job-Room, LinkedIn and Indeed do not want to be read by a program. Search there 
 ## Sort
 
 - **Keep** puts the post aside, even if the site deletes it later.
+- **Prepare** moves it to the list **In preparation**, when you start on your application. It is the step between **Kept** and
+  **I have applied…**.
 - **Dismiss** hides it.
 - **All** also shows the posts you kept and dismissed. The column **Decision** says what you chose. If it was a mistake, click the
   post, then another button.
@@ -45,6 +47,17 @@ This part is optional. You can ask an AI (for example Euria or Mistral):
 2. On the page of the AI, click the button of JobMarmot. It writes the instructions.
 3. Add the files it names yourself, for example your CV, and send.
 4. Copy the answer and click **Paste the profile** or **Paste the answer** in JobMarmot.
+
+For letters, the AI also gives a file `texts.json`. Click **Take over the texts…** in the window of the letters and choose
+it. JobMarmot then keeps each text with its post, under **Texts…** in the list **In preparation**. If the AI works on your
+computer, it reads this file by itself.
+
+**Claude on your computer:** choose **Claude Desktop** as your AI. JobMarmot opens the application with the text and the folder of the
+files. Accept the folder, read the text and send it; the answer arrives in JobMarmot by itself. For a **project** of Claude, choose
+**Claude Desktop** first, then paste the address of the project under **Other address**. There you have to paste the text and
+add the files yourself. If nothing opens, **Prepare the files** shows what to give to the AI.
+
+The AI can also read the posts in your database, with an account of its own: see [how to create it](../storage.md#ai-access).
 
 JobMarmot sends nothing by itself. The provider of the AI does see the documents you give it. Always read a letter before you send it.
 

@@ -72,6 +72,11 @@ Choose a row of the table.
   description. **Ctrl+S** saves.
 - **Open the job post** opens the job post.
 
+- **Back to the kept posts** is for a post you have not applied to after all, for example because a date
+  was entered by mistake. The application loses its dates and its result, leaves the month, and the post
+  is again under **Kept** in the tab *Posts found*. Its row stays in the Excel file, and is completed when
+  you apply. The log shows the dates that were erased.
+
 A right-click on a row offers the same.
 
 ![The window of an application](en/images/editor.png)
@@ -83,6 +88,26 @@ yourself.
 Changes are written in the Excel file, which must be closed, and then sent to the
 extension if **Import → Synchronise at each start** is ticked. Applications without
 a date are not in the table; change them in the extension or in Excel.
+
+(texts)=
+## The texts of an application
+
+**Texts of the application…** below the table, or in the menu of the right button, opens the texts sent with the
+chosen application. For a post that is not applied to yet, **Texts…** in the list **In preparation** opens
+the same window, and the texts follow the post into the application.
+
+**Add a file…** reads Word (`.docx`), PDF, LaTeX (`.tex`) and text files. Of a letter, only the part from the salutation
+to the closing is kept. Without a salutation, the text starts after the subject or the address, and if
+JobMarmot finds neither, it keeps everything: read the result. A scanned PDF holds no text. LaTeX is not run;
+JobMarmot knows the usual commands of letters and keeps the words of the others.
+
+The letters whose file name is in the column *Lettre* of the Excel file are read from the folder for letters by
+themselves. If a Word or LaTeX file of the same name lies beside a PDF, it is read instead. A text is read again when its
+file changes, unless you have corrected or deleted it.
+
+Tick **with your texts** beside **Attach the job descriptions** to print the letters, e-mails and answers after the
+description of each post; a CV is never printed. Job-Room has no field for such texts, so nothing of them is
+filled in there.
 
 ## The document of the month
 

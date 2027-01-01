@@ -103,7 +103,7 @@ def test_files_for_an_ai_hold_no_private_data(home):
     folder = profiles.export(profile, [found], [app], "fr", 12)
     assert folder == home / "ai"
     assert {p.name for p in folder.iterdir()} == {
-        "INSTRUCTIONS.md", "profile.json", "jobs.json", "applications.json"}
+        "INSTRUCTIONS.md", "profile.json", "jobs.json", "applications.json", "DATABASE.md"}
     assert "ecr" not in (folder / "applications.json").read_text(encoding="utf-8")
     job, = json.loads((folder / "jobs.json").read_text(encoding="utf-8"))["jobs"]
     assert job["key"] == "x:1" and job["text"] == "RFID" and job["words_found"] == ["RFID"]
@@ -144,7 +144,7 @@ def test_the_examples_of_the_instructions_can_be_read(name, read):
 def test_the_instructions_name_the_real_tables():
     text = profiles.instructions("match_jobs")
     for table in TABLES:
-        assert f"`{PREFIX}{table.name}`" in text or table.name in ("jobroom", "settings", "profile")
+        assert f"`{PREFIX}{table.name}`" in text or table.name in ("jobroom", "settings", "profile", "documents")
     assert "`postulations.sqlite3`" in text
 
 

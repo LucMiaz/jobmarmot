@@ -97,6 +97,108 @@ or pretend to be the server and receive the password.
 | *permission denied* | Run the command shown with an administrator account |
 | *did not answer* | Check the server name, the port, the firewall and the VPN |
 
+(ai-access)=
+## An account for an AI
+
+An AI that works on your computer, such as Claude, can read the posts in the database, store its opinion of them and
+store the letters it has written for you. Give it an account of its own, never the one of JobMarmot.
+It can then not change or delete your applications, whatever a job post or a mistake makes it do.
+
+You need a PostgreSQL or MariaDB server. With SQLite or CSV files there are no accounts: use the
+[files for an AI](job_posts.md#desktop) instead, which are enough for the same work.
+
+Start JobMarmot 1.18 or newer once before, so that all tables exist. If your tables start with `orp_`, write
+`orp_` instead of `jobmarmot_` below. Replace the name of the database, and choose a password that you use
+nowhere else.
+
+### 1. Create the account
+
+**PostgreSQL**, as an administrator (usually `postgres`), connected to the database of JobMarmot, in pgAdmin or `psql`:
+
+```sql
+CREATE ROLE jobmarmot_ai LOGIN PASSWORD 'choose-one' CONNECTION LIMIT 5;
+GRANT CONNECT ON DATABASE jobmarmot TO jobmarmot_ai;
+GRANT USAGE ON SCHEMA public TO jobmarmot_ai;
+GRANT SELECT ON jobmarmot_posts, jobmarmot_post_texts, jobmarmot_post_decisions,
+    jobmarmot_ai_notes, jobmarmot_profile, jobmarmot_documents TO jobmarmot_ai;
+GRANT SELECT (uid, status, title, company, location, rate, ref, url, post_url, description,
+    date_saved, date_applied, date_interview, date_rejected, date_hired)
+    ON jobmarmot_applications TO jobmarmot_ai;
+GRANT INSERT, UPDATE ON jobmarmot_ai_notes TO jobmarmot_ai;
+GRANT INSERT ON jobmarmot_documents TO jobmarmot_ai;
+ALTER ROLE jobmarmot_ai SET idle_in_transaction_session_timeout = '60s';
+```
+
+**MariaDB**, as an administrator (usually `root`):
+
+```sql
+CREATE USER jobmarmot_ai@localhost IDENTIFIED BY 'choose-one';
+GRANT SELECT ON jobmarmot.jobmarmot_posts TO jobmarmot_ai@localhost;
+GRANT SELECT ON jobmarmot.jobmarmot_post_texts TO jobmarmot_ai@localhost;
+GRANT SELECT ON jobmarmot.jobmarmot_post_decisions TO jobmarmot_ai@localhost;
+GRANT SELECT ON jobmarmot.jobmarmot_profile TO jobmarmot_ai@localhost;
+GRANT SELECT (uid, status, title, company, location, rate, ref, url, post_url, description,
+    date_saved, date_applied, date_interview, date_rejected, date_hired)
+    ON jobmarmot.jobmarmot_applications TO jobmarmot_ai@localhost;
+GRANT SELECT, INSERT, UPDATE ON jobmarmot.jobmarmot_ai_notes TO jobmarmot_ai@localhost;
+GRANT SELECT, INSERT ON jobmarmot.jobmarmot_documents TO jobmarmot_ai@localhost;
+```
+
+| The AI can | It cannot |
+| --- | --- |
+| Read the posts, your decisions, your profile, the letters you sent, and the post, state and dates of your applications | Read contacts, phone numbers, your notes or the settings |
+| Store and change its opinions | Change or delete a post, a decision or an application |
+| Add a letter or another text | Change or delete a text that is there |
+
+In your letters it can read whatever you wrote in them. Leave out the grant on `jobmarmot_documents` if you do not
+want that; it then cannot store letters either. What the AI reads goes to its provider.
+
+### 2. Connect the AI
+
+Claude reaches a database through a small program, an *MCP server*. [DBHub](https://github.com/bytebase/dbhub) is one
+for PostgreSQL and MariaDB; it is not made by the author of JobMarmot, and needs [Node.js](https://nodejs.org).
+
+- **Claude Desktop**: open **Settings → Developer → Edit Config** and add, then restart Claude:
+
+  ```json
+  {
+    "mcpServers": {
+      "jobmarmot": {
+        "command": "npx",
+        "args": ["-y", "@bytebase/dbhub@latest", "--dsn",
+                 "postgres://jobmarmot_ai:choose-one@localhost:5432/jobmarmot?sslmode=disable"]
+      }
+    }
+  }
+  ```
+
+- **Claude Code**: type in a terminal
+
+  ```
+  claude mcp add jobmarmot -- npx -y @bytebase/dbhub@latest --dsn "postgres://jobmarmot_ai:choose-one@localhost:5432/jobmarmot?sslmode=disable"
+  ```
+
+For MariaDB, the address starts with `mariadb://` and the port is 3306. `sslmode=disable` is only right for a server on the same
+computer. The password is readable in this configuration, which is one more reason for an account with few rights. Do
+not type it into a conversation.
+
+### 3. Tell the AI what to do
+
+Click **Prepare the files** under **Job posts → Profile and matching…**. The folder holds `DATABASE.md`, which
+describes the tables and the rules for an AI with such an account. Give it that file with your request, for example:
+
+> Follow DATABASE.md. Review the new job posts, check every requirement against my profile, and store your
+> opinion. Then propose a letter for the post I am preparing.
+
+JobMarmot shows the opinions and the letters when you come back to its window. Letters are under **Texts…** in the list **In
+preparation**.
+
+### Remove the account
+
+PostgreSQL, connected to the same database: `DROP OWNED BY jobmarmot_ai; DROP ROLE jobmarmot_ai;`
+
+MariaDB: `DROP USER jobmarmot_ai@localhost;`
+
 (tables)=
 ## The tables
 
@@ -113,6 +215,7 @@ In a database first used with version 1.9 or older, the names start with `orp_` 
 | `jobmarmot_post_texts` | `…_post_texts.csv` | Their texts, one row for each language |
 | `jobmarmot_post_decisions` | `…_post_decisions.csv` | Posts you kept or dismissed, and when each was first shown |
 | `jobmarmot_ai_notes` | `…_ai_notes.csv` | What an AI has said about a post |
+| `jobmarmot_documents` | `…_documents.csv` | Texts sent with the applications: `application_uid` is the `uid` of the application, `kind` the type (`letter`, `email`, `answers`, `cv`, `other`) and `source` the name of the file |
 | `jobmarmot_profile` | `…_profile.csv` | Your profile, one row for each occupation, skill or language |
 | `jobmarmot_jobroom` | `…_jobroom.csv` | The month prepared for the Job-Room |
 | `jobmarmot_settings` | `…_settings.csv` | Search criteria, sites and chats of an AI, as JSON |

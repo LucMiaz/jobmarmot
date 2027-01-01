@@ -3,6 +3,32 @@
 All notable changes to JobMarmot are listed here, newest first. Versions
 follow [semantic versioning](https://semver.org/).
 
+## 1.18 (2027-01-01)
+
+### Added
+- An application whose date was entered by mistake goes back among the posts kept, with the button **Back to the kept posts** below
+  the table, or a right-click on its row. It leaves the month, the form and the Job-Room, and its row stays in the Excel file without date.
+  When you apply later, the same row is completed.
+- In the tab of the posts found, **Prepare** marks a post whose application you are working on. It is then in the list **In preparation**,
+  between the posts kept and those applied to. The letters with an AI are offered for both lists.
+- JobMarmot keeps a copy of the texts you sent: cover letter, e-mail, answers to a form. **Texts of the application…** below the table,
+  or **Texts…** in the list **In preparation**, shows them and adds a Word, PDF, LaTeX or text file, or a text you paste. Addresses,
+  date and signature are left out. The letters already named in the Excel file are read by themselves.
+- **with your texts**, beside **Attach the job descriptions**, prints them in the annex of the document of the month. It is off by default.
+- An AI that adapts your letters is asked to write the texts into `texts.json` too. JobMarmot reads this file by itself
+  if the AI works on your computer, or with **Take over the texts…**.
+- **Claude Desktop** can be chosen as AI. JobMarmot opens a task there with the text and the folder of the files, and reads the answer from
+  the folder. A project of Claude can be added too; it opens without text and files, which JobMarmot then copies and shows.
+- The instructions tell the AI to check every requirement of a post, and to say which essential ones are not met before it writes a letter.
+- An AI can work in a PostgreSQL or MariaDB database with an account of its own, which cannot change applications. The documentation shows how to
+  create it, and `DATABASE.md` among the files for an AI tells it what to do. What it writes appears in the open window.
+
+### Changed
+- **Show the files** is now called **Prepare the files**, which it always did.
+
+### Fixed
+- A post whose date of application was erased in the extension or in Excel did not come back among the posts kept.
+
 ## 1.17 (2027-01-01)
 
 ### Added

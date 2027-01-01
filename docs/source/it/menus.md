@@ -68,5 +68,5 @@ Chiudete il file Excel prima di usare questo menu, perché JobMarmot ci scrive.
 - **Cerca un aggiornamento…**: chiede a GitHub l'ultima versione e propone di installarla.
 - **Informazioni su JobMarmot**: mostra la versione e la licenza.
 
-Un **clic destro su una riga** della tabella propone di modificare la candidatura, aprire l'annuncio o cambiare lo stato. **I miei
+Un **clic destro su una riga** della tabella propone di modificare la candidatura, aprire l'annuncio o cambiare lo stato. **Testi del dossier…** mostra le vostre lettere. **Rimetti tra i conservati** serve per un annuncio a cui non vi siete ancora candidati. **I miei
 moduli** aggiunge, modifica o elimina i vostri moduli PDF, e aggiunge il PDF ricevuto dall'URC.

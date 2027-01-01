@@ -4,9 +4,10 @@ import datetime as dt
 
 import pytest
 
-from jobmarmot import places, posts
+from jobmarmot import places, posts, userdata
 from jobmarmot.models import Application, clean_record, without_icons
 from jobmarmot.posts import Post, PostBox, Search, Version, match
+from jobmarmot.storage.tables import APPLICATIONS
 from jobmarmot.webpage import main_text
 
 TODAY = dt.date(2027, 1, 4)
@@ -101,6 +102,8 @@ def test_what_a_post_does_not_say_never_hides_it():
 ])
 def test_applications_already_made_are_recognised(app, known):
     assert posts.is_applied(library_post(), [Application(**app)]) is known
+    # Taken back: the row stays, the post is only kept.
+    assert not posts.is_applied(library_post(), [Application(at_status="enregistrée", **app)])
 
 
 def test_decisions_hide_posts():
@@ -224,3 +227,26 @@ def test_the_town_counts_more_than_the_region(at, regions, shown):
         version.location = at
     search = Search(words=["RFID"], cantons=["BE", "JU", "NE", "BS", "BL", "SO", "AG"])
     assert bool(match(post, search, today=TODAY)) == shown
+
+
+def test_preparing_is_a_step_between_kept_and_applied():
+    search, box = Search(), PostBox()
+    found = library_post(closes="")
+    saved = posts.from_record(clean_record({"url": "https://jobs.example/9", "title": "Archiviste"}))
+    box.saved = {saved.key: saved}
+
+    def shown(which):
+        return [m.post.key for m in box.chosen(which, search, [])]
+    for post in (found, saved):
+        box.prepare(post)
+    assert sorted(shown("preparing")) == sorted([found.key, saved.key]) and not shown("kept")
+    assert list(box.kept) == [found.key]  # the other one stays where the browser saved it
+    copy = userdata._box({APPLICATIONS: [], **userdata.post_rows(box), **userdata.decision_rows(box)})
+    assert copy.preparing == box.preparing and list(copy.kept) == [found.key]
+    box.keep(found)
+    assert shown("kept") == [found.key] and shown("preparing") == [saved.key]
+    box.dismiss(saved)
+    assert shown("dismissed") == [saved.key] and not box.preparing
+    box.prepare(saved)
+    box.keep_again(saved.key)
+    assert saved.key in shown("kept")

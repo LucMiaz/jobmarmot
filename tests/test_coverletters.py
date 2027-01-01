@@ -17,7 +17,8 @@ def hit(key, language="fr", text="RFID et latin.", **values):
 
 def exported(*args):
     folder, files = coverletters.export(*args, "fr")
-    assert sorted(files) == sorted(p.name for p in folder.iterdir())
+    # The last one is not for a chat, but for an AI with an account in the database.
+    assert sorted([*files, "DATABASE.md"]) == sorted(p.name for p in folder.iterdir())
     return json.loads((folder / "kept_posts.json").read_text(encoding="utf-8"))["posts"], files
 
 

@@ -26,11 +26,13 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import config, jobroom, posts, profiles
+from .dossier import KINDS, StoredText, Dossier
 from .posts import Post, PostBox, Version
 from .profiles import Note, Profile
+from .sync import MERGED
 from .storage import Store, StoreError, open_store
 from .storage.tables import (
-    APPLICATIONS, DECISIONS, JOBROOM, NOTES, POST_TEXTS, POSTS, PROFILE, SETTINGS, Table)
+    APPLICATIONS, DECISIONS, DOCUMENTS, JOBROOM, NOTES, POST_TEXTS, POSTS, PROFILE, SETTINGS, Table)
 
 #: Settings that go with the data. The others stay in ``config.json``.
 SHARED = ("search", "chatbot", "chatbots", "jobroom")
@@ -61,6 +63,8 @@ class Data:
         The profile.
     notes : dict of str to Note
         What an AI has said, by the key of the post.
+    dossier : Dossier
+        The texts sent with the applications.
     settings : dict
         Those of :data:`SHARED` that were saved.
     imported : pathlib.Path or None
@@ -70,6 +74,7 @@ class Data:
     box: PostBox = field(default_factory=PostBox)
     profile: Profile | None = None
     notes: dict[str, Note] = field(default_factory=dict)
+    dossier: Dossier = field(default_factory=Dossier)
     settings: dict = field(default_factory=dict)
     imported: Path | None = None
 
@@ -111,9 +116,11 @@ def decision_rows(box: PostBox) -> Rows:
     dismissed = {k: d for k, d in box.dismissed.items() if d > limit}
     seen = {k: d for k, d in box.seen.items() if d > limit}
     return {DECISIONS: [{
-        "uid": identity(key), "post_key": key, "decided": dismissed.get(key),
-        "decision": "kept" if key in box.kept else "dismissed" if key in dismissed else "",
-        "seen": seen.get(key)} for key in {**box.kept, **dismissed, **seen}]}
+        "uid": identity(key), "post_key": key,
+        "decided": box.preparing.get(key) or dismissed.get(key),
+        "decision": "preparing" if key in box.preparing else "kept" if key in box.kept
+        else "dismissed" if key in dismissed else "",
+        "seen": seen.get(key)} for key in {**box.kept, **box.preparing, **dismissed, **seen}]}
 
 
 def note_rows(notes: dict[str, Note]) -> Rows:
@@ -122,6 +129,11 @@ def note_rows(notes: dict[str, Note]) -> Rows:
         "uid": identity(key), "post_key": key, "score": note.score, "advice": note.advice,
         "reasons": "\n".join(note.reasons), "gaps": "\n".join(note.gaps), "judged": note.day}
         for key, note in notes.items()]}
+
+
+def document_rows(documents: Iterable[StoredText]) -> Rows:
+    """The texts of the applications."""
+    return {DOCUMENTS: [vars(d) for d in documents]}
 
 
 def profile_rows(profile: Profile | None) -> Rows:
@@ -159,8 +171,10 @@ def _box(rows: dict[Table, list[dict]]) -> PostBox:
             **{f.name: r[f.name] for f in dataclasses.fields(Version)})
     kept = set()
     for r in rows[DECISIONS]:
-        if r["decision"] == "kept":
+        if r["decision"] in ("kept", "preparing"):
             kept.add(r["post_key"])
+            if r["decision"] == "preparing":
+                box.preparing[r["post_key"]] = r["decided"]
         elif r["decision"] == "dismissed":
             box.dismissed[r["post_key"]] = r["decided"]
         if r["seen"]:
@@ -197,6 +211,21 @@ def _profile(rows: list[dict]) -> Profile | None:
         return None
 
 
+def _notes(rows: list[dict]) -> dict[str, Note]:
+    return {r["post_key"]: Note(
+        int(r["score"] or 0), r["reasons"].split("\n") if r["reasons"] else [],
+        r["gaps"].split("\n") if r["gaps"] else [], r["advice"], r["judged"]) for r in rows}
+
+
+def _dossier(rows: list[dict], merged) -> Dossier:
+    """The texts; those of an application merged into another one go with it."""
+    merged = merged if isinstance(merged, dict) else {}
+    return Dossier(StoredText(**{
+        **r, "kind": r["kind"] if r["kind"] in KINDS else "other",
+        "application_uid": str(merged.get(r["application_uid"], r["application_uid"]))})
+        for r in rows)
+
+
 def _data(rows: dict[Table, list[dict]]) -> Data:
     settings = {}
     for r in rows[SETTINGS]:
@@ -204,10 +233,7 @@ def _data(rows: dict[Table, list[dict]]) -> Data:
             settings[r["uid"]] = json.loads(r["content"])
         except ValueError:
             pass  # changed by hand
-    data = Data(_box(rows), _profile(rows[PROFILE]), {
-        r["post_key"]: Note(int(r["score"] or 0), r["reasons"].split("\n") if r["reasons"] else [],
-                            r["gaps"].split("\n") if r["gaps"] else [], r["advice"], r["judged"])
-        for r in rows[NOTES]}, settings)
+    data = Data(_box(rows), _profile(rows[PROFILE]), _notes(rows[NOTES]), _dossier(rows[DOCUMENTS], settings.pop(MERGED, None)), settings)
     data.box.last = str(settings.pop(LAST, ""))
     return data
 
@@ -333,7 +359,8 @@ class Keeper:
     def keep_decisions(self, box: PostBox) -> None:
         """Write only the decisions; the posts themselves have not changed."""
         copy = PostBox()
-        copy.kept, copy.dismissed, copy.seen = dict(box.kept), dict(box.dismissed), dict(box.seen)
+        copy.kept, copy.preparing = dict(box.kept), dict(box.preparing)
+        copy.dismissed, copy.seen = dict(box.dismissed), dict(box.seen)
         self._save("decisions", lambda: decision_rows(copy))
 
     def keep_profile(self, profile: Profile | None) -> None:
@@ -345,6 +372,11 @@ class Keeper:
         """Write what an AI has said."""
         rows = note_rows(notes)
         self._save("notes", lambda: rows)
+
+    def keep_documents(self, dossier: Dossier) -> None:
+        """Write the texts of the applications."""
+        documents = list(dossier.documents.values())
+        self._save("documents", lambda: document_rows(documents))
 
     def keep_settings(self, values: dict) -> None:
         """Write settings; those not given stay as they are."""
@@ -412,6 +444,36 @@ class Keeper:
         while self._write_waiting():
             pass
 
+    def news(self) -> tuple[dict[str, Note], list[StoredText]] | None:
+        """The opinions and texts that another program has written since, such as an AI.
+
+        What was deleted there stays here. Call it from a thread. The caller then keeps them
+        like its own, with :meth:`keep_notes` and :meth:`keep_documents`; until then they are
+        given again.
+
+        Returns
+        -------
+        (dict of str to Note, list of StoredText) or None
+            None if there is nothing new, or while something waits to be written.
+
+        Raises
+        ------
+        StoreError
+            If the storage cannot be read.
+        """
+        with self._storage:
+            if not self.ready or self.waiting():
+                return None
+            with open_store() as store:
+                rows = {table: store.rows(table) for table in (NOTES, DOCUMENTS)}
+            new = {}
+            for table, found in rows.items():
+                known = self._known.get(table, {})
+                new[table] = [r for r in found if known.get(r["uid"]) != _hash(r)]
+        if not any(new.values()):
+            return None
+        return _notes(new[NOTES]), list(_dossier(new[DOCUMENTS], None).documents.values())
+
     def waiting(self) -> bool:
         """Whether something is not written yet."""
         with self._lock:
@@ -435,7 +497,8 @@ class Keeper:
         StoreError
             If the storage cannot be reached.
         """
-        tables = (APPLICATIONS, POSTS, POST_TEXTS, DECISIONS, NOTES, PROFILE, SETTINGS)
+        tables = (APPLICATIONS, POSTS, POST_TEXTS, DECISIONS, NOTES, DOCUMENTS, PROFILE,
+                  SETTINGS)
         with self._storage, open_store(settings, password) as store:
             imported = import_files(store)
             rows = {table: store.rows(table) for table in tables}

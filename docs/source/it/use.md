@@ -33,6 +33,19 @@ Per salvare basta la ditta o il posto.
 
 ![La finestra di una candidatura](images/editor.png)
 
+## Conservare il testo delle vostre lettere
+
+JobMarmot conserva una copia del testo inviato con ogni candidatura. Resta anche se modificate il file per un altro
+annuncio, o se lo eliminate.
+
+1. Fate clic sulla candidatura, poi su **Testi del dossier…** sotto la tabella.
+2. Fate clic su **Aggiungi un file…** e scegliete la vostra lettera (Word, PDF o LaTeX), oppure su **Nuovo testo** per
+   incollare un'e-mail o le risposte date in un modulo.
+3. Rileggete il testo e correggetelo se serve. Tutto è salvato quando chiudete la finestra.
+
+È conservato solo il testo principale, senza indirizzi né firma. Le lettere della vostra cartella che JobMarmot ha collegato a
+una candidatura sono lette automaticamente.
+
 ## Il bordo rosso o verde
 
 Il colore intorno a una finestra dice se tutto è salvato:
@@ -57,6 +70,7 @@ Le caselle sopra il pulsante cambiano il documento:
 | Casella | Effetto |
 | --- | --- |
 | **Allega le descrizioni dei posti** | Aggiunge alla fine i testi degli annunci |
+| **con i testi del dossier** | Aggiunge anche le vostre lettere e le vostre e-mail, ma non il CV |
 | **Inserisci il n. AVS** | Stampa il vostro numero |
 | **Firma** | Aggiunge la vostra firma. Disegnatela prima in **Impostazioni → Firma…** |
 | **Lascia modificabile** | Lascia dei campi che potete ancora cambiare |

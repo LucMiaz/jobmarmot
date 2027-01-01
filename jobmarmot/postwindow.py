@@ -2,8 +2,8 @@
 Tab of the main window with the job posts found.
 
 The posts come from :mod:`jobmarmot.sources` and are compared in :mod:`jobmarmot.posts`.
-The tab shows three lists: those to look at, those kept, and those dismissed. A fourth one holds
-them all and says what was decided, so that a wrong decision is found and changed. With a profile
+The tab shows four lists: those to look at, those kept, those whose application is being prepared,
+and those dismissed. A fifth one holds them all and says what was decided, so that a wrong decision is found and changed. With a profile
 (:mod:`jobmarmot.profiles`) the tab also says how well each post fits.
 """
 
@@ -18,14 +18,17 @@ from urllib.parse import urlsplit
 from . import headings, posts, profiles, tables, theme
 from .i18n import mark, tr
 from .letterpage import LettersPage
+from .models import canonical_uid
 from .profilepage import KIND_NAMES, ProfilePage
 from .searchpages import SearchPage
 
 #: Lists of the window: key → label with the number of posts.
 VIEWS: dict[str, str] = {"new": mark("À voir ({n})"), "kept": mark("Gardées ({n})"),
+                         "preparing": mark("En préparation ({n})"),
                          "dismissed": mark("Écartées ({n})"), "all": mark("Toutes ({n})")}
-#: What the list of all posts says of each; the keys are those of the three other lists.
+#: What the list of all posts says of each; the keys are those of the other lists.
 DECISIONS: dict[str, str] = {"new": mark("À voir"), "kept": mark("Gardée"),
+                             "preparing": mark("En préparation"),
                              "dismissed": mark("Écartée")}
 
 
@@ -68,10 +71,10 @@ class PostsPanel(ttk.Frame):
         self.search_btn = ttk.Button(top, text=tr("Chercher maintenant"),
                                      command=self.app.search_posts)
         self.search_btn.pack(side="right", **pad)
-        ttk.Button(top, text=tr("Critères de recherche") + "…",
+        ttk.Button(top, text=tr("Critères") + "…",
                    command=lambda: self.app.open_settings(SearchPage)).pack(side="right", **pad)
 
-        ttk.Button(top, text=tr(ProfilePage.TITLE) + "…",
+        ttk.Button(top, text=tr("Profil") + "…",
                    command=lambda: self.app.open_settings(ProfilePage)).pack(side="right", **pad)
 
         self.status = ttk.Label(self, font="SunValleyCaptionFont", style="Muted.TLabel")
@@ -82,12 +85,15 @@ class PostsPanel(ttk.Frame):
         self.buttons = {}
         for name, label, command in (
                 ("keep", tr("Garder"), lambda: self._decide(self.app.box.keep)),
+                ("prepare", tr("Préparer"),
+                 lambda: self._decide(self.app.box.prepare)),
                 ("dismiss", tr("Écarter"), lambda: self._decide(self.app.box.dismiss)),
                 ("back", tr("Remettre à voir"), lambda: self._decide(self.app.box.put_back))):
             self.buttons[name] = ttk.Button(foot, text=label, command=command)
             self.buttons[name].pack(side="left", **pad)
         self.letters_btn = ttk.Button(foot, text=tr("Lettres avec une IA") + "…",
                                       command=lambda: self.app.open_settings(LettersPage))
+        self.texts_btn = ttk.Button(foot, command=self.texts)
         self.buttons["applied"] = ttk.Button(foot, text=tr("J'ai postulé…"),
                                              style="Accent.TButton", command=self.applied)
         self.buttons["applied"].pack(side="right", **pad)
@@ -98,7 +104,7 @@ class PostsPanel(ttk.Frame):
         panes.pack(fill="both", expand=True, padx=6, pady=4)
         upper = ttk.Frame(panes)
         panes.add(upper, weight=1)
-        heads = {"decision": (tr("Décision"), 90), "fit": (tr("Profil"), 60), "ai": (tr("IA"), 50),
+        heads = {"decision": (tr("Décision"), 115), "fit": (tr("Profil"), 60), "ai": (tr("IA"), 50),
                  "title": (tr("Poste"), 240), "company": (tr("Entreprise"), 160), "location": (tr("Lieu"), 120),
                  "rate": (tr("Taux (%)"), 90),
                  "closes": (tr("Jusqu'au"), 90), "why": (tr("Mots trouvés"), 130),
@@ -161,6 +167,7 @@ class PostsPanel(ttk.Frame):
         before, new = self.chosen(), self.app.matches()
         unseen = {m.post.key for m in self.app.box.unseen(new)}
         lists = {"new": new, "kept": self.app.chosen_posts("kept"),
+                 "preparing": self.app.chosen_posts("preparing"),
                  "dismissed": self.app.chosen_posts("dismissed")}
         lines = {key: [(found, key) for found in some] for key, some in lists.items()}
         lines["all"] = [line for some in lines.values() for line in some]
@@ -168,7 +175,7 @@ class PostsPanel(ttk.Frame):
             button.configure(text=tr(VIEWS[key]).format(n=len(lines[key])))
         self.tree.delete(*self.tree.get_children())
         self._rows, self._decided = {}, {}
-        # Without a profile or an answer of an AI, their columns would be empty. In the three
+        # Without a profile or an answer of an AI, their columns would be empty. In the
         # other lists, the decision is the same for all.
         hidden = {"fit": not self.app.profile, "ai": not self.app.notes,
                   "decision": self.view.get() != "all"}
@@ -197,10 +204,16 @@ class PostsPanel(ttk.Frame):
             self.tree.selection_set(same or rows[:1])
             self.tree.see((same or rows)[0])
         # Letters are for the posts kept, so the button is not in the way elsewhere.
-        if self.view.get() == "kept" and lists["kept"]:
+        if self.view.get() in ("kept", "preparing") and lists[self.view.get()]:
             self.letters_btn.pack(side="left", padx=4, pady=4)
         else:
             self.letters_btn.pack_forget()
+        if self.view.get() == "preparing" and self._rows:
+            self.texts_btn.pack(side="left", padx=4, pady=4)
+            self.buttons["prepare"].pack_forget()  # no use here, and the line is full
+        else:
+            self.texts_btn.pack_forget()
+            self.buttons["prepare"].pack(side="left", padx=4, pady=4, after=self.buttons["keep"])
         self._show()
         self._status()
 
@@ -244,11 +257,13 @@ class PostsPanel(ttk.Frame):
         """Show the text of the chosen post, with the words in colour."""
         found = self.chosen()
         decision = self._decided[self.tree.selection()[0]] if found else ""
-        useful = {"keep": decision != "kept", "dismiss": decision != "dismissed",
+        useful = {"keep": decision != "kept", "prepare": decision != "preparing",
+                  "dismiss": decision != "dismissed",
                   "back": decision != "new",
                   "applied": True, "open": True}
         for name, button in self.buttons.items():
             button.state(["!disabled" if found and useful[name] else "disabled"])
+        self.show_texts_button()
         self.text.configure(state="normal")
         self.text.delete("1.0", "end")
         if found:
@@ -279,6 +294,13 @@ class PostsPanel(ttk.Frame):
             self.star.place(relx=0.5, rely=0.5, anchor="center")
         else:
             self.star.place_forget()
+
+    def show_texts_button(self):
+        """Say how many texts are stored for the chosen post."""
+        found = self.chosen()
+        n = len(self.app.dossier.of(self.app.references(found.post))) if found and \
+            self.view.get() == "preparing" else 0
+        self.texts_btn.configure(text=tr("Textes") + (f" ({n})…" if n else "…"))
 
     def _highlight(self, start: str):
         """Colour the words searched from *start* to the end of the text."""
@@ -367,6 +389,14 @@ class PostsPanel(ttk.Frame):
         found = self.chosen()
         if found and found.version.url:
             webbrowser.open(found.version.url)
+
+    def texts(self):
+        """Show the texts written for the chosen post."""
+        found = self.chosen()
+        if found:
+            url = found.version.url
+            self.app.show_texts(f"{found.version.company} — {found.version.title}", found.post,
+                                canonical_uid(url) if url else found.post.key)
 
     def applied(self):
         """Record an application for the chosen post; the user checks it first."""

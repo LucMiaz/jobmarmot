@@ -6,6 +6,7 @@ import json
 import pytest
 
 from jobmarmot import config, jobroom, posts, userdata
+from jobmarmot.dossier import StoredText, Dossier
 from jobmarmot.posts import Post, PostBox, Version
 from jobmarmot.profiles import Item, Note, Profile
 from jobmarmot.storage import StoreError, open_store
@@ -61,8 +62,11 @@ def test_everything_comes_back(keeper):
     keeper.keep_notes(NOTES)
     search = dataclasses.asdict(posts.Search(words=["RFID"], sites=[{"url": LONG}]))
     keeper.keep_settings({"search": search, "chatbots": ["https://ai.example/"]})
+    text = StoredText("1", "url:a", "letter", "Madame,\n\n=Texte", "l.docx", "file", "2026-12-26")
+    keeper.keep_documents(Dossier([text]))
     keeper.flush()
     data = read()
+    assert data.dossier.documents == {"1": text}
     assert vars(data.box) == vars(box())
     assert data.profile == PROFILE and data.notes == NOTES
     assert data.settings == {"search": search, "chatbots": ["https://ai.example/"]}

@@ -72,4 +72,4 @@ Schliessen Sie die Excel-Datei, bevor Sie dieses Menü benutzen, denn JobMarmot 
 - **Über JobMarmot**: zeigt die Version und die Lizenz.
 
 Ein **Rechtsklick auf eine Zeile** der Tabelle bietet an, die Bewerbung zu bearbeiten, das Inserat zu öffnen oder den
-Status zu ändern. **Meine Formulare** fügt eigene PDF-Formulare und das PDF des RAV hinzu, ändert oder entfernt sie.
+Status zu ändern. **Bewerbungstexte…** zeigt Ihre Schreiben. **Zurück zu den behaltenen** ist für ein Inserat, auf das Sie sich doch noch nicht beworben haben. **Meine Formulare** fügt eigene PDF-Formulare und das PDF des RAV hinzu, ändert oder entfernt sie.

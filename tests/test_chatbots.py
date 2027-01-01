@@ -9,7 +9,8 @@ BOT = CHATBOTS[0]
 
 
 def test_the_order_and_the_choice():
-    assert [b.name for b in chatbots.known({})] == ["Euria", "Claude", "ChatGPT", "Mistral"]
+    assert [b.name for b in chatbots.known({})] == [
+        "Euria", "Claude", "Claude Desktop", "ChatGPT", "Mistral"]
     assert chatbots.chosen({}).name == "Euria"
     cfg = {"chatbots": ["https://ai.example.org/new", "nothing at all", CHATBOTS[1].url, 3],
            "chatbot": "https://ai.example.org/new"}
@@ -32,6 +33,26 @@ def test_addresses_of_the_user(text, url):
 def test_what_is_no_address(text):
     with pytest.raises(ValueError):
         chatbots.from_url(text)
+
+
+PROJECT = "claude.ai/project/01234567-89ab-cdef-0123-456789abcdef"
+
+
+def test_a_project_is_opened_where_the_user_wants():
+    web = chatbots.from_url(f"https://{PROJECT}")
+    assert (web.url, web.desktop) == (f"https://{PROJECT}", False)
+    for bot in (chatbots.from_url(PROJECT, desktop=True), chatbots.from_url(f"claude://{PROJECT}")):
+        assert bot.url == f"claude://{PROJECT}" and bot.desktop and not bot.takes_folder
+        assert chatbots.app_link(bot, "x") == bot.url  # its link takes no text
+        assert chatbots.known({"chatbots": [bot.url]})[-1] == bot
+    with pytest.raises(ValueError):
+        chatbots.from_url("claude://code/new?q=x")
+
+
+def test_an_application_that_is_missing_is_told(monkeypatch):
+    monkeypatch.setattr(chatbots.sys, "platform", "linux")
+    monkeypatch.setattr(chatbots.shutil, "which", lambda _name: None)
+    assert not chatbots.open_app("claude://cowork/new")
 
 
 def test_the_bridge_gives_the_text(home, tmp_path):

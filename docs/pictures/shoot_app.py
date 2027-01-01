@@ -268,6 +268,7 @@ def main_window(app, book):
     wait(app)
     tidy(app)
     snap(app, "posts", list=panel.tree, text=panel.text, keep=by_text(panel, tr("Garder")),
+         prepare=by_text(panel, tr("Préparer")),
          dismiss=by_text(panel, tr("Écarter")), applied=by_text(panel, tr("J'ai postulé…")))
     for name, page in (("person", settings.PersonPage), ("files", settings.FilesPage),
                        ("criteria", gui.SearchPage), ("sites", gui.SitesPage), ("profile", gui.ProfilePage),

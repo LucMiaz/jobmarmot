@@ -62,6 +62,48 @@ def config_dir() -> Path:
     return base / "JobMarmot"
 
 
+def exchange_dir(desktop: bool = False) -> Path:
+    """Where the folders with files for an AI are.
+
+    Parameters
+    ----------
+    desktop : bool, default False
+        Whether they are for an AI that is itself an application on this computer. Windows gives an
+        application from a package its own copy of ``%APPDATA%``, so that its answer would
+        never arrive there. These files are in ``JobMarmot`` in the folder of the user.
+    """
+    if not desktop:
+        return config_dir()
+    return config_dir() / "desktop" if os.environ.get("JOBMARMOT_HOME") else Path.home() / "JobMarmot"
+
+
+def new_file(name: str, since: float) -> tuple[str, float] | None:
+    """The latest answer of an AI, if it is new.
+
+    Parameters
+    ----------
+    name : str
+        The file, from :func:`exchange_dir` on.
+    since : float
+        Time of the last answer read.
+
+    Returns
+    -------
+    (str, float) or None
+        Its text and its time.
+    """
+    found = None
+    for desktop in (False, True):
+        path = exchange_dir(desktop) / name
+        try:
+            time = path.stat().st_mtime
+            if time > since:
+                found, since = (path.read_text(encoding="utf-8-sig"), time), time
+        except (OSError, ValueError):
+            pass  # none there, or not written to its end
+    return found
+
+
 def signal_file() -> Path:
     """The file the bridge writes after each change, so that an open window reads the storage."""
     return config_dir() / "changed.signal"

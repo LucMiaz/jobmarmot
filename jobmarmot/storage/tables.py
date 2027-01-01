@@ -96,6 +96,11 @@ DECISIONS = Table("post_decisions", ("uid", "post_key", "decision", "decided", "
 NOTES = Table("ai_notes", ("uid", "post_key", "score", "reasons", "gaps", "advice", "judged"),
               frozenset({"judged"}), frozenset({"score"}), frozenset({"reasons", "gaps", "advice"}))
 
+#: The texts sent with the applications. ``application_uid`` is the ``uid`` of the application, or
+#: the one it will have while it is being prepared. See :class:`jobmarmot.dossier.Document`.
+DOCUMENTS = Table("documents", ("uid", "application_uid", "kind", "text", "source", "origin",
+                                "saved"), frozenset({"saved"}), longs=frozenset({"text"}))
+
 #: The profile, one row for each occupation, skill, language and so on.
 PROFILE = Table("profile", ("uid", "kind", "position", "name", "weight", "content"),
                 numbers=frozenset({"position", "weight"}), longs=frozenset({"content"}))
@@ -112,4 +117,5 @@ SETTINGS = Table("settings", ("uid", "content"), longs=frozenset({"content"}))
 
 #: All of them.
 TABLES: tuple[Table, ...] = (
-    APPLICATIONS, POSTS, POST_TEXTS, DECISIONS, NOTES, PROFILE, JOBROOM, SETTINGS)
+    APPLICATIONS, POSTS, POST_TEXTS, DECISIONS, NOTES, DOCUMENTS, PROFILE, JOBROOM,
+    SETTINGS)

@@ -34,6 +34,19 @@ Pour une lettre envoyée par la poste, une visite ou un téléphone, cliquez dan
 
 ![La fenêtre d'une postulation](images/editor.png)
 
+## Garder le texte de vos lettres
+
+JobMarmot garde une copie du texte envoyé avec chaque postulation. Elle reste même si vous modifiez le
+fichier pour une autre annonce, ou si vous l'effacez.
+
+1. Cliquez sur la postulation, puis sur **Textes du dossier…** sous le tableau.
+2. Cliquez sur **Ajouter un fichier…** et choisissez votre lettre (Word, PDF ou LaTeX), ou sur **Nouveau texte**
+   pour coller un e-mail ou les réponses données dans un formulaire.
+3. Relisez le texte et corrigez-le au besoin. Tout est enregistré quand vous fermez la fenêtre.
+
+Seul le texte principal est gardé, sans les adresses ni la signature. Les lettres de votre dossier de lettres que JobMarmot
+a reliées à une postulation sont lues automatiquement.
+
 ## Le contour rouge ou vert
 
 La couleur autour d'une fenêtre dit si tout est enregistré:
@@ -59,6 +72,7 @@ Les cases au-dessus du bouton changent le document:
 | Case | Effet |
 | --- | --- |
 | **Joindre les descriptions des postes** | Ajoute le texte des annonces à la fin |
+| **avec les textes du dossier** | Ajoute aussi vos lettres et vos e-mails, mais pas le CV |
 | **Insérer le No AVS** | Imprime votre numéro |
 | **Signer** | Ajoute votre signature. Dessinez-la d'abord sous **Réglages → Signature…** |
 | **Garder modifiable** | Laisse des champs que vous pouvez encore changer |

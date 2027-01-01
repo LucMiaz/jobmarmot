@@ -243,7 +243,10 @@ def fill_form(template: Path, values: dict[str, str], names: dict | None = None,
 
 
 def build_annex(rows: list[Application], month: str, params: dict, lang: str = "fr") -> bytes:
-    """PDF annex with the full description of every listed job."""
+    """PDF annex with the full description of every listed job.
+
+    The texts in :attr:`~jobmarmot.models.Application.documents` follow the description.
+    """
     from io import BytesIO
     from reportlab.lib.enums import TA_LEFT
     from reportlab.lib.pagesizes import A4
@@ -258,6 +261,8 @@ def build_annex(rows: list[Application], month: str, params: dict, lang: str = "
     small = ParagraphStyle("s", parent=body, fontSize=8.5, leading=11, textColor="#444444")
     h1 = ParagraphStyle("h1", parent=body, fontName=title, fontSize=14, leading=18, spaceAfter=4)
     h2 = ParagraphStyle("h2", parent=body, fontName=title, fontSize=11, leading=14, spaceBefore=6)
+    h3 = ParagraphStyle("h3", parent=body, fontName=title, fontSize=9.5, spaceBefore=6, spaceAfter=3,
+                        keepWithNext=1)
 
     def esc(s):
         return html.escape(s or "").replace("\n", "<br/>")
@@ -290,6 +295,11 @@ def build_annex(rows: list[Application], month: str, params: dict, lang: str = "
         for para in re.split(r"\n\s*\n", desc):
             story.append(Paragraph(esc(para.strip()), body))
             story.append(Spacer(1, 1.5 * mm))
+        for document in a.documents:
+            story.append(Paragraph(esc(say(f"kind_{document.kind}")), h3))
+            for para in re.split(r"\n\s*\n", without_icons(document.text)):
+                story.append(Paragraph(esc(para.strip()), body))
+                story.append(Spacer(1, 1.5 * mm))
         story.append(HRFlowable(width="100%", color="#BBBBBB", spaceBefore=3 * mm, spaceAfter=2 * mm))
 
     buf = BytesIO()

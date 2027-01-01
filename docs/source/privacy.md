@@ -21,7 +21,7 @@ nothing about you. The extension neither reads nor adds your documents: you add 
 
 It keeps your applications, name, AVS number, signature and forms in files on your
 computer. If you choose a MariaDB or PostgreSQL server, the applications, the job posts, your
-decisions, your profile and your search criteria go to that server, which you name yourself; see [Who can read the password](storage.md#password).
+decisions, your profile, the texts of your letters and your search criteria go to that server, which you name yourself; see [Who can read the password](storage.md#password).
 
 It connects to the Internet in five cases only:
 
@@ -49,13 +49,16 @@ letters to an AI, its provider receives them as they are. The files of the folde
 profile, the job posts, and the date, title, employer and result of your applications, but no name,
 contact, note or AVS number. The folder `ai-letters` holds the posts you ticked for a cover letter,
 as the employers published them, and the profile. The letter you add yourself holds your name and address.
+The AI can leave the texts of the letters there, in `texts.json`. For Claude Desktop, the same folders are in
+`JobMarmot` in your user folder. An AI with [an account in your database](storage.md#ai-access) reads what you
+have granted to it, and its provider sees what it reads.
 
 (removing-your-data)=
 ## Removing your data
 
 Uninstalling keeps the data, so that a new version finds it. Delete the folder
 `%APPDATA%\JobMarmot` on Windows, `~/Library/Application Support/JobMarmot` on macOS or
-`~/.config/JobMarmot` on Linux, and the Excel and PDF files. If you chose CSV files or a server,
+`~/.config/JobMarmot` on Linux, the folder `JobMarmot` in your user folder if there is one, and the Excel and PDF files. If you chose CSV files or a server,
 delete the files or the tables `jobmarmot_…` (`orp_…` in
 older databases) there as well. Removing the extension
 deletes what it keeps in the browser. A database password is deleted in the password

@@ -14,6 +14,7 @@ from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
 from . import chatbots, profiles, theme
+from .config import exchange_dir
 from .i18n import mark, tr
 from .palettes import SECTIONS
 from .settings import PAD, Page
@@ -69,7 +70,7 @@ class ProfilePage(Page):
             "vos postulations, sans contacts."))
         self.notes_lbl = self._label(other)
         self.ai_btns = self._buttons(
-            other, ("", self.open_for_posts), (tr("Voir les fichiers"), self.prepare),
+            other, ("", self.open_for_posts), (tr("Préparer les fichiers"), self.prepare),
             (tr("Coller la réponse"), lambda: self._paste(self.use_answer)),
             (tr("Choisir un fichier…"), lambda: self._pick(self.use_answer)))
         self.message = ttk.Label(self.body, justify="left", wraplength=theme.px(self, self.WIDTH))
@@ -156,7 +157,7 @@ class ProfilePage(Page):
     def add_bot(self):
         """Add the address typed by the user, and choose it."""
         try:
-            bot = chatbots.from_url(self.address.get())
+            bot = chatbots.from_url(self.address.get(), self.app.ai_desktop())
         except ValueError as exc:
             self._tell(str(exc), bad=True)
             return
@@ -170,24 +171,43 @@ class ProfilePage(Page):
         self.app.forget_chatbot(self.bots[self.bot_box.current()])
         self.refresh()
 
-    def _open_chat(self, text: str, folder: Path | None = None, files: tuple[str, ...] = ()):
-        """Open the chat, with a text that waits for the extension."""
+    def _open_chat(self, text: str, folder: Path | None = None, files: tuple[str, ...] = (),
+                   answer: str = ""):
+        """Open the chat with a text."""
         try:
-            self._tell(self.app.open_chat(text, folder, files))
+            self._tell(self.app.open_chat(text, folder, files, answer=answer))
         except OSError as exc:
             self._tell(str(exc), bad=True)
 
     def open_for_profile(self):
         """Open the chat to make a profile. The user adds the documents there."""
-        self._open_chat(profiles.instructions("cv_to_profile"))
+        text = profiles.instructions("cv_to_profile")
+        if not self.app.ai_desktop():
+            self._open_chat(text)
+            return
+        # Too long for a link; there the instructions are a file.
+        folder = exchange_dir(True) / "ai-profile"
+        try:
+            folder.mkdir(parents=True, exist_ok=True)
+            (folder / "INSTRUCTIONS.md").write_text(text, encoding="utf-8")
+        except OSError as exc:
+            self._tell(str(exc), bad=True)
+            return
+        self._open_chat(tr("Suivez les instructions du fichier INSTRUCTIONS.md pour faire mon profil. "
+                           "J'ajoute mon CV et, si possible, des lettres de motivation."),
+                        folder, answer="profile.json")
 
     def open_for_posts(self):
         """Open the chat to have the posts judged."""
-        if self._export():
-            self._open_chat(tr(
-                "Suivez les instructions du fichier INSTRUCTIONS.md. Les trois autres fichiers sont "
-                "mon profil, les annonces à juger et mes postulations. Répondez avec le JSON "
-                "demandé, dans un seul bloc de code."), profiles.ai_folder(), profiles.AI_FILES)
+        if not self._export():
+            return
+        text = tr("Suivez les instructions du fichier INSTRUCTIONS.md. Les trois autres fichiers sont "
+                  "mon profil, les annonces à juger et mes postulations. Vérifiez chaque exigence des "
+                  "annonces.")
+        if not chatbots.chosen(self.app.cfg).takes_folder:
+            text += " " + tr("Répondez avec le JSON demandé, dans un seul bloc de code.")
+        self._open_chat(text, profiles.ai_folder(self.app.ai_desktop()), profiles.AI_FILES,
+                        answer="matches.json")
 
     def copy_instructions(self):
         """Put the instructions that turn a CV into a profile on the clipboard."""
@@ -271,7 +291,7 @@ class ProfilePage(Page):
             return
         self._tell(tr("{n} annonces préparées. Donnez les quatre fichiers du dossier à votre IA et "
                       "demandez-lui de suivre « INSTRUCTIONS.md ».").format(n=n))
-        self.app.open_path(profiles.ai_folder())
+        self.app.open_path(profiles.ai_folder(self.app.ai_desktop()))
 
     def use_answer(self, text: str):
         """Take over what the AI has answered."""

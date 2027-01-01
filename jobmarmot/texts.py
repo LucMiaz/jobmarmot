@@ -57,6 +57,14 @@ _WORDS: dict[str, tuple[str, str, str, str]] = {
     "place": ("Lieu", "Ort", "Luogo", "Place"),
     "no_text": ("(description non enregistrée)", "(keine Beschreibung gespeichert)",
                 "(descrizione non salvata)", "(description not saved)"),
+    # The types of texts of jobmarmot.dossier.KINDS.
+    "kind_letter": ("Lettre de motivation", "Motivationsschreiben", "Lettera di motivazione",
+                    "Cover letter"),
+    "kind_email": ("E-mail", "E-Mail", "E-mail", "E-mail"),
+    "kind_answers": ("Réponses au formulaire", "Antworten im Formular", "Risposte al modulo",
+                     "Answers to the form"),
+    "kind_cv": ("CV", "Lebenslauf", "CV", "CV"),
+    "kind_other": ("Autre texte", "Anderer Text", "Altro testo", "Other text"),
 }
 
 

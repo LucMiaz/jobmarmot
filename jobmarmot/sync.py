@@ -284,6 +284,8 @@ def _edits(ws, row: Application, cols: dict[str, int], record: dict[str, str],
         patch["status"] = wanted["status"]
     if patch.get("date_applied") and record["status"] == "saved":
         patch.setdefault("status", wanted["status"])
+    elif patch.get("date_applied") == "" and wanted["status"] == "saved":
+        patch["status"] = "saved"  # not applied to after all
     # Some values change when they are read back ("80 %" becomes "80"): what
     # the record already holds must not be sent at each synchronisation.
     return {k: v for k, v in patch.items() if v != record[k]}
@@ -327,6 +329,10 @@ def _push(ws, store: Store, records: dict[str, dict[str, str]], existing: list[A
                 if patch:
                     records[uid] = store.upsert({"uid": uid, **patch})
                     report.sent += 1
+                    if patch.get("status") == "saved":
+                        # The month prepared for the Job-Room would still offer it.
+                        store.remove(JOBROOM, [r["uid"] for r in store.rows(JOBROOM)
+                                               if r["application_uid"] == uid])
                 continue
             if uid in state and not new_store:
                 continue

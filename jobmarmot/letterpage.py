@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+import tkinter as tk
 from pathlib import Path
-from tkinter import ttk
+from tkinter import filedialog, ttk
 
-from . import chatbots, coverletters, i18n, posts, tables, theme
+from . import chatbots, coverletters, dossier, i18n, posts, tables, theme
 from .i18n import mark, tr
 from .settings import PAD, Page
 
@@ -44,10 +45,11 @@ class LettersPage(Page):
         line.grid(row=1, column=0, columnspan=2, sticky="w")
         self.open_btn = ttk.Button(line, style="Accent.TButton", command=self.open_chat, text=tr(
             "Ouvrir {name}").format(name=chatbots.chosen(self.app.cfg).name))
-        self.files_btn = ttk.Button(line, text=tr("Voir les fichiers"), command=self.show_files)
+        self.files_btn = ttk.Button(line, text=tr("Préparer les fichiers"), command=self.show_files)
         self.all_btn = ttk.Button(line, text=tr("Tout cocher ou décocher"),
                                   command=self.toggle_all)
-        for button in (self.open_btn, self.files_btn, self.all_btn):
+        self.take_btn = ttk.Button(line, text=tr("Reprendre les textes…"), command=self.take_texts)
+        for button in (self.open_btn, self.files_btn, self.all_btn, self.take_btn):
             button.pack(side="left", **PAD)
         self._label(2, tr("L'IA reçoit les annonces cochées et votre profil, sans votre nom. Elle voit "
                           "aussi la lettre et le CV que vous ajoutez. Vous choisissez l'IA sous "
@@ -61,7 +63,8 @@ class LettersPage(Page):
         return label
 
     def _fill(self):
-        for hit in coverletters.by_deadline(self.app.chosen_posts("kept")):
+        for hit in coverletters.by_deadline(
+                [*self.app.chosen_posts("preparing"), *self.app.chosen_posts("kept")]):
             closes = posts.shown_deadline(hit.post)
             row = self.tree.insert("", "end", values=(
                 "✓", hit.version.title, hit.version.company,
@@ -100,11 +103,34 @@ class LettersPage(Page):
         """Tick every line, or none if all were ticked."""
         self.toggle(*(self.found.keys() - self.wanted or self.wanted))
 
+    def take_texts(self):
+        """Take over the texts from the clipboard, or from the file that the AI has given."""
+        try:
+            text = self.clipboard_get()
+        except tk.TclError:  # empty, or a picture
+            text = ""
+        if dossier.ANSWER_FORMAT not in text:
+            name = filedialog.askopenfilename(
+                parent=self, title=tr("Fichier {name} de l'IA").format(name=dossier.ANSWER),
+                filetypes=[("JSON", "*.json"), (tr("Tous"), "*.*")])
+            if not name:
+                return
+            try:
+                text = Path(name).read_text(encoding="utf-8-sig")
+            except (OSError, ValueError) as exc:
+                self._tell(str(exc), bad=True)
+                return
+        try:
+            self._tell(tr("{n} texte(s) de l'IA gardé(s) avec les annonces.").format(
+                n=self.app.use_ai_texts(text)))
+        except ValueError as exc:
+            self._tell(str(exc), bad=True)
+
     def _export(self) -> tuple[Path, list[str]] | None:
         """Write the files; None after saying why it failed."""
         try:
             return coverletters.export([self.found[row] for row in self.wanted], self.app.profile,
-                                       self.app.notes, i18n.current())
+                                       self.app.notes, i18n.current(), self.app.ai_desktop())
         except OSError as exc:
             self._tell(str(exc), bad=True)
             return None
@@ -126,7 +152,8 @@ class LettersPage(Page):
         try:
             self._tell(self.app.open_chat(tr(
                 "Suivez les instructions du fichier INSTRUCTIONS.md pour adapter ma lettre de "
-                "motivation à chaque annonce de kept_posts.json. J'ajoute ma lettre et, si possible, "
-                "mon CV."), *made, letter=True))
+                "motivation à chaque annonce de kept_posts.json. Vérifiez d'abord les exigences de "
+                "l'annonce. J'ajoute ma lettre et, si possible, mon CV."), *made, letter=True,
+                answer=dossier.ANSWER))
         except OSError as exc:
             self._tell(str(exc), bad=True)

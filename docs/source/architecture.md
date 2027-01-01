@@ -66,8 +66,13 @@ JobMarmot never calls an AI. The texts of `data/ai/` are the
 instructions for it: change them together with what `Profile.from_text`, both functions `export` and `read_notes`
 read and write.
 
+`dossier.py` keeps the texts sent with the applications, reads them from files (`latex.py` for LaTeX) and from the answer of
+an AI, and cuts the addresses; `dossierwindow.py` is its window. An application has several identities during its life, see
+`dossier.references`.
+
 `chatbots.py` holds the chats proposed, and notes in `chat.json` which text belongs into the one
-just opened, and which files the user should add. The extension asks the bridge for the note (`chat`).
+just opened, and which files the user should add. Claude Desktop is opened with a link (`app_link`) that carries the text
+and the folder. The extension asks the bridge for the note (`chat`).
 `lib/chat.js` finds the message field by what it is and not by the site. Adding the files and sending the
 message is left to the user, so no document passes through the extension.
 

@@ -35,6 +35,19 @@ Firma oder die Stelle genügt, um zu speichern.
 
 ![Das Fenster einer Bewerbung](images/editor.png)
 
+## Den Text Ihrer Schreiben aufbewahren
+
+JobMarmot bewahrt eine Kopie des Textes auf, den Sie mit einer Bewerbung geschickt haben. Sie bleibt, auch wenn Sie
+die Datei für eine andere Stelle ändern oder löschen.
+
+1. Klicken Sie auf die Bewerbung, dann auf **Bewerbungstexte…** unter der Tabelle.
+2. Klicken Sie auf **Datei hinzufügen…** und wählen Sie Ihr Schreiben (Word, PDF oder LaTeX), oder auf **Neuer Text**, um
+   eine E-Mail oder die Antworten in einem Formular einzufügen.
+3. Lesen Sie den Text durch und korrigieren Sie ihn, wenn nötig. Beim Schliessen des Fensters ist alles gespeichert.
+
+Nur der Haupttext wird aufbewahrt, ohne Adressen und Unterschrift. Schreiben aus Ihrem Ordner, die JobMarmot einer Bewerbung
+zugeordnet hat, werden von selbst gelesen.
+
 ## Der rote oder grüne Rand
 
 Die Farbe um ein Fenster sagt, ob alles gespeichert ist:
@@ -60,6 +73,7 @@ Die Kästchen über der Schaltfläche ändern das Dokument:
 | Kästchen | Wirkung |
 | --- | --- |
 | **Stellenbeschriebe beilegen** | Fügt am Schluss die Texte der Inserate an |
+| **mit Bewerbungstexten** | Fügt auch Ihre Schreiben und E-Mails an, nicht aber den Lebenslauf |
 | **AHV-Nr. einfügen** | Druckt Ihre Nummer |
 | **Unterschreiben** | Setzt Ihre Unterschrift ein. Zeichnen Sie sie zuerst unter **Einstellungen → Unterschrift…** |
 | **Bearbeitbar lassen** | Lässt Felder, die Sie noch ändern können |

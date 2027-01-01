@@ -18,7 +18,8 @@ from . import addresses, letters
 from .i18n import tr
 from .models import (ACTIVITIES, APP_DATES, COLUMNS, EXAMPLE_SOURCE, HEADER_TO_KEY,
                      KEY_TO_HEADER, MODES, RESULTS, SHEET_APPS, SHEET_PARAMS, YESNO,
-                     Application, canonical_uid, guess_activity, normalise_result, parse_date)
+                     Application, canonical_uid, guess_activity, normalise_result, parse_date,
+                     status_of)
 
 
 def save_workbook(wb, path: Path) -> None:
@@ -382,7 +383,7 @@ class AlreadyThere(Exception):
 
 
 def add_application(path: Path, app: Application) -> None:
-    """Append an application typed by hand.
+    """Append an application typed by hand, or complete the row of a post without date.
 
     Parameters
     ----------
@@ -405,9 +406,15 @@ def add_application(path: Path, app: Application) -> None:
     def words(a: Application) -> tuple[str, str]:
         return a.company.strip().lower(), a.title.strip().lower()
     rows, _ = load_workbook_data(path)
+    waiting = None  # the row of this post, put back among those kept
     for a in rows:
+        same_url = bool(app.url) and canonical_uid(a.url) == canonical_uid(app.url)
+        if status_of(a) == "saved" and a.source != EXAMPLE_SOURCE and (
+                same_url or words(a) == words(app) and not (a.url and app.url)):
+            waiting = waiting or a
+            continue
         if a.source != EXAMPLE_SOURCE and words(a) == words(app) and (
-                a.date == app.date or (app.url and canonical_uid(a.url) == canonical_uid(app.url))):
+                a.date == app.date or same_url):
             raise AlreadyThere(tr("« {company} — {title} » est déjà dans la liste.").format(
                 company=app.company, title=app.title))
     for key, value in vars(app).items():
@@ -416,7 +423,15 @@ def add_application(path: Path, app: Application) -> None:
     wb = load_workbook(path)
     ws = wb[SHEET_APPS]
     ensure_columns(ws)
-    _write_row(ws, max([a.row for a in rows] + [1]) + 1, app, header_map(ws))
+    cols = header_map(ws)
+    if waiting:
+        # It keeps its uid, by which the extension knows it, and what only the row holds.
+        for key, c in cols.items():
+            value = getattr(app, key, None)
+            if value and key not in ("uid", "source", "added"):
+                set_cell(ws.cell(row=waiting.row, column=c), key, value)
+    else:
+        _write_row(ws, max([a.row for a in rows] + [1]) + 1, app, cols)
     save_workbook(wb, path)
 
 

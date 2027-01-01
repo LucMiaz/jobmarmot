@@ -34,7 +34,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .config import config_dir
+from .config import exchange_dir, new_file
 from .i18n import mark, tr
 from .models import Application
 from .posts import Match, Post, Version, fold, found_in, pattern
@@ -356,9 +356,9 @@ def _item(entry) -> Item | None:
 AI_FILES: tuple[str, ...] = ("INSTRUCTIONS.md", "profile.json", "jobs.json", "applications.json")
 
 
-def ai_folder() -> Path:
-    """The folder with the files for an AI."""
-    return config_dir() / "ai"
+def ai_folder(desktop: bool = False) -> Path:
+    """The folder with the files for an AI; see :func:`jobmarmot.config.exchange_dir`."""
+    return exchange_dir(desktop) / "ai"
 
 
 def write_json(path: Path, data) -> None:
@@ -377,8 +377,8 @@ def write_copy(profile: Profile) -> Path:
 
 
 def instructions(name: str) -> str:
-    """The instructions for an AI, ``"cv_to_profile"``, ``"match_jobs"`` or
-    ``"cover_letters"``."""
+    """The instructions for an AI, ``"cv_to_profile"``, ``"match_jobs"``,
+    ``"cover_letters"`` or ``"database"``."""
     return (AI_DIR / f"{name}.md").read_text(encoding="utf-8")
 
 
@@ -428,6 +428,7 @@ def export(profile: Profile, found: Iterable[Match], apps: Iterable[Application]
             {"date": a.date.isoformat() if a.date else None, "title": a.title,
              "company": a.company, "result": a.result} for a in apps]})
     (folder / "INSTRUCTIONS.md").write_text(instructions("match_jobs"), encoding="utf-8")
+    (folder / "DATABASE.md").write_text(instructions("database"), encoding="utf-8")
     return folder
 
 
@@ -465,9 +466,4 @@ def new_answer(since: float) -> tuple[str, float] | None:
     (str, float) or None
         Its text and its time.
     """
-    path = ai_folder() / "matches.json"
-    try:
-        time = path.stat().st_mtime
-        return (path.read_text(encoding="utf-8"), time) if time > since else None
-    except (OSError, ValueError):
-        return None
+    return new_file("ai/matches.json", since)

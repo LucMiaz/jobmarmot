@@ -32,6 +32,19 @@ enough to save.
 
 ![The window of an application](images/editor.png)
 
+## Keep the text of your letters
+
+JobMarmot keeps a copy of the text you sent with each application. It stays even if you change the file for
+another post, or delete it.
+
+1. Click the application, then **Texts of the application…** below the table.
+2. Click **Add a file…** and choose your letter (Word, PDF or LaTeX), or **New text** to paste an e-mail or the answers
+   you gave in a form.
+3. Read the text and correct it if needed. Everything is saved when you close the window.
+
+Only the main text is kept, without addresses and signature. Letters of your folder for letters that JobMarmot has matched to an
+application are read by themselves.
+
 ## The red or green line
 
 The colour around a window says whether everything is saved:
@@ -56,6 +69,7 @@ The boxes above the button change the document:
 | Box | Effect |
 | --- | --- |
 | **Attach the job descriptions** | Adds the texts of the posts at the end |
+| **with your texts** | Adds your letters and e-mails too, but not the CV |
 | **Insert the AVS number** | Prints your number |
 | **Sign** | Adds your signature. Draw it first under **Settings → Signature…** |
 | **Keep editable** | Leaves fields that you can still change |

@@ -365,3 +365,38 @@ def test_merge_updates_the_prepared_month_and_former_merges(store, record):
     assert [r["application_uid"] for r in store.rows(JOBROOM)] == ["li:1"]
     assert json.loads(store.rows(SETTINGS, "merged")[0]["content"]) == {
         "li:3": "li:1", there["uid"]: "li:1"}
+
+
+@pytest.mark.parametrize("side", ["window", "extension", "excel"])
+def test_wrong_date_is_taken_back_and_the_row_is_used_again(store, xlsx, record, side):
+    """The post is only saved again on both sides, and applying later makes no second row."""
+    store.upsert({**record, "status": "interview" if side == "window" else "applied"})
+    sync_store(xlsx, store)
+    row, = rows(xlsx)
+    store.replace(JOBROOM, jobroom.rows("2026-12", [{"uid": row.uid}]))
+    if side == "window":
+        workbook.save_edits(xlsx, [(row, change_status(row, "saved"))])
+    elif side == "extension":
+        store.upsert({"uid": row.uid, "status": "saved", "date_applied": ""})
+    else:
+        edit(xlsx, "Date", None)
+    sync_store(xlsx, store)
+    found, = store.list()
+    assert (found["status"], found["date_applied"]) == ("saved", "")
+    if side != "extension":
+        assert not store.rows(JOBROOM)
+    row, = rows(xlsx)
+    assert row.date is None and status_of(row) == "saved"
+    again = sync_store(xlsx, store)
+    assert (again.added, again.updated, again.sent) == (0, 0, 0)
+    day = dt.date(2026, 12, 20)
+    workbook.add_application(xlsx, Application(
+        date=day, title=row.title, company=row.company, url=row.url, result="en suspens",
+        at_status="postulée"))
+    with pytest.raises(workbook.AlreadyThere):
+        workbook.add_application(xlsx, Application(date=day, title=row.title, company=row.company, url=row.url))
+    sync_store(xlsx, store)
+    row, = rows(xlsx)
+    found, = store.list()
+    assert row.date == day and row.contact == record["contact"]
+    assert (found["status"], found["date_applied"]) == ("applied", "2026-12-20")

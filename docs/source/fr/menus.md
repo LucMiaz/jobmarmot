@@ -85,5 +85,5 @@ Fermez l'Excel avant d'utiliser ce menu, car JobMarmot y écrit.
 - **À propos de JobMarmot**: affiche la version et la licence.
 
 Un **clic droit sur une ligne** du tableau propose de modifier la postulation, d'ouvrir
-l'annonce ou de changer le statut. **Mes formulaires** ajoute, modifie ou supprime vos
+l'annonce, de changer le statut, de voir les **Textes du dossier…** ou de la **Remettre aux gardées** si vous n'avez pas encore postulé. **Mes formulaires** ajoute, modifie ou supprime vos
 propres formulaires PDF, et ajoute le PDF reçu de l'ORP.

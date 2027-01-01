@@ -28,6 +28,8 @@ l'estensione.
 ## Ordinare
 
 - **Conserva** mette da parte l'annuncio, anche se il sito poi lo elimina.
+- **Prepara** lo mette nell'elenco **In preparazione**, quando cominciate il dossier. È il passo tra **Conservati** e
+  **Mi sono candidato/a…**.
 - **Scarta** lo nasconde.
 - **Tutti** mostra anche gli annunci conservati e scartati. La colonna **Decisione** dice che cosa avete scelto. In caso di
   errore, fate clic sull'annuncio e poi su un altro pulsante.
@@ -50,6 +52,18 @@ Questa parte è facoltativa. Potete chiedere a un'IA (per esempio Euria o Mistra
 2. Nella pagina dell'IA fate clic sul pulsante di JobMarmot. Scrive le istruzioni.
 3. Aggiungete voi stessi i file indicati, per esempio il vostro CV, e inviate.
 4. Copiate la risposta e fate clic in JobMarmot su **Incollare il profilo** o **Incollare la risposta**.
+
+Per le lettere, l'IA dà anche un file `texts.json`. Fate clic su **Riprendi i testi…** nella finestra delle lettere e
+sceglietelo. JobMarmot conserva allora ogni testo con il suo annuncio, sotto **Testi…** nell'elenco **In preparazione**.
+Se l'IA lavora sul vostro computer, legge questo file automaticamente.
+
+**Claude sul vostro computer:** scegliete **Claude Desktop** come IA. JobMarmot apre l'applicazione con il testo e la cartella dei
+file. Accettate la cartella, rileggete e inviate; la risposta arriva da sola in JobMarmot. Per un **progetto** di Claude scegliete
+prima **Claude Desktop**, poi incollate l'indirizzo del progetto sotto **Altro indirizzo**. In quel caso dovete incollare il testo e
+aggiungere i file voi stessi. Se non si apre nulla, **Prepara i file** mostra che cosa dare all'IA.
+
+L'IA può anche leggere gli annunci nella vostra banca dati, con un conto proprio:
+[istruzioni](../storage.md#ai-access) (in inglese).
 
 JobMarmot non invia nulla da solo. Il fornitore dell'IA vede però i documenti che gli date. Rileggete sempre una lettera
 prima di inviarla.

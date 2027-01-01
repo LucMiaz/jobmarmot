@@ -79,6 +79,15 @@ Python modules
 .. automodule:: jobmarmot.coverletters
    :members:
 
+.. automodule:: jobmarmot.dossier
+   :members:
+
+.. automodule:: jobmarmot.latex
+   :members:
+
+.. automodule:: jobmarmot.dossierwindow
+   :members:
+
 .. automodule:: jobmarmot.letterpage
    :members:
 

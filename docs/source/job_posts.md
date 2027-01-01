@@ -49,9 +49,11 @@ The best posts are at the top: a word in the title counts three times as much as
 text. New posts are bold. The column **Words found** says why a post is there.
 
 - **Keep** puts a post aside, for you to apply. It stays there after the site has removed it.
+- **Prepare** moves a post to the list **In preparation**, when you start writing your application. It is a step
+  between **Kept** and **I have applied…**, and only exists in JobMarmot: the extension lists the post as saved.
 - **Dismiss** (Delete key) hides a post for good. **Put back to look at** takes that back.
-- **All** shows the three lists together. Its column **Decision** says whether a post is kept,
-  dismissed or still to look at. To correct a mistake, choose the post there and click another button.
+- **All** shows the four lists together. Its column **Decision** says whether a post is kept,
+  in preparation, dismissed or still to look at. To correct a mistake, choose the post there and click another button.
 - **Open the job post** or a double-click opens its page.
 - **I have applied…** opens the window of a new application with everything filled in. Check it
   and save.
@@ -119,7 +121,7 @@ An AI reads the posts and judges better:
 1. Click **Open** with the name of your AI. JobMarmot prepares four files: your profile, up to 60
    posts, the list of your applications (date, title, employer and result) and `INSTRUCTIONS.md`.
 2. On the page of the AI, click the button of the extension, which inserts a short text.
-   Add the four files, then send the message. **Show the files** opens their folder, from which you can
+   Add the four files, then send the message. **Prepare the files** opens their folder, from which you can
    also drag them into the chat.
 3. Copy its answer and click **Paste the answer**.
 
@@ -127,9 +129,29 @@ The column **AI** then shows its points, and the text of each post its reasons, 
 what to stress in an application. Posts already judged are not given again, until the profile
 changes. The provider of the AI sees these files.
 
-An AI that works on your computer, such as Claude Code, can do this alone: name it the folder `ai`
+(desktop)=
+### Claude Desktop, and other AIs on your computer
+
+Choose **Claude Desktop** at the top of the window of the profile. **Open Claude Desktop** then starts a task of Cowork in the
+application, with the text already filled in and the folder with the files attached. Claude asks whether it may use the
+folder; accept it, add your letter or CV if the text says so, read the text and send it. Claude writes its answer into the same
+folder, and JobMarmot reads it when you come back to its window. Cowork needs a paid plan of Claude.
+
+To work in a **project** of Claude, choose **Claude Desktop** first, copy the address of the project on claude.ai
+(`https://claude.ai/project/…`) into **Other address** and click **Add**. Claude allows no text and no files in such a link. JobMarmot
+therefore opens the project and the folder, and copies the text: paste it, drag the files into the chat, and bring the
+answer back with **Paste the answer** or **Take over the texts…**. If you would rather have the project in the browser, choose
+another AI before you click **Add**.
+
+If the application does not open, JobMarmot opens the folder with the files. **Prepare the files** does the same at any
+time, for any AI. For Claude Desktop the files are in `JobMarmot` in your user folder, because Windows keeps
+applications from sharing files in the settings folder.
+
+With a PostgreSQL or MariaDB server, an AI can also work [in the database](storage.md#ai-access).
+
+Another AI that works on your computer, such as Claude Code, can judge the posts alone: name it the folder `ai`
 in the [settings folder](privacy.md#removing-your-data). JobMarmot renews the files after each search
-and reads the answer when you open the tab. The instructions also describe the [tables](storage.md#tables)
+and reads the answer when you open the tab. The instructions tell it to check every requirement of a post. They also describe the [tables](storage.md#tables)
 of JobMarmot, which the AI may read but not change.
 
 An AI can be wrong. Read a post before you dismiss it.
@@ -148,7 +170,8 @@ kept…**, or click **Letters with an AI…** in the tab of the posts, under **K
 3. On the page of the AI, click the button of the extension. Add the files it names, your cover
    letter, best as a Word file, and your CV if you like. Then send the message.
 
-The instructions tell the AI to ask you first for what is missing, to keep your tone and layout, to
+The instructions tell the AI to check every requirement of the post against your documents before it writes, and to say so if an
+essential one is not met. They also tell it to ask you first for what is missing, to keep your tone and layout, to
 write in the language of the post, and to invent nothing about you. It shows the first letter and waits
 for your opinion. With each letter it lists what you should check. Not every AI can make Word
 files; the others give the text to copy.
@@ -156,8 +179,14 @@ files; the others give the text to copy.
 If you save the letters in your folder for letters, **Import → Complete from the letters** finds the
 contact, reference and date in them.
 
+The AI also puts the text of each letter into `texts.json`, with the `id` of the post from `kept_posts.json`. An AI that
+works on your computer writes it into the folder `ai-letters` of the settings, and JobMarmot reads it when you come back to its
+window. Otherwise, copy the answer or save the file, and click **Take over the texts…**. The texts are then
+with the posts, see [The texts of an application](application.md#texts). Once the Word file is known, its text takes the
+place of the one of the AI.
+
 Read each letter before you send it: an AI can still get a fact wrong. Its provider sees everything
-you give it. Without the extension, click **Show the files** and add them yourself.
+you give it. Without the extension, click **Prepare the files** and add them yourself.
 
 ## Sites
 

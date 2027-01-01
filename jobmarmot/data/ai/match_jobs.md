@@ -29,7 +29,13 @@ Each job has `key`, `title`, `company`, `location`, `cantons`, `workload` (perce
 
 ## How to judge
 
-Read the tasks and the requirements, then give a `score` from 0 to 100:
+**Check the requirements first.** For each post, go through its text and list for yourself every requirement:
+diploma, field, years of experience, languages with their level, tools, licences, workload, place,
+permits. Compare each one with the profile: met, partly met, not met, or not known. Do not judge from the
+title or from the words found. What is not met or not known goes into `gaps`, essential
+requirements first. If the text is missing and you may open the `url`, read the post there.
+
+Then give a `score` from 0 to 100:
 
 | Score | Meaning |
 | --- | --- |
@@ -89,8 +95,8 @@ storage…**. Read only; JobMarmot may be writing at the same time.
   Open it with `file:…?mode=ro`.
 - **CSV files**: `postulations.csv` for the applications, and beside it one file for each other table,
   such as `postulations_posts.csv` for `jobmarmot_posts`.
-- **MariaDB or PostgreSQL**: ask the person for access. Do not look for a password, and do not ask
-  for one.
+- **MariaDB or PostgreSQL**: if the person has given you access with an account of your own, follow
+  `DATABASE.md`. Otherwise use the files. Do not look for a password, and do not ask for one.
 
 In a database first used with version 1.9 or older, the names of the tables start with `orp_` instead of
 `jobmarmot_`.

@@ -13,6 +13,7 @@ import threading
 import time
 from pathlib import Path
 from types import SimpleNamespace
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
@@ -20,10 +21,11 @@ tk = pytest.importorskip("tkinter")
 if sys.platform.startswith("linux") and not os.environ.get("DISPLAY"):
     pytest.skip("no display", allow_module_level=True)
 
-from jobmarmot import (chatbots, config, dialogs, firefox, form, gui, i18n,  # noqa: E402
+from jobmarmot import (chatbots, config, coverletters, dialogs, dossier, dossierwindow, firefox, form, gui, i18n,  # noqa: E402
                        jobroom, moresites, native_host, orppdf, palettes, posts, profilepage, profiles, searchpages,
                        settings, signature, sources, theme, update, userdata, webpage)
 from jobmarmot.storage import StoreError, open_store  # noqa: E402
+from jobmarmot.storage.tables import DOCUMENTS, NOTES  # noqa: E402
 
 
 def offline():
@@ -986,6 +988,94 @@ def test_an_application_recorded_in_the_browser_reaches_the_table(window, record
     assert len(calls) == 2  # a synchronisation does not cause another one
 
 
+def test_an_application_goes_back_among_the_kept_posts(searching):
+    window, _calls = searching
+    window.auto_sync.set(False)  # the posts kept are in the storage all the same
+    choose_first(window)
+    window.box.dismissed[window.selected()[0].key()] = "2026-12-01"
+    window.keep_btn.invoke()
+    assert run_until(window, lambda: window.box.saved and not window._busy)
+    assert not window.tree.get_children()
+    window.posts_panel.tabs["kept"].invoke()
+    assert titles(window.posts_panel) == ["Graphic Designer (80 – 100 %)"]
+    assert stored()["status"] == "saved"
+    # The next step, which the next start still knows.
+    window.posts_panel.buttons["prepare"].invoke()
+    assert titles(window.posts_panel) == []
+    window.posts_panel.tabs["preparing"].invoke()
+    assert titles(window.posts_panel) == ["Graphic Designer (80 – 100 %)"]
+    assert window.posts_panel.letters_btn.winfo_manager()
+    assert len(at_next_start().box.preparing) == 1
+    window.posts_panel.applied()
+    editor = [w for w in window._editors.values() if w.winfo_exists()][-1]
+    editor.save()
+    assert closed(window, editor)
+    assert titles(window.posts_panel) == []
+    assert len(window.apps) == 2  # with the example: the same row was completed
+
+
+def test_texts_go_with_the_application(window, tmp_path, monkeypatch):
+    """A letter is read, corrected, printed if wanted, and still there at the next start."""
+    a = choose_first(window)
+    letter = tmp_path / "lettre.tex"
+    letter.write_text(r"\opening{Madame,}Mon texte.\closing{Salutations}", encoding="utf-8")
+    monkeypatch.setattr(dossierwindow.filedialog, "askopenfilename", lambda **_k: str(letter))
+    window.texts_btn.invoke()
+    shown, = window._text_windows()
+    window.open_texts()
+    assert window._text_windows() == [shown]  # not a second one
+    shown.add_file()
+    assert shown.text.get("1.0", "end-1c") == "Madame,\n\nMon texte.\n\nSalutations"
+    assert window.texts_btn.cget("text") == "Textes du dossier (1)…"
+    shown.add_text()
+    shown.text.insert("end", "Un message.")
+    shown.kind.set("E-mail")
+    shown.tree.selection_set(next(u for u, d in shown._rows.items() if d.source))
+    window.update()
+    shown.text.insert("end", " distinguées")
+    shown.close()
+    texts = window.dossier.of(window.references(a))
+    assert [(d.kind, d.origin) for d in texts] == [("letter", "user"), ("email", "user")]
+    window.keeper.flush()
+    assert userdata.Keeper(print).load().dossier.documents == window.dossier.documents
+
+    given = []
+    monkeypatch.setattr(gui.documents, "generate", lambda _d, apps, *_: given.append(apps) or [])
+    window.name.set("Exemple Marie")
+    window.refresh_documents("list:fr")
+    for wanted in (False, True):
+        window.annex_texts.set(wanted)
+        window.generate()
+        assert run_until(window, lambda: given and not window._busy)
+        app, = [b for b in given.pop() if b.key() == a.key()]
+        assert [d.text for d in app.documents] == (
+            ["Madame,\n\nMon texte.\n\nSalutations distinguées", "Un message."] if wanted else [])
+
+
+def test_texts_of_an_ai_are_picked_up(searching):
+    """It writes them into the folder that it was given; the window reads them by itself."""
+    window, _calls = searching
+    window.search_changed(posts.Search(words=["RFID"]))
+    panel = window.posts_panel
+    assert run_until(window, lambda: titles(panel) and not window.searching)
+    panel.buttons["prepare"].invoke()
+    panel.tabs["preparing"].invoke()
+    found = panel.chosen()
+    folder, _files = coverletters.export([found], None, {}, "fr")
+    entry = json.loads((folder / "kept_posts.json").read_text(encoding="utf-8"))["posts"][0]
+    (folder / dossier.ANSWER).write_text(json.dumps({"format": dossier.ANSWER_FORMAT, "texts": [
+        {"id": entry["id"], "text": "Madame,\n\nTexte."}, {"id": "url:unknown", "text": "x"}]}),
+        encoding="utf-8")
+    window.read_ai_texts()
+    assert panel.texts_btn.cget("text") == "Textes (1)…"
+    panel.texts()
+    shown, = window._text_windows()
+    assert shown.text.get("1.0", "end-1c") == "Madame,\n\nTexte."
+    shown.close()
+    # The application made from the post has them too.
+    assert window.dossier.of(window.references(posts.as_application(found.post, found.version)))
+
+
 # ── Sites of the user ─────────────────────────────────────────────────
 
 def test_sites_are_added_changed_and_removed(searching, monkeypatch):
@@ -1167,6 +1257,60 @@ def test_the_chat_of_an_ai_is_opened(searching, monkeypatch):
     page.bot_box.current(1)
     page.choose_bot()
     assert "Claude" in page.open_btns[0].cget("text")
+
+
+def test_claude_desktop_gets_the_text_and_the_folder(searching, monkeypatch):
+    """Its answer is read from the folder. A project, or a missing application, gets less help."""
+    window, _calls = searching
+    links, shown, there = [], [], [True]
+    monkeypatch.setattr(chatbots, "open_app", lambda link: links.append(link) or there[0])
+    monkeypatch.setattr(gui, "open_path", shown.append)
+    search_for(window, "RFID")
+    window.open_settings(profilepage.ProfilePage)
+    page = next(w for w in window.winfo_children() if isinstance(w, settings.SettingsWindow)).page
+    page.bot_box.current([b.name for b in page.bots].index("Claude Desktop"))
+    page.choose_bot()
+    page.open_for_profile()
+    page._use(page.use_profile, PROFILE)
+    page.open_for_posts()
+    asked = [parse_qs(urlsplit(link).query) for link in links]
+    assert "profile.json" in asked[0]["q"][0] and "matches.json" in asked[1]["q"][0]
+    folder = Path(asked[1]["folder"][0])
+    assert folder == profiles.ai_folder(desktop=True) and (folder / "DATABASE.md").is_file()
+    assert all(len(link) < 2000 for link in links) and not shown and not chatbots.waiting()
+    key = json.loads((folder / "jobs.json").read_text(encoding="utf-8"))["jobs"][0]["key"]
+    (folder / "matches.json").write_text(json.dumps({"format": "jobmarmot-matches", "matches": [
+        {"key": key, "score": 70}]}), encoding="utf-8")
+    window.read_ai_answer()
+    assert window.notes[key].score == 70
+
+    window.notes.clear()
+    there[0] = False
+    page.open_for_posts()
+    assert shown == [folder] and str(folder) in page.message.cget("text")
+    there[0] = True
+    page.address.set("https://claude.ai/project/01234567-89ab-cdef-0123-456789abcdef")
+    page.add_bot()
+    page.open_for_posts()
+    assert links[-1] == "claude://claude.ai/project/01234567-89ab-cdef-0123-456789abcdef"
+    assert shown == [folder, folder] and "JSON" in page.clipboard_get()
+
+
+def test_what_an_ai_wrote_into_the_database_is_shown(searching):
+    """It only knows the key of the post; the text then follows the post into the application."""
+    window, _calls = searching
+    search_for(window, "RFID")
+    found = window.matches()[0]
+    window.keeper.flush()
+    with open_store() as store:
+        store.put(NOTES, [{"uid": found.post.key, "post_key": found.post.key, "score": "64"}])
+        store.put(DOCUMENTS, [{"uid": "1", "application_uid": found.post.key, "kind": "letter",
+                               "text": "Bonjour", "origin": "ai", "saved": "2027-01-01"}])
+    window._look_due = True
+    assert run_until(window, lambda: window.notes and window.dossier.documents)
+    assert window.notes[found.post.key].score == 64
+    application = posts.as_application(found.post, found.version)
+    assert [d.text for d in window.dossier.of(dossier.references(application))] == ["Bonjour"]
 
 
 def test_letters_are_asked_for_the_posts_kept(searching, monkeypatch):

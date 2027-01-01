@@ -29,6 +29,8 @@ die Inserate mit der Erweiterung.
 ## Sortieren
 
 - **Behalten** legt das Inserat beiseite, auch wenn die Website es später löscht.
+- **Vorbereiten** legt es in die Liste **In Vorbereitung**, wenn Sie mit dem Dossier beginnen. Das ist der Schritt zwischen
+  **Behalten** und **Ich habe mich beworben…**.
 - **Verwerfen** blendet es aus.
 - **Alle** zeigt auch die behaltenen und die verworfenen Inserate. Die Spalte **Entscheid** sagt, was Sie gewählt haben.
   Bei einem Irrtum klicken Sie auf das Inserat und dann auf eine andere Schaltfläche.
@@ -52,6 +54,18 @@ Dieser Teil ist freiwillig. Sie können eine KI (zum Beispiel Euria oder Mistral
 2. Klicken Sie auf der Seite der KI auf die Schaltfläche von JobMarmot. Sie schreibt die Anleitung.
 3. Fügen Sie die genannten Dateien selbst hinzu, zum Beispiel Ihren Lebenslauf, und senden Sie.
 4. Kopieren Sie die Antwort und klicken Sie in JobMarmot auf **Profil einfügen** oder **Antwort einfügen**.
+
+Bei den Schreiben gibt die KI auch eine Datei `texts.json`. Klicken Sie im Fenster der Schreiben auf **Texte
+übernehmen…** und wählen Sie sie. JobMarmot bewahrt dann jeden Text bei seiner Stelle auf, unter **Texte…** in der
+Liste **In Vorbereitung**. Wenn die KI auf Ihrem Computer arbeitet, liest es diese Datei von selbst.
+
+**Claude auf Ihrem Computer:** Wählen Sie **Claude Desktop** als KI. JobMarmot öffnet die Anwendung mit dem Text und dem Ordner der
+Dateien. Erlauben Sie den Ordner, lesen Sie den Text durch und senden Sie ihn; die Antwort kommt von selbst in JobMarmot an. Für
+ein **Projekt** von Claude wählen Sie zuerst **Claude Desktop** und fügen dann die Adresse des Projekts unter **Andere Adresse** ein. Den
+Text und die Dateien müssen Sie dort selbst einfügen. Wenn sich nichts öffnet, zeigt **Dateien vorbereiten**, was die KI braucht.
+
+Die KI kann die Stellen auch in Ihrer Datenbank lesen, mit einem eigenen Konto:
+[Anleitung](../storage.md#ai-access) (auf Englisch).
 
 JobMarmot selbst schickt nichts. Der Anbieter der KI sieht aber die Dokumente, die Sie ihm geben. Lesen Sie ein
 Schreiben immer durch, bevor Sie es abschicken.

@@ -23,10 +23,11 @@ from pathlib import Path
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
-from . import (__version__, browsers, chatbots, completion, config, documents, fonts, form, i18n, importers,
+from . import (__version__, browsers, chatbots, completion, config, coverletters, documents, dossier, fonts, form, i18n, importers,
                jobroom, linkedin, moresites, orppdf, palettes, pdfforms, posts, profiles, settings, signature, sources,
                sync, tables, texts, theme, update, userdata, workbook)
 from .dialogs import MappingWindow, SignatureWindow
+from .dossierwindow import DossierWindow
 from .editor import STATUS_LABELS, EditWindow
 from .i18n import mark, tr
 from .letterpage import LettersPage
@@ -107,6 +108,7 @@ class App(tk.Tk):
         self.avs = tk.StringVar()
         self.month = tk.StringVar()
         self.annex = tk.BooleanVar(value=self.cfg.get("annex", True))
+        self.annex_texts = tk.BooleanVar(value=self.cfg.get("annex_texts", False))
         self.auto_sync = tk.BooleanVar(value=self.cfg.get("auto_sync", True))
         self.canton = tk.StringVar(value=self.cfg.get("canton", ""))  # code, not name
         self.document = tk.StringVar()
@@ -124,11 +126,14 @@ class App(tk.Tk):
         self._following = self.after(SYSTEM_EVERY, self._follow_system)
         self.check_updates = tk.BooleanVar(value=self.cfg.get("check_updates", True))
         self.daily_search = tk.BooleanVar(value=self.cfg.get("daily_search", True))
-        # The next four are read from the storage once the window is open, see load_data().
+        # The next five are read from the storage once the window is open, see load_data().
         self.search = posts.Search()
         self.box = posts.PostBox()
         self.profile: profiles.Profile | None = None
         self.notes: dict[str, profiles.Note] = {}  # what an AI has said, by the key of the post
+        self.dossier = dossier.Dossier()  # the texts sent with the applications
+        self._texts_read = self.cfg.get("ai_texts", 0.0)  # time of the last file of an AI
+        self._reading_letters = False
         self.keeper = userdata.Keeper(self._not_kept)
         self.loading = False
         self._answer_read = self.cfg.get("ai_answer", 0.0)  # time of its last file
@@ -339,7 +344,11 @@ class App(tk.Tk):
         gen = ttk.Frame(box)
         gen.pack(fill="x")
         ttk.Checkbutton(gen, text=tr("Joindre les descriptions des postes"), variable=self.annex,
-                        command=self._persist).pack(side="left", **pad)
+                        command=self._annex_chosen).pack(side="left", **pad)
+        self.annex_texts_box = ttk.Checkbutton(gen, text=tr("avec les textes du dossier"),
+                                               variable=self.annex_texts, command=self._persist)
+        self.annex_texts_box.pack(side="left", **pad)
+        self.annex_texts_box.state(["!disabled" if self.annex.get() else "disabled"])
         ttk.Checkbutton(gen, text=tr("Insérer le No AVS"), variable=self.with_avs,
                         command=self._choose_avs).pack(side="left", **pad)
         ttk.Checkbutton(gen, text=tr("Signer"), variable=self.sign,
@@ -376,6 +385,14 @@ class App(tk.Tk):
                 line, text=tr(label), command=lambda s=status: self.set_status(s),
                 image=theme.dot(self, theme.STATUS_HUES[status]), compound="left")
             self.status_btns[status].pack(side="left", padx=2)
+
+        # Below the table, as the line above is full in a small window.
+        line = ttk.Frame(mine)
+        line.pack(side="bottom", fill="x", padx=6, pady=(0, 4))
+        self.keep_btn = ttk.Button(line, text=tr("Remettre aux gardées"), command=self.keep_again)
+        self.keep_btn.pack(side="left", padx=2)
+        self.texts_btn = ttk.Button(line, text=tr("Textes du dossier") + "…", command=self.open_texts)
+        self.texts_btn.pack(side="left", padx=2)
 
         mid = ttk.Frame(mine)
         mid.pack(fill="both", expand=True, padx=6, pady=4)
@@ -486,7 +503,8 @@ class App(tk.Tk):
                         palette=self.palette.get(),
                         check_updates=self.check_updates.get(), language=i18n.current(),
                         daily_search=self.daily_search.get(),
-                        ai_answer=self._answer_read)
+                        ai_answer=self._answer_read, ai_texts=self._texts_read,
+                        annex_texts=self.annex_texts.get())
         # Written elsewhere: by the settings window and by the search for updates.
         saved = config.load_config()
         self.cfg["store"] = saved.get("store", {})
@@ -534,6 +552,10 @@ class App(tk.Tk):
     def use_data(self, data: userdata.Data):
         """Show what was read from the storage."""
         self.box, self.profile, self.notes = data.box, data.profile, data.notes
+        for window in self._text_windows():
+            window.destroy()  # they belong to the other storage
+        self.dossier = data.dossier
+        self._anchor_texts()
         for key in userdata.SHARED:
             self.cfg.pop(key, None)
         self.cfg.update(data.settings)
@@ -543,6 +565,8 @@ class App(tk.Tk):
                         "stockage que vos postulations. Les anciens fichiers sont gardés dans "
                         "{folder}.").format(folder=data.imported))
         self._refresh_posts()
+        self._show_choice()
+        self._read_letters()
 
     def has_data(self) -> bool:
         """Whether the data were read and are in use.
@@ -658,6 +682,10 @@ class App(tk.Tk):
         for status, button in self.status_btns.items():
             useful = any(status_of(a) != status for a in chosen)
             button.state(["!disabled" if useful else "disabled"])
+        self.keep_btn.state(["!disabled" if chosen else "disabled"])
+        n = len(self.dossier.of(self.references(chosen[0]))) if one else 0
+        self.texts_btn.configure(text=tr("Textes du dossier") + (f" ({n})…" if n else "…"))
+        self.texts_btn.state(["!disabled" if one else "disabled"])
 
     def _open_row_menu(self, event):
         """Offer the same actions at the row under the pointer."""
@@ -678,6 +706,9 @@ class App(tk.Tk):
         menu.add_separator()
         for status, label in STATUS_LABELS.items():
             add(tr(label), self.status_btns[status], lambda s=status: self.set_status(s))
+        menu.add_separator()
+        add(tr("Textes du dossier") + "…", self.texts_btn, self.open_texts)
+        add(tr("Remettre aux gardées"), self.keep_btn, self.keep_again)
         menu.tk_popup(event.x_root, event.y_root)
 
     def open_link(self):
@@ -707,6 +738,142 @@ class App(tk.Tk):
             return
         self._editors[a.row] = EditWindow(
             self, a, lambda changes, done, failed: self.save_edits([(a, changes)], done, failed))
+
+    # ------------------------------------------------- texts of the applications
+    def references(self, item: Application | posts.Post) -> set[str]:
+        """Every name of an application or a post, also those of the same post elsewhere."""
+        names = dossier.references(item)
+        for post in {**self.box.posts, **self.box.saved, **self.box.kept}.values():
+            if post is not item and names & (more := dossier.references(post)):
+                names |= more
+        return names
+
+    def open_texts(self):
+        """Show the texts sent with the chosen application."""
+        chosen = self.selected()
+        if len(chosen) == 1:
+            a = chosen[0]
+            self.show_texts(f"{a.company} — {a.title}", a, a.key())
+
+    def show_texts(self, title: str, item: Application | posts.Post, key: str):
+        """Open the window with the texts of an application or a post."""
+        if not self.data_ready():
+            return
+        names = self.references(item)
+        for window in self._text_windows():
+            if window.names & names:
+                window.lift()
+                window.focus_set()
+                return
+        DossierWindow(self, title, names, key)
+
+    def _text_windows(self) -> list[DossierWindow]:
+        return [w for w in self.winfo_children() if isinstance(w, DossierWindow)]
+
+    def texts_changed(self, by: DossierWindow | None = None):
+        """Write the texts, and show them where they are seen; *by* has changed them."""
+        self.keeper.keep_documents(self.dossier)
+        for window in self._text_windows():
+            if window is not by:
+                window.keep()
+                window.refresh()
+        self._show_choice()
+        self.posts_panel.show_texts_button()
+
+    def _read_letters(self):
+        """Store the text of the letters named in the workbook, in a thread."""
+        folder = self._letters_folder()
+        if folder is None or self._reading_letters or not self.has_data():
+            return
+        apps, known = [a for a in self.apps if a.letter], self.dossier
+        if not apps:
+            return
+        self._reading_letters = True
+        copy = dossier.Dossier(known.documents.values())
+
+        def work():
+            found = []
+            try:
+                found = dossier.read_letters(apps, folder, copy)
+            except OSError as exc:  # e.g. a network drive that has gone
+                self.say(str(exc))
+            finally:
+                self.post(lambda: finish(found))
+
+        def finish(found):
+            self._reading_letters = False
+            if self.dossier is not known:
+                self._read_letters()  # another storage was chosen meanwhile
+                return
+            new = sum(known.put(document, names) for document, names in found)
+            if new:
+                self.say(tr("Texte de {n} lettre(s) gardé avec les postulations.").format(n=new))
+                self.texts_changed()
+        threading.Thread(target=work, daemon=True).start()
+
+    def use_ai_texts(self, text: str) -> int:
+        """Keep the texts that an AI has written, and return their number.
+
+        Raises
+        ------
+        ValueError
+            If none can be used; the message is for the user.
+        """
+        # Posts that are only listed count too: one may have been put back meanwhile.
+        items = [*self.box.saved.values(), *self.box.kept.values(), *self.box.posts.values(), *self.apps]
+        known = [(names, item) for item in items if (names := dossier.references(item))]
+        n = 0
+        for document in dossier.read_answer(text):
+            if any(document.application_uid in names for names, _ in known):
+                n += 1
+                names = next(self.references(item) for names, item in known
+                             if document.application_uid in names)
+                self.dossier.put(document, names)
+        if not n:
+            raise ValueError(tr("Ces textes ne vont avec aucune annonce connue."))
+        self.texts_changed()
+        return n
+
+    def read_ai_texts(self):
+        """Take over the texts that an AI working on this computer has left, if there are any."""
+        answer = coverletters.new_answer(self._texts_read) if self.has_data() else None
+        if not answer:
+            return
+        text, self._texts_read = answer
+        self._persist()
+        try:
+            self.say(tr("{n} texte(s) de l'IA gardé(s) avec les annonces.").format(
+                n=self.use_ai_texts(text)))
+        except ValueError as exc:
+            self.say(tr("Textes de l'IA non lus. {error}").format(error=exc))
+
+    def _use_news(self, notes: dict[str, profiles.Note], documents: list[dossier.StoredText]):
+        """Show what an AI with access to the database has written there."""
+        if notes:
+            self.notes |= notes
+            self.keeper.keep_notes(self.notes)
+            self._in_place(self._refresh_posts)
+            self.say(tr("L'IA a jugé {n} annonce(s).").format(n=len(notes)))
+        if documents:
+            self.dossier.documents |= {d.uid: d for d in documents}
+            self._anchor_texts()
+            self.say(tr("{n} texte(s) repris de la base de données.").format(n=len(documents)))
+            self.texts_changed()
+
+    def _anchor_texts(self):
+        """Store the texts of a post under its address, which stays when its site drops it.
+
+        An AI that writes into the database only knows the key of the post.
+        """
+        stored = {d.application_uid for d in self.dossier.documents.values()}
+        for post in {**self.box.posts, **self.box.saved, **self.box.kept}.values():
+            if post.key in stored and (names := dossier.references(post) - {post.key}):
+                self.dossier.move({post.key}, min(names))
+
+    def _annex_chosen(self):
+        """The letters are part of the annex, so they need it."""
+        self.annex_texts_box.state(["!disabled" if self.annex.get() else "disabled"])
+        self._persist()
 
     def add_application(self, blank: Application | None = None):
         """Open the window for an application that is not in the workbook yet.
@@ -745,7 +912,29 @@ class App(tk.Tk):
 
     def set_status(self, status: str):
         """Give the chosen applications another status."""
-        edits = [(a, change_status(a, status)) for a in self.selected() if status_of(a) != status]
+        self._change([(a, change_status(a, status)) for a in self.selected()
+                      if status_of(a) != status])
+
+    def keep_again(self):
+        """Put the chosen applications back among the posts kept, e.g. after a wrong date.
+
+        The row stays in the workbook without its dates, with what the user wrote there. It is
+        completed when the post is applied to.
+        """
+        chosen = self.selected()
+
+        def done():
+            for a in chosen:
+                self.box.keep_again(a.key())
+                self.say(tr("{company} — {title}: remise parmi les annonces gardées.").format(
+                    company=a.company, title=a.title))
+            self.keeper.keep_decisions(self.box)
+            # The posts kept are in the storage, so it is needed even without "at each start".
+            self._sync_due = True
+        self._change([(a, change_status(a, "saved")) for a in chosen], done)
+
+    def _change(self, edits, done=None):
+        """Save changes made in the table, unless one of the applications is open elsewhere."""
         if any(w.winfo_exists() for a, _ in edits if (w := self._editors.get(a.row))):
             messagebox.showinfo(
                 APP_NAME,
@@ -755,7 +944,7 @@ class App(tk.Tk):
                 ),
             )
         elif edits:
-            self.save_edits(edits)
+            self.save_edits(edits, done)
 
     def save_edits(self, edits, done=None, failed=None):
         """Write changes in the workbook, then send them to the extension.
@@ -786,6 +975,11 @@ class App(tk.Tk):
                 self.say(f"{a.company}: {', '.join(parts) or tr(changes.get('at_status', ''))}")
                 if changes.get("date"):
                     self.month.set(changes["date"].strftime("%Y-%m"))
+            # A row typed by hand has no identity but its employer, title and date.
+            moved = [self.dossier.move(dossier.references(a), dataclasses.replace(a, **changes).key())
+                     for a, changes in edits if dataclasses.replace(a, **changes).key() != a.key()]
+            if any(moved):
+                self.texts_changed()
             if done:
                 done()
             self._changed()
@@ -820,6 +1014,8 @@ class App(tk.Tk):
             return
         self._closing = False
         if self._close_editors():
+            for window in self._text_windows():
+                window.close()
             self.posts_panel.leave()
             if self._keep_all():
                 self.destroy()
@@ -985,6 +1181,7 @@ class App(tk.Tk):
         self.refresh_table()
         self._refresh_posts()
         self.refresh_review()
+        self._read_letters()
 
     def refresh_table(self):
         """Show the applications of the selected month; the choice is kept."""
@@ -1056,6 +1253,7 @@ class App(tk.Tk):
             self.import_extension()
         self._daily_update_check()
         self.read_ai_answer()
+        self.read_ai_texts()
         self.show_posts_bar()
         if self.has_data() and self.daily_search.get() \
                 and self.box.last != dt.date.today().isoformat():
@@ -1094,6 +1292,9 @@ class App(tk.Tk):
         older bridge leaves none, and a database may be changed from another computer.
         """
         signal, focused = config.last_signal(), bool(self.tk.call("focus"))
+        if focused and not self._focused:
+            self.read_ai_answer()
+            self.read_ai_texts()
         if signal != self._signal or focused and not self._focused:
             self._look_due = True
         self._signal, self._focused = signal, focused
@@ -1113,16 +1314,19 @@ class App(tk.Tk):
         box, synced = self.box, self._synced
 
         def work():
-            records, problem = None, ""
+            records, problem, news = None, "", None
             try:
                 with open_store() as store:
                     records = store.list()
+                news = self.keeper.news()
             except Exception as exc:  # noqa: BLE001 - shown; the next change tries again
                 problem = str(exc) or type(exc).__name__
-            self.post(lambda: finish(records, problem))
+            self.post(lambda: finish(records, problem, news))
 
-        def finish(records, problem):
+        def finish(records, problem, news):
             self._looking = False
+            if news and self.keeper.ready and not self.loading:
+                self._use_news(*news)
             if records is None:
                 self.say(tr("Base de données inaccessible. {error}").format(error=problem))
                 return
@@ -1133,8 +1337,9 @@ class App(tk.Tk):
             if saved != self.box.saved:
                 self.box.saved = saved
                 self._in_place(self._refresh_posts)
-            self._sync_due = self.auto_sync.get() and browsers.is_registered() \
-                and self._applications(records) != synced
+            if self.auto_sync.get() and browsers.is_registered() \
+                    and self._applications(records) != synced:
+                self._sync_due = True
         threading.Thread(target=work, daemon=True).start()
 
     @staticmethod
@@ -1340,7 +1545,7 @@ class App(tk.Tk):
         return self.box.settled(self.search, self.apps, i18n.current(), suits=self._suits)
 
     def chosen_posts(self, which: str) -> list[posts.Match]:
-        """The posts kept or dismissed; see :meth:`jobmarmot.posts.PostBox.chosen`."""
+        """The posts kept, in preparation or dismissed; see :meth:`jobmarmot.posts.PostBox.chosen`."""
         return self.box.chosen(which, self.search, self.apps, i18n.current())
 
     def posts_shown(self) -> bool:
@@ -1413,14 +1618,20 @@ class App(tk.Tk):
     def _keep_chatbots(self, bots: list[chatbots.Chatbot]):
         self.remember(chatbots=[b.url for b in bots if b not in chatbots.CHATBOTS])
 
+    def ai_desktop(self) -> bool:
+        """Whether the chosen AI is an application on this computer."""
+        return chatbots.chosen(self.cfg).desktop
+
     def open_chat(self, text: str, folder: Path | None = None, files: Sequence[str] = (),
-                  letter: bool = False) -> str:
-        """Open the chosen chat, with a text that waits there for the extension.
+                  letter: bool = False, answer: str = "") -> str:
+        """Open the chosen chat with a text: by a link, or left there for the extension.
 
         Parameters
         ----------
         text, folder, files, letter
             See :func:`jobmarmot.chatbots.leave`.
+        answer : str, optional
+            Name of the file in which an AI with access to the folder writes its answer.
 
         Returns
         -------
@@ -1433,14 +1644,30 @@ class App(tk.Tk):
             If the text cannot be left for the extension.
         """
         bot = chatbots.chosen(self.cfg)
-        chatbots.leave(bot, text, folder, files, letter)
-        # For a browser without the extension.
-        self.clipboard_clear()
+        if bot.takes_folder and answer:
+            text += " " + tr("Écrivez votre réponse dans le fichier {name} de ce dossier. N'y changez "
+                             "aucun autre fichier.").format(name=answer)
+        self.clipboard_clear()  # for a browser without the extension, or a project
         self.clipboard_append(text)
-        webbrowser.open(bot.url)
-        return tr("Sur la page de {name}, connectez-vous si nécessaire, puis cliquez sur le "
-                  "bouton JobMarmot du navigateur. Sans l'extension, collez le texte, qui est "
-                  "déjà copié. Ajoutez ensuite les fichiers.").format(name=bot.name)
+        if not bot.desktop:
+            chatbots.leave(bot, text, folder, files, letter)
+            webbrowser.open(bot.url)
+            return tr("Sur la page de {name}, connectez-vous si nécessaire, puis cliquez sur le "
+                      "bouton JobMarmot du navigateur. Sans l'extension, collez le texte, qui est "
+                      "déjà copié. Ajoutez ensuite les fichiers.").format(name=bot.name)
+        opened = chatbots.open_app(chatbots.app_link(bot, text, folder))
+        if folder and not (opened and bot.takes_folder):
+            self.open_path(folder)
+        if not opened:
+            return tr("Claude Desktop ne s'est pas ouvert. Est-il installé ? Les fichiers sont "
+                      "prêts dans le dossier {folder}, et le texte à envoyer est copié.").format(
+                          folder=folder)
+        if bot.takes_folder:
+            return tr("Dans Claude Desktop, acceptez le dossier et ajoutez vos propres documents si "
+                      "nécessaire. Relisez le texte et envoyez-le. JobMarmot lit la réponse quand vous "
+                      "revenez dans sa fenêtre.")
+        return tr("Dans le projet, collez le texte, qui est déjà copié, et glissez-y les fichiers du "
+                  "dossier qui vient de s'ouvrir. Rapportez ensuite la réponse ici.")
 
     def open_path(self, path: Path):
         """Open a file or a folder with the program of the system."""
@@ -1451,7 +1678,7 @@ class App(tk.Tk):
         def related(post):
             return self.profile.fit(post).score >= profiles.RELATED
         found = self.box.matches(self.search, self.apps, i18n.current(), suits=related)
-        found = [*self.chosen_posts("kept"), *sorted(
+        found = [*self.chosen_posts("preparing"), *self.chosen_posts("kept"), *sorted(
             found, key=lambda m: self.profile.fit(m.post).score, reverse=True)]
         return [m for m in found if m.post.key not in self.notes][:profiles.MOST]
 
@@ -1460,7 +1687,8 @@ class App(tk.Tk):
         found = self.posts_for_ai()
         # What was only saved from a post is no application yet.
         sent = [a for a in self.apps if a.date and a.source != EXAMPLE_SOURCE]
-        profiles.export(self.profile, found, sent, i18n.current(), len(self.box.posts))
+        profiles.export(self.profile, found, sent, i18n.current(), len(self.box.posts),
+                        profiles.ai_folder(self.ai_desktop()))
         return len(found)
 
     def use_ai_answer(self, text: str) -> int:
@@ -1546,7 +1774,7 @@ class App(tk.Tk):
             if found is not None:
                 self.box.replace(found)
                 self.keeper.keep_posts(self.box)
-                if self.profile and profiles.ai_folder().is_dir():
+                if self.profile and profiles.ai_folder(self.ai_desktop()).is_dir():
                     self.export_for_ai()  # an AI on this computer may look at them by itself
                 self.say(tr("{n} annonce(s) à voir dans l'onglet « Annonces trouvées ».").format(
                     n=len(self.matches())))
@@ -1754,6 +1982,12 @@ class App(tk.Tk):
         self._persist()
 
         apps, out, annex, signed = self.apps, Path(self.outdir.get()), self.annex.get(), self.sign.get()
+        if annex and self.annex_texts.get():
+            for window in self._text_windows():
+                window.keep()
+            apps = [dataclasses.replace(a, documents=tuple(
+                d for d in self.dossier.of(self.references(a)) if d.kind != "cv"))
+                for a in workbook.apps_for_month(apps, m)]
         editable = self.editable.get()  # read here: Tk is not to be used in the other thread
 
         def work():
