@@ -132,8 +132,12 @@ class Browser:
         self.type(text)
 
     def click_away(self):
-        """Click in the page, outside of the popup."""
-        self.click(150, 700)
+        """Click in the page, outside of the popup.
+
+        The page receives this click too. It goes to the left margin, where no page has
+        anything: further in, the fonts of the machine decide what is under the mouse.
+        """
+        self.click(4, 700)
 
     def shot(self, name):
         subprocess.run(["scrot", "-o", str(self.shots / f"{name}.png")], check=False)
