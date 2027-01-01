@@ -48,8 +48,8 @@ A post saved with the extension appears in an open window by itself, under **Kep
   it on both.
 - *Hours* only exists in Excel; the extension keeps the rate instead.
 
-Posts without a date of application are counted in the log but not copied, unless a
-cover letter gives the date.
+Posts without a date of application are counted in the log but not copied. A letter
+in your folder does not change that, since it may be a draft: say yourself when you have applied.
 
 **Import a CSV file…** reads the file written by the extension, and the exports of
 ApplyTrack and Job Tracker.

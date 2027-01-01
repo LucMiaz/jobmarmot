@@ -253,7 +253,6 @@
  ". Avec un compte administrateur: {hint}": ". With an administrator account: {hint}",
  "{added} ajoutée(s) et {updated} mise(s) à jour dans Excel, {sent} envoyée(s) à l'extension": "{added} added and {updated} updated in Excel, {sent} sent to the extension",
  ", {waiting} annonce(s) enregistrée(s) sans date de postulation (non reportée(s))": ", {waiting} saved post(s) without a date of application (not copied)",
- "{n} annonce(s) datée(s) d'après la lettre de motivation.": "{n} post(s) dated from the cover letter.",
  "Ligne {row} ({company}), {column}: « {here} » gardé, l'extension indique « {there} ».": "Row {row} ({company}), {column}: kept “{here}”, the extension has “{there}”.",
  "Ligne {row} ({company}) non envoyée: {error}": "Row {row} ({company}) not sent: {error}",
  "Envoi à l'extension interrompu. {error}": "Sending to the extension was interrupted. {error}",

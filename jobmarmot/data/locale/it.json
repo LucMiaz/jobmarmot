@@ -253,7 +253,6 @@
  ". Avec un compte administrateur: {hint}": ". Con un account amministratore: {hint}",
  "{added} ajoutée(s) et {updated} mise(s) à jour dans Excel, {sent} envoyée(s) à l'extension": "{added} aggiunta/e e {updated} aggiornata/e in Excel, {sent} inviata/e all'estensione",
  ", {waiting} annonce(s) enregistrée(s) sans date de postulation (non reportée(s))": ", {waiting} annuncio/i salvato/i senza data di candidatura (non riportato/i)",
- "{n} annonce(s) datée(s) d'après la lettre de motivation.": "{n} annuncio/i datato/i secondo la lettera di motivazione.",
  "Ligne {row} ({company}), {column}: « {here} » gardé, l'extension indique « {there} ».": "Riga {row} ({company}), {column}: mantenuto «{here}», l'estensione indica «{there}».",
  "Ligne {row} ({company}) non envoyée: {error}": "Riga {row} ({company}) non inviata: {error}",
  "Envoi à l'extension interrompu. {error}": "Invio all'estensione interrotto. {error}",
