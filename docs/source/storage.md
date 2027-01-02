@@ -47,7 +47,7 @@ Create a database and an account first.
 PostgreSQL:
 
 ```sql
-CREATE USER orp PASSWORD '…';
+CREATE USER jobmarmot_user PASSWORD 'jobmarmot_password';
 CREATE DATABASE jobmarmot OWNER orp;
 ```
 
