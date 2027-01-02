@@ -91,6 +91,18 @@ Python modules
 .. automodule:: jobmarmot.letterpage
    :members:
 
+.. automodule:: jobmarmot.letterfields
+   :members:
+
+.. automodule:: jobmarmot.lettertemplates
+   :members:
+
+.. automodule:: jobmarmot.letterfiles
+   :members:
+
+.. automodule:: jobmarmot.letterwindow
+   :members:
+
 .. automodule:: jobmarmot.profiles
    :members:
 

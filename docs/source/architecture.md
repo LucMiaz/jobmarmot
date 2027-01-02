@@ -70,6 +70,12 @@ read and write.
 an AI, and cuts the addresses; `dossierwindow.py` is its window. An application has several identities during its life, see
 `dossier.references`.
 
+A letter written in JobMarmot goes through three modules without a window. `letterfields.py` makes the values of the fields from a
+post, in the language of the letter. `lettertemplates.py` puts them into a Word or LaTeX template; the one for Word is made in
+`builtin_word`, and the one for LaTeX is `data/letters/letter.tex`. Both have the same layout, so change them together. `letterfiles.py`
+writes the files and has Word, LibreOffice or LaTeX make the PDF. `letterwindow.py` holds the window and the page of the settings. A new
+field needs an entry in `FIELDS` and a value in `values`.
+
 `chatbots.py` holds the chats proposed, and notes in `chat.json` which text belongs into the one
 just opened, and which files the user should add. Claude Desktop is opened with a link (`app_link`) that carries the text
 and the folder. The extension asks the bridge for the note (`chat`).

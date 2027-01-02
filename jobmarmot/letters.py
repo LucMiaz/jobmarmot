@@ -263,7 +263,8 @@ def docx_paragraphs(path: Path) -> list[str]:
     out = []
     for p in re.findall(r"<w:p[ >].*?</w:p>", xml, re.S):
         parts = re.findall(r"<w:t[^>]*>([^<]*)</w:t>|(<w:tab/>)|(<w:br/>)|(<w:cr/>)", p)
-        text = "".join(t if t else ("\t" if tab else "\n") for t, tab, br, cr in parts)
+        # A piece without any text is empty, not a line break.
+        text = "".join("\t" if tab else "\n" if br or cr else t for t, tab, br, cr in parts)
         out.append(html.unescape(text))
     return out
 

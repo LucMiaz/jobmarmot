@@ -75,6 +75,9 @@ SQLite needs no setting; see [Storage](storage.md).
 
 ![Data storage](images/assistant_storage.png)
 
+**Cover letters…** holds your name and address, what JobMarmot inserts into a letter, the files it creates and the templates.
+See [Using JobMarmot](use.md).
+
 **Filling in the Job-Room…** chooses what the extension writes on job-room.ch when the post does not say
 it clearly, that is the workload and the contact person, and whether missing addresses are looked for in Zefix and OpenStreetMap. See [Job-Room](../extension.md#job-room).
 
@@ -112,7 +115,7 @@ The other entries:
 ## Menus elsewhere in the window
 
 - **A right-click on a row** of the table offers **Edit…**, **Open the job post** and the
-  five statuses, like the buttons above the table. **Texts of the application…** shows your letters. **Back to the kept posts** is for a post you have
+  five statuses, like the buttons above the table. **Texts of the application…** shows your letters, and **Write the letter…** prepares a new one. **Back to the kept posts** is for a post you have
   not applied to after all.
 - **My forms**, next to the document, adds a PDF form of your own and changes or deletes the
   one that is chosen. It also adds the

@@ -34,6 +34,30 @@ Pour une lettre envoyée par la poste, une visite ou un téléphone, cliquez dan
 
 ![La fenêtre d'une postulation](images/editor.png)
 
+## Écrire une lettre de motivation
+
+JobMarmot prépare la lettre d'une annonce. Il remplit les adresses, la référence et l'objet, et vous écrivez le texte.
+
+Une seule fois, ouvrez **Réglages → Lettres de motivation…** et indiquez votre nom et votre adresse. Cochez aussi ce que vous voulez
+insérer d'habitude et les fichiers à créer.
+
+1. Dans l'onglet **Annonces trouvées**, choisissez une annonce dans la liste **Gardées** ou **En préparation**, puis cliquez sur
+   **Écrire la lettre…**. Pour une postulation déjà notée, ce bouton est sous le tableau.
+2. Cliquez sur **Reprendre une lettre précédente…** pour partir d'un texte que vous avez déjà écrit. Les mots de l'ancienne annonce,
+   par exemple le nom de l'employeur, sont en couleur: remplacez-les.
+3. Vérifiez les données à gauche. Décochez ce qui ne doit pas figurer dans cette lettre.
+4. Cliquez sur **Créer les fichiers** et relisez le résultat avant de l'envoyer.
+
+![La fenêtre de la lettre](images/letter.png)
+
+Les fichiers vont dans votre dossier des lettres. Le texte est gardé avec l'annonce, aussi si vous fermez la fenêtre avant d'avoir fini.
+
+**Le PDF** est fait par Microsoft Word (sous Windows), par LibreOffice ou par LaTeX. Il faut donc que l'un d'eux soit installé.
+
+**Votre propre modèle:** JobMarmot contient un modèle Word et un modèle LaTeX. Dans les réglages, **Modifier…** en ouvre une copie, que
+vous pouvez changer comme vous voulez. **Ajouter…** prend un de vos fichiers. Écrivez-y des champs entre doubles accolades, par exemple
+`{{recipient}}` pour l'adresse et `{{body}}` pour le texte. **Champs des modèles…** en montre la liste.
+
 ## Garder le texte de vos lettres
 
 JobMarmot garde une copie du texte envoyé avec chaque postulation. Elle reste même si vous modifiez le

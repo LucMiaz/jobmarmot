@@ -5,7 +5,20 @@ follow [semantic versioning](https://semver.org/).
 
 ## 1.19 (unreleased)
 
+### Added
+- **Write the letter…** prepares the cover letter for a post kept or in preparation, or for an application. JobMarmot fills in the
+  recipient, your address, the reference, the subject, the salutation and the date in the language of the post. You choose for each
+  letter what is inserted.
+- **Start from a former letter…** takes over the text of a letter you have already written. Words that belong to
+  the former post, such as the name of the employer, are in colour until you replace them.
+- The letter is created as a Word file, a LaTeX file and a PDF, in any combination. The PDF is made by Microsoft Word (on Windows) or
+  LibreOffice, or by LaTeX. One of them has to be installed.
+- **Settings → Cover letters…** holds your name and address, what is inserted by default, the files to create and the templates. One template
+  for Word and one for LaTeX are included, with the same layout. You can change a copy of them or add your own.
+- The name of the letter is added to the application when you record it with **I have applied…**.
+
 ### Fixed
+- The closing "je vous adresse, Madame, mes salutations…" was not recognised, so that the signature stayed in the text that is kept.
 - A cover letter in the folder of the letters no longer turns a post that was only saved into an application of that date. It may be a
   draft. The post stays among those kept until you say that you have applied.
 

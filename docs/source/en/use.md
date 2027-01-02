@@ -32,6 +32,30 @@ enough to save.
 
 ![The window of an application](images/editor.png)
 
+## Write a cover letter
+
+JobMarmot prepares the letter for a job post. It fills in the addresses, the reference and the subject, and you write the text.
+
+Once, open **Settings → Cover letters…** and give your name and address. Also choose what is usually inserted and which files are
+created.
+
+1. In the tab **Posts found**, choose a post in the list **Kept** or **In preparation**, then click **Write the letter…**. For an
+   application that is already recorded, this button is below the table.
+2. Click **Start from a former letter…** to begin with a text you have already written. Words of the former post, such as the name of
+   the employer, are in colour: replace them.
+3. Check the data on the left. Untick what does not belong in this letter.
+4. Click **Create the files**, and read the result before you send it.
+
+![The window of the letter](images/letter.png)
+
+The files go into your folder for letters. The text is kept with the post, also if you close the window before you have finished.
+
+**The PDF** is made by Microsoft Word (on Windows), by LibreOffice or by LaTeX, so one of them has to be installed.
+
+**Your own template:** JobMarmot holds one template for Word and one for LaTeX. In the settings, **Edit…** opens a copy, which you can
+change as you like. **Add…** takes one of your files. Write fields in double braces into it, for example `{{recipient}}` for the address
+and `{{body}}` for the text. **Fields of the templates…** shows the list.
+
 ## Keep the text of your letters
 
 JobMarmot keeps a copy of the text you sent with each application. It stays even if you change the file for

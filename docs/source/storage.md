@@ -218,7 +218,7 @@ In a database first used with version 1.9 or older, the names start with `orp_` 
 | `jobmarmot_documents` | `…_documents.csv` | Texts sent with the applications: `application_uid` is the `uid` of the application, `kind` the type (`letter`, `email`, `answers`, `cv`, `other`) and `source` the name of the file |
 | `jobmarmot_profile` | `…_profile.csv` | Your profile, one row for each occupation, skill or language |
 | `jobmarmot_jobroom` | `…_jobroom.csv` | The month prepared for the Job-Room |
-| `jobmarmot_settings` | `…_settings.csv` | Search criteria, sites and chats of an AI, as JSON |
+| `jobmarmot_settings` | `…_settings.csv` | Search criteria, sites, chats of an AI and, for your cover letters, your address and the choices for each, as JSON |
 
 For example, the posts you kept, with the opinion of an AI:
 
@@ -264,8 +264,8 @@ follow each other when one is changed.
 ## What stays on the computer
 
 The settings folder keeps what belongs to one computer: the language and the look, the paths of your
-files, how to reach the database, the signature, added forms, and the folder `ai` with the files for
-an AI. Your applications are also in the Excel file, as before.
+files, how to reach the database, the signature, added forms, the folder `letter-templates` with
+your templates of cover letters, and the folder `ai` with the files for an AI. Your applications are also in the Excel file, as before.
 
 The folder `before-1.9` holds the files from which version 1.9 took over your data. You can delete it
 once you have seen that everything is there.

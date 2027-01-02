@@ -202,7 +202,7 @@ _CLOSING = re.compile(
     r"|^(?:yours |kind |best |warm )?(?:sincerely|faithfully|regards|wishes)\b.{0,20}$"
     r"|^(?:cordiali|distinti|i miei (?:più )?cordiali|con i migliori) saluti\b.{0,20}$", re.I)
 _CLOSING_SENTENCE = re.compile(
-    r"(?:agréer|recevoir|croire|accepter)\b.{0,160}\b(?:salutations|sentiments|considération)\b"
+    r"(?:agréer|recevoir|croire|accepter|adresse|présente)\b.{0,160}\b(?:salutations|sentiments|considération)\b"
     r"[^.]{0,60}\.?$", re.I | re.S)
 
 #: Most lines after the closing: signature, enclosures, footer. More is a text that goes on.
@@ -271,6 +271,28 @@ def main_text(paragraphs: list[str]) -> str:
                 end = i + 1
             break
     return "\n\n".join(parts[start:end])
+
+
+def split_salutation(text: str) -> tuple[str, str]:
+    """Separate the salutation from the rest of a letter.
+
+    Parameters
+    ----------
+    text : str
+        A text of :func:`main_text`.
+
+    Returns
+    -------
+    salutation, body : str
+        The salutation is "" if the text does not begin with one.
+
+    Examples
+    --------
+    >>> split_salutation("Madame,\\n\\nBonjour à vous.")
+    ('Madame,', 'Bonjour à vous.')
+    """
+    first, _, rest = text.strip().partition("\n")
+    return (first.strip(), rest.strip()) if _SALUTATION.match(first.strip()) else ("", text.strip())
 
 
 def _plain_paragraphs(path: Path) -> list[str]:

@@ -22,10 +22,11 @@ if sys.platform.startswith("linux") and not os.environ.get("DISPLAY"):
     pytest.skip("no display", allow_module_level=True)
 
 from jobmarmot import (chatbots, config, coverletters, dialogs, dossier, dossierwindow, firefox, form, gui, i18n,  # noqa: E402
+                       letterfiles, letters, lettertemplates, letterwindow,
                        jobroom, moresites, native_host, orppdf, palettes, posts, profilepage, profiles, searchpages,
                        settings, signature, sources, theme, update, userdata, webpage)
 from jobmarmot.storage import StoreError, open_store  # noqa: E402
-from jobmarmot.storage.tables import DOCUMENTS, NOTES  # noqa: E402
+from jobmarmot.storage.tables import DOCUMENTS, NOTES, SETTINGS  # noqa: E402
 
 
 def offline():
@@ -1004,7 +1005,7 @@ def test_an_application_goes_back_among_the_kept_posts(searching):
     assert titles(window.posts_panel) == []
     window.posts_panel.tabs["preparing"].invoke()
     assert titles(window.posts_panel) == ["Graphic Designer (80 – 100 %)"]
-    assert window.posts_panel.letters_btn.winfo_manager()
+    assert window.posts_panel.writing.winfo_manager()
     assert len(at_next_start().box.preparing) == 1
     window.posts_panel.applied()
     editor = [w for w in window._editors.values() if w.winfo_exists()][-1]
@@ -1329,11 +1330,11 @@ def test_letters_are_asked_for_the_posts_kept(searching, monkeypatch):
                     if isinstance(w, settings.SettingsWindow)).page
     empty = page()
     assert empty.open_btn.instate(["disabled"]) and "Garder" in empty.message.cget("text")
-    assert not dialog.letters_btn.winfo_manager()
+    assert not dialog.writing.winfo_manager()
     dialog.buttons["keep"].invoke()
     dialog.buttons["keep"].invoke()
     dialog.tabs["kept"].invoke()
-    assert dialog.letters_btn.winfo_manager()
+    assert dialog.writing.winfo_manager()
 
     letters = page()
     assert len(letters.tree.get_children()) == 2
@@ -1505,3 +1506,122 @@ def test_review_lists_what_the_job_room_would_ask_for(window):
         "NPA" in review.tree.set(r, "required") for r in review.tree.get_children()))
     assert window.apps[-1].address == "Marktgasse 1, 3011 Bern"
     assert run_until(window, lambda: stored()["postcode"] == "3011")
+
+
+# ── Cover letters written in JobMarmot ───────────────────────────────
+
+def letter_window(window):
+    return next(w for w in window.winfo_children() if isinstance(w, letterwindow.LetterWindow))
+
+
+@pytest.fixture
+def writer(window, tmp_path):
+    """The window, with a letter of an earlier application and one post kept."""
+    run_until(window, lambda: window.has_data() and not window._busy and len(window.apps) == 2)
+    window.remember(letters=letterfiles.options({
+        "sender": {"name": "Lina Muster", "town": "1700 Fribourg"}, "formats": ["word"]}))
+    former = next(a for a in window.apps if a.title.startswith("Graphic"))
+    window.dossier.put(dossier.new_document(former.key(), "letter", (
+        "Madame,\n\nLe poste de Graphic Designer chez Exemple SA m'intéresse.\n\nMeilleures salutations")),
+        window.references(former))
+    post = posts.Post("x:1", "s", {"de": posts.Version(
+        "Archivarin", "Muster AG", "3003 Bern", "https://example.org/9", "", "Wir suchen eine Person")},
+        ref="A-7", contact="Frau Anna Beispiel", low=80, high=80)
+    window.box.keep(post)
+    window.letters_dir.set(str(tmp_path / "letters"))
+    window.tabs.select(window.posts_panel)
+    window.posts_panel.tabs["kept"].invoke()
+    window.posts_panel.letter_btn.invoke()
+    return letter_window(window)
+
+
+def test_letter_starts_from_the_post_and_an_earlier_text(window, writer):
+    assert writer.subject.get() == "Bewerbung als Archivarin (80%)"  # the language of the post
+    assert writer.salutation.get() == "Sehr geehrte Frau Beispiel"
+    assert window.box.preparing  # the application is now in preparation
+    writer.choose_former()
+    dialog = next(w for w in writer.winfo_children() if isinstance(w, letterwindow.FormerLetters))
+    assert [dialog.tree.item(r, "values")[1] for r in dialog.tree.get_children()] == ["Exemple SA"]
+    dialog.use()
+    assert writer._body().startswith("Le poste de Graphic Designer")  # without the salutation
+    coloured = [writer.text.get(*pair) for pair in zip(*[iter(map(str, writer.text.tag_ranges("found")))] * 2)]
+    assert coloured == ["Graphic Designer", "Exemple SA"]
+
+
+def test_letter_follows_its_ticks_and_the_user(writer):
+    writer.ticks["rate"].set(False)
+    assert writer.subject.get() == "Bewerbung als Archivarin"
+    writer.language.set("English")
+    assert writer.salutation.get() == "Dear Ms Beispiel,"
+    writer.salutation.set("Dear Anna,")
+    writer.language.set("Français")
+    assert writer.salutation.get() == "Dear Anna,"  # what was typed stays
+    assert writer.subject.get().startswith("Postulation au poste d’")
+
+
+def test_letter_is_created_and_kept(window, writer, tmp_path, monkeypatch):
+    monkeypatch.setattr(letterwindow.messagebox, "askyesno", lambda *_a, **_k: asked.append(1) or False)
+    asked = []
+    writer.create()
+    assert "texte" in writer.message.cget("text")  # there is none yet
+    writer.text.insert("1.0", "Chez {{company}}.\n\nFreundliche Grüsse")
+    writer.ticks["ref"].set(False)
+    writer.create()
+    assert run_until(window, lambda: not writer._working)
+    file = next((tmp_path / "letters").glob("*.docx"))
+    assert file.stem.endswith("_Muster_AG_A-7")
+    assert "Referenz" not in "".join(letters.docx_paragraphs(file))
+    stored = window.dossier.of(writer.names)
+    assert [(d.source, d.origin) for d in stored] == [(file.name, "file")]
+    assert "Chez Muster AG." in stored[0].text
+    # Again without a question, as the file is the one of JobMarmot.
+    writer.create()
+    assert run_until(window, lambda: not writer._working) and not asked
+    writer.close()
+    # Changed in Word since: the text comes from there, and the file is not lost.
+    window.dossier.documents.clear()
+    window.dossier.put(stored[0], writer.names)
+    data = file.read_bytes()
+    later = zipped(data, "Chez Muster AG", "Bei der Muster AG")
+    file.write_bytes(later)
+    os.utime(file, (time.time() + 60, time.time() + 60))
+    window.posts_panel.letter_btn.invoke()
+    again = letter_window(window)
+    assert again._body().startswith("Bei der Muster AG") and not again.ticks["ref"].get()
+    again.create()
+    assert asked and file.read_bytes() == later
+    again.close()
+    # The name of the file goes into the application.
+    given = []
+    monkeypatch.setattr(window, "add_application", given.append)
+    window.posts_panel.applied()
+    assert given[0].letter == file.name
+
+
+def zipped(data: bytes, old: str, new: str) -> bytes:
+    """A Word file with another text."""
+    return lettertemplates._rewrite(data, lambda _n, content: content.replace(old.encode(), new.encode()))
+
+
+def test_defaults_of_the_letters(window, tmp_path, monkeypatch):
+    run_until(window, lambda: window.has_data() and not window._busy)
+    opened = []
+    monkeypatch.setattr(window, "open_path", opened.append)
+    dialog = open_page(window, letterwindow.LetterOptionsPage)
+    page = dialog.page
+    page.ticks["rate"].set(False)
+    page.sender["email"].set("a@example.org")
+    page.change("latex")  # a copy, since the one of JobMarmot stays
+    assert opened[0].suffix == ".tex" and page.template["latex"].get() == "Mon modèle"
+    bad = tmp_path / "bad.tex"
+    bad.write_text("x")
+    monkeypatch.setattr(letterwindow.filedialog, "askopenfilename", lambda **_k: str(bad))
+    page.add("latex")
+    assert "{{body}}" in page.message.cget("text")
+    dialog.save()
+    assert closed(window, dialog)
+    saved = letterfiles.options(window.cfg["letters"])
+    assert "rate" not in saved["parts"] and saved["latex"] == "Mon modèle"
+    window.keeper.flush()
+    with open_store() as store:
+        assert any("a@example.org" in row["content"] for row in store.rows(SETTINGS))

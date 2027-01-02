@@ -57,6 +57,8 @@ Fermez l'Excel avant d'utiliser ce menu, car JobMarmot y écrit.
   et vos critères: dans une base de données (SQLite, MariaDB ou PostgreSQL) ou dans des fichiers
   CSV. Vous pouvez changer à tout moment. JobMarmot copie alors toutes les données, sans effacer
   l'ancien stockage. Voir [Où sont mes données](storage.md).
+- **Lettres de motivation…**: votre nom et votre adresse, ce que JobMarmot insère dans une lettre, les fichiers
+  à créer et les modèles. Voir [Utiliser JobMarmot](use.md).
 - **Remplissage de Job-Room…**: ce que l'extension écrit sur job-room.ch quand l'annonce ne le dit pas
   clairement, c'est-à-dire le taux d'occupation et la personne de contact, et s'il faut chercher les adresses manquantes
   dans Zefix et OpenStreetMap. Voir
@@ -85,5 +87,5 @@ Fermez l'Excel avant d'utiliser ce menu, car JobMarmot y écrit.
 - **À propos de JobMarmot**: affiche la version et la licence.
 
 Un **clic droit sur une ligne** du tableau propose de modifier la postulation, d'ouvrir
-l'annonce, de changer le statut, de voir les **Textes du dossier…** ou de la **Remettre aux gardées** si vous n'avez pas encore postulé. **Mes formulaires** ajoute, modifie ou supprime vos
+l'annonce, de changer le statut, d'**Écrire la lettre…**, de voir les **Textes du dossier…** ou de la **Remettre aux gardées** si vous n'avez pas encore postulé. **Mes formulaires** ajoute, modifie ou supprime vos
 propres formulaires PDF, et ajoute le PDF reçu de l'ORP.

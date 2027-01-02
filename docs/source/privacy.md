@@ -21,7 +21,7 @@ nothing about you. The extension neither reads nor adds your documents: you add 
 
 It keeps your applications, name, AVS number, signature and forms in files on your
 computer. If you choose a MariaDB or PostgreSQL server, the applications, the job posts, your
-decisions, your profile, the texts of your letters and your search criteria go to that server, which you name yourself; see [Who can read the password](storage.md#password).
+decisions, your profile, the texts of your letters, the address you give for your letters and your search criteria go to that server, which you name yourself; see [Who can read the password](storage.md#password).
 
 It connects to the Internet in five cases only:
 
@@ -35,7 +35,8 @@ It connects to the Internet in five cases only:
   links to it; the settings of the extension turn this off. The sites see your IP address and the name JobMarmot.
 - **Zefix (lindas.admin.ch) and OpenStreetMap (nominatim.openstreetmap.org)**, if you have chosen so under **Filling in
   the Job-Room…**, at the same click. They receive the employer and the town of the applications without address, one at a
-  time, and see your IP address and the name JobMarmot. This is off by default.
+  time, and see your IP address and the name JobMarmot. This is off by default. Zefix also receives the employer and the
+  town of one post when you click the button that looks for the address in the window of a letter.
 - **The job sites you have ticked or added** under **Sites and RSS feeds…**, once a day, to read their
   posts. This only starts once you have given words to look for. The words never leave your
   computer: JobMarmot reads the whole lists and compares them itself. The sites see your IP

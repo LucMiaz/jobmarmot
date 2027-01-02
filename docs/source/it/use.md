@@ -33,6 +33,30 @@ Per salvare basta la ditta o il posto.
 
 ![La finestra di una candidatura](images/editor.png)
 
+## Scrivere una lettera di motivazione
+
+JobMarmot prepara la lettera per un annuncio. Compila gli indirizzi, il riferimento e l'oggetto, e voi scrivete il testo.
+
+Una volta sola, aprite **Impostazioni → Lettere di motivazione…** e indicate il vostro nome e il vostro indirizzo. Scegliete anche che
+cosa inserire di solito e quali file creare.
+
+1. Nella scheda **Annunci trovati**, scegliete un annuncio nell'elenco **Conservati** o **In preparazione**, poi fate clic su
+   **Scrivi la lettera…**. Per una candidatura già annotata, questo pulsante è sotto la tabella.
+2. Fate clic su **Riprendi una lettera precedente…** per partire da un testo che avete già scritto. Le parole del vecchio annuncio, per
+   esempio il nome del datore di lavoro, sono a colori: sostituitele.
+3. Controllate i dati a sinistra. Togliete il segno di spunta a ciò che non deve comparire in questa lettera.
+4. Fate clic su **Crea i file** e rileggete il risultato prima di inviarlo.
+
+![La finestra della lettera](images/letter.png)
+
+I file vanno nella vostra cartella delle lettere. Il testo resta con l'annuncio, anche se chiudete la finestra prima di aver finito.
+
+**Il PDF** è fatto da Microsoft Word (su Windows), da LibreOffice o da LaTeX. Uno di loro deve quindi essere installato.
+
+**Il vostro modello:** JobMarmot contiene un modello Word e un modello LaTeX. Nelle impostazioni, **Modifica…** ne apre una copia, che
+potete cambiare come volete. **Aggiungi…** prende uno dei vostri file. Scriveteci dei campi tra doppie graffe, per esempio
+`{{recipient}}` per l'indirizzo e `{{body}}` per il testo. **Campi dei modelli…** ne mostra l'elenco.
+
 ## Conservare il testo delle vostre lettere
 
 JobMarmot conserva una copia del testo inviato con ogni candidatura. Resta anche se modificate il file per un altro

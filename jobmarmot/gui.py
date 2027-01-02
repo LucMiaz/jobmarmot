@@ -24,13 +24,14 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
 from . import (__version__, browsers, chatbots, completion, config, coverletters, documents, dossier, fonts, form, i18n, importers,
-               jobroom, linkedin, moresites, orppdf, palettes, pdfforms, posts, profiles, settings, signature, sources,
+               jobroom, letterfields, linkedin, moresites, orppdf, palettes, pdfforms, posts, profiles, settings, signature, sources,
                sync, tables, texts, theme, update, userdata, workbook)
 from .dialogs import MappingWindow, SignatureWindow
 from .dossierwindow import DossierWindow
 from .editor import STATUS_LABELS, EditWindow
 from .i18n import mark, tr
 from .letterpage import LettersPage
+from .letterwindow import LetterOptionsPage, LetterWindow
 from .models import (
     APP_NAME,
     EXAMPLE_SOURCE,
@@ -78,7 +79,8 @@ ASSISTANT_PAGES = (settings.LanguagePage, settings.FilesPage, settings.PersonPag
                    settings.BrowserPage)
 
 #: Pages that change what is in the storage.
-DATA_PAGES = (SearchPage, SitesPage, ProfilePage, LettersPage, settings.JobRoomPage)
+DATA_PAGES = (SearchPage, SitesPage, ProfilePage, LettersPage, LetterOptionsPage,
+              settings.JobRoomPage)
 
 
 class App(tk.Tk):
@@ -240,7 +242,7 @@ class App(tk.Tk):
 
         entries = menu(mark("Réglages"))
         for page in (settings.PersonPage, settings.FilesPage, settings.StoragePage,
-                     settings.JobRoomPage, settings.BrowserPage):
+                     LetterOptionsPage, settings.JobRoomPage, settings.BrowserPage):
             entries.add_command(label=tr(page.TITLE) + "…",
                                 command=lambda p=page: self.open_settings(p))
         entries.add_command(label=tr("Signature…"), command=self.open_signature)
@@ -393,6 +395,8 @@ class App(tk.Tk):
         self.keep_btn.pack(side="left", padx=2)
         self.texts_btn = ttk.Button(line, text=tr("Textes du dossier") + "…", command=self.open_texts)
         self.texts_btn.pack(side="left", padx=2)
+        self.letter_btn = ttk.Button(line, text=tr("Écrire la lettre…"), command=self.open_letter)
+        self.letter_btn.pack(side="left", padx=2)
 
         mid = ttk.Frame(mine)
         mid.pack(fill="both", expand=True, padx=6, pady=4)
@@ -686,6 +690,7 @@ class App(tk.Tk):
         n = len(self.dossier.of(self.references(chosen[0]))) if one else 0
         self.texts_btn.configure(text=tr("Textes du dossier") + (f" ({n})…" if n else "…"))
         self.texts_btn.state(["!disabled" if one else "disabled"])
+        self.letter_btn.state(["!disabled" if one else "disabled"])
 
     def _open_row_menu(self, event):
         """Offer the same actions at the row under the pointer."""
@@ -708,6 +713,7 @@ class App(tk.Tk):
             add(tr(label), self.status_btns[status], lambda s=status: self.set_status(s))
         menu.add_separator()
         add(tr("Textes du dossier") + "…", self.texts_btn, self.open_texts)
+        add(tr("Écrire la lettre…"), self.letter_btn, self.open_letter)
         add(tr("Remettre aux gardées"), self.keep_btn, self.keep_again)
         menu.tk_popup(event.x_root, event.y_root)
 
@@ -760,17 +766,72 @@ class App(tk.Tk):
         if not self.data_ready():
             return
         names = self.references(item)
+        if not self._lift(DossierWindow, names):
+            DossierWindow(self, title, names, key)
+
+    def _lift(self, kind: type, names: set[str]) -> bool:
+        """Bring the window of this kind for a post to the front, if there is one."""
         for window in self._text_windows():
-            if window.names & names:
+            if isinstance(window, kind) and window.names & names:
                 window.lift()
                 window.focus_set()
-                return
-        DossierWindow(self, title, names, key)
+                return True
+        return False
 
-    def _text_windows(self) -> list[DossierWindow]:
-        return [w for w in self.winfo_children() if isinstance(w, DossierWindow)]
+    def open_letter(self):
+        """Write the letter for the chosen application."""
+        chosen = self.selected()
+        if len(chosen) == 1:
+            self.write_letter(chosen[0], chosen[0], chosen[0].key())
 
-    def texts_changed(self, by: DossierWindow | None = None):
+    def write_letter(self, item: Application | posts.Post, job: Application, key: str,
+                     language: str = ""):
+        """Open the window in which a letter is written.
+
+        Parameters
+        ----------
+        item : Application or Post
+            What the letter is for.
+        job : Application
+            The same as an application.
+        key : str
+            Name under which its text is stored.
+        language : str, optional
+            Language of the post; by default it is guessed from its description.
+        """
+        if not self.data_ready():
+            return
+        names = self.references(item)
+        if not self._lift(LetterWindow, names):
+            LetterWindow(self, job, names, key, language or letterfields.guess_language(
+                f"{job.title} {job.description}", i18n.current()))
+
+    def letter_jobs(self) -> dict[str, Application]:
+        """The applications and the posts kept, by every name of theirs; for the former letters."""
+        found = {}
+        for post in {**self.box.saved, **self.box.kept}.values():
+            job = dataclasses.replace(posts.as_application(post, post.version(i18n.current())), date=None)
+            found.update(dict.fromkeys(dossier.references(post), job))
+        for a in self.apps:
+            found.update(dict.fromkeys(dossier.references(a), a))
+        return found
+
+    def letter_options_changed(self):
+        """The defaults of the letters were saved: the open ones use them."""
+        for window in self._text_windows():
+            if isinstance(window, LetterWindow):
+                window.options_changed()
+
+    def letter_templates_changed(self):
+        """A template was added or deleted."""
+        for window in self._text_windows():
+            if isinstance(window, LetterWindow):
+                window.templates_changed()
+
+    def _text_windows(self) -> list[DossierWindow | LetterWindow]:
+        return [w for w in self.winfo_children() if isinstance(w, (DossierWindow, LetterWindow))]
+
+    def texts_changed(self, by: DossierWindow | LetterWindow | None = None):
         """Write the texts, and show them where they are seen; *by* has changed them."""
         self.keeper.keep_documents(self.dossier)
         for window in self._text_windows():

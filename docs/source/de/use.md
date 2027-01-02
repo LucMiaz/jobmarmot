@@ -35,6 +35,31 @@ Firma oder die Stelle genügt, um zu speichern.
 
 ![Das Fenster einer Bewerbung](images/editor.png)
 
+## Ein Bewerbungsschreiben verfassen
+
+JobMarmot bereitet das Schreiben für eine Stelle vor. Es füllt Adressen, Referenz und Betreff aus, und Sie schreiben den Text.
+
+Öffnen Sie einmal **Einstellungen → Bewerbungsschreiben…** und geben Sie Ihren Namen und Ihre Adresse an. Wählen Sie auch, was
+normalerweise eingefügt wird und welche Dateien erstellt werden.
+
+1. Wählen Sie unter **Gefundene Stellen** ein Inserat in der Liste **Behalten** oder **In Vorbereitung** und klicken Sie auf
+   **Schreiben verfassen…**. Für eine Bewerbung, die schon eingetragen ist, steht dieser Knopf unter der Tabelle.
+2. Klicken Sie auf **Früheres Schreiben übernehmen…**, um mit einem Text zu beginnen, den Sie schon geschrieben haben. Wörter der
+   alten Stelle, zum Beispiel der Name des Arbeitgebers, sind farbig: Ersetzen Sie sie.
+3. Prüfen Sie die Angaben links. Entfernen Sie das Häkchen bei allem, was nicht in dieses Schreiben gehört.
+4. Klicken Sie auf **Dateien erstellen** und lesen Sie das Ergebnis durch, bevor Sie es senden.
+
+![Das Fenster des Schreibens](images/letter.png)
+
+Die Dateien kommen in Ihren Ordner der Schreiben. Der Text bleibt beim Inserat gespeichert, auch wenn Sie das Fenster schliessen, bevor
+Sie fertig sind.
+
+**Das PDF** wird von Microsoft Word (unter Windows), LibreOffice oder LaTeX erstellt. Eines davon muss also installiert sein.
+
+**Ihre eigene Vorlage:** JobMarmot enthält eine Vorlage für Word und eine für LaTeX. In den Einstellungen öffnet **Bearbeiten…** eine
+Kopie davon, die Sie nach Belieben ändern können. **Hinzufügen…** nimmt eine Ihrer Dateien. Schreiben Sie Felder in doppelten geschweiften
+Klammern hinein, zum Beispiel `{{recipient}}` für die Adresse und `{{body}}` für den Text. **Felder der Vorlagen…** zeigt die Liste.
+
 ## Den Text Ihrer Schreiben aufbewahren
 
 JobMarmot bewahrt eine Kopie des Textes auf, den Sie mit einer Bewerbung geschickt haben. Sie bleibt, auch wenn Sie

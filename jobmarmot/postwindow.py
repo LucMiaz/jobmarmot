@@ -91,9 +91,14 @@ class PostsPanel(ttk.Frame):
                 ("back", tr("Remettre à voir"), lambda: self._decide(self.app.box.put_back))):
             self.buttons[name] = ttk.Button(foot, text=label, command=command)
             self.buttons[name].pack(side="left", **pad)
-        self.letters_btn = ttk.Button(foot, text=tr("Lettres avec une IA") + "…",
+        # What is written for a post has a line of its own, only shown where it is of use.
+        self.foot, self.writing = foot, ttk.Frame(self)
+        self.letter_btn = ttk.Button(self.writing, text=tr("Écrire la lettre…"), command=self.letter)
+        self.letter_btn.pack(side="left", **pad)
+        self.letters_btn = ttk.Button(self.writing, text=tr("Lettres avec une IA") + "…",
                                       command=lambda: self.app.open_settings(LettersPage))
-        self.texts_btn = ttk.Button(foot, command=self.texts)
+        self.letters_btn.pack(side="left", **pad)
+        self.texts_btn = ttk.Button(self.writing, command=self.texts)
         self.buttons["applied"] = ttk.Button(foot, text=tr("J'ai postulé…"),
                                              style="Accent.TButton", command=self.applied)
         self.buttons["applied"].pack(side="right", **pad)
@@ -205,9 +210,9 @@ class PostsPanel(ttk.Frame):
             self.tree.see((same or rows)[0])
         # Letters are for the posts kept, so the button is not in the way elsewhere.
         if self.view.get() in ("kept", "preparing") and lists[self.view.get()]:
-            self.letters_btn.pack(side="left", padx=4, pady=4)
+            self.writing.pack(side="bottom", fill="x", padx=6, after=self.foot)
         else:
-            self.letters_btn.pack_forget()
+            self.writing.pack_forget()
         if self.view.get() == "preparing" and self._rows:
             self.texts_btn.pack(side="left", padx=4, pady=4)
             self.buttons["prepare"].pack_forget()  # no use here, and the line is full
@@ -398,11 +403,37 @@ class PostsPanel(ttk.Frame):
             self.app.show_texts(f"{found.version.company} — {found.version.title}", found.post,
                                 canonical_uid(url) if url else found.post.key)
 
+    def letter(self):
+        """Write the letter for the chosen post, whose application is then in preparation."""
+        found = self.chosen()
+        if not found or not self.app.data_ready():
+            return
+        post, version = found.post, found.version
+        if self._decided[self.tree.selection()[0]] != "preparing":
+            self.app.box.prepare(post)
+            self.app.keeper.keep_posts(self.app.box)
+            self.view.set("preparing")
+            self.refresh()
+            self._choose(post.key)
+        self.app.write_letter(post, posts.as_application(post, version),
+                              canonical_uid(version.url) if version.url else post.key, found.language)
+
+    def _choose(self, key: str):
+        """Choose the post with this key in the list."""
+        for row, found in self._rows.items():
+            if found.post.key == key:
+                self.tree.selection_set(row)
+                self.tree.see(row)
+
     def applied(self):
         """Record an application for the chosen post; the user checks it first."""
         found = self.chosen()
         if found:
-            self.app.add_application(posts.as_application(found.post, found.version))
+            new = posts.as_application(found.post, found.version)
+            # The file of the letter that was written for it goes into the workbook.
+            new.letter = next((d.source for d in self.app.dossier.of(
+                self.app.references(found.post)) if d.kind == "letter" and d.source), "")
+            self.app.add_application(new)
 
     def leave(self):
         """Another tab is opened: what was listed here is not announced again."""

@@ -16,7 +16,7 @@ const captions = JSON.parse(fs.readFileSync(path.join(__dirname, "captions.json"
 const LANGUAGES = ["fr", "de", "it", "en"];
 
 /** Pictures without explanations that are used in the pages, and in which languages. */
-const PLAIN = { editor: LANGUAGES, profile: LANGUAGES, letters: LANGUAGES, setup: LANGUAGES, person: ["en"],
+const PLAIN = { editor: LANGUAGES, profile: LANGUAGES, letters: LANGUAGES, letter: LANGUAGES, setup: LANGUAGES, person: ["en"],
   files: ["en"], criteria: ["en"], sites: ["en"], review: ["en"], draft: ["en"] };
 
 /** Texts of the warning of Windows, which cannot be photographed elsewhere: it is drawn. */
@@ -157,7 +157,7 @@ function warning(language) {
       if (!fs.existsSync(file)) { console.log(`${language}/${name}: not taken again, the old one stays`); continue; }
       const [w, h] = size(file);
       const wide = ["window", "posts"].includes(name);
-      const width = wide ? 1000 : { popup: 400, applications: 400, jobroom: 400, review: 400, draft: 400, installer_language: 330 }[name] ?? 600;
+      const width = wide ? 1000 : { popup: 400, applications: 400, jobroom: 400, review: 400, draft: 400, letter: 860, installer_language: 330 }[name] ?? 600;
       const scale = width / w;
       const at = INSTALLER[name]
         ? Object.fromEntries(Object.entries(INSTALLER[name]).map(([k, [x, y, a, b]]) => [k, [x * w, y * h, a * w, b * h]]))

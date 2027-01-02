@@ -1,0 +1,53 @@
+% Cover letter of JobMarmot.
+%
+% JobMarmot replaces the names in double braces. A line of this file whose names are all
+% empty is left out, so keep what belongs together on one line and balance the braces in
+% it. The list of the names is in JobMarmot, under "Settings > Cover letters...".
+%
+% It compiles with pdflatex, xelatex and lualatex. To force one of them, write a line such as
+% "% !TEX program = xelatex" at the top.
+\documentclass[11pt,a4paper]{article}
+\usepackage[top=2.54cm,bottom=2.54cm,left=3.04cm,right=2.96cm]{geometry}
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[T1]{fontenc}
+  \usepackage[utf8]{inputenc}
+  \usepackage{textcomp}
+\fi
+% Another font is used where EB Garamond is not installed.
+\IfFileExists{ebgaramond.sty}{\usepackage{ebgaramond}}{\ifPDFTeX\usepackage{lmodern}\fi}
+\IfFileExists{microtype.sty}{\usepackage{microtype}}{}
+% Without its language file, babel would stop; only the hyphenation is then English.
+\IfFileExists{{{babel}}.ldf}{\usepackage[{{babel}}]{babel}}{}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{12pt}
+\pagestyle{empty}
+
+\begin{document}
+% Recipient on the left, sender on the right. To swap them, exchange the two minipages.
+\begin{minipage}[t]{0.62\textwidth}\raggedright\setlength{\parskip}{0pt}
+  \textbf{{{attention}}}\par
+  {{recipient}}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.36\textwidth}\raggedleft\setlength{\parskip}{0pt}
+  \textbf{{{sender_name}}}\par
+  {{sender_street}}\par
+  {{sender_town}}\par
+  {{sender_email}}\par
+  {{sender_phone}}
+\end{minipage}\par\vspace{12pt}
+
+{\raggedright\setlength{\parskip}{0pt}
+  \textbf{{{reference}}}\par
+  {{post_link}}\par
+  \textbf{{{subject}}}\par}
+
+{{salutation}}
+
+{{body}}
+
+{{place_date}}
+
+{\raggedleft {{sender_name}}\par}
+
+\end{document}

@@ -24,7 +24,7 @@ HOME = Path(tempfile.mkdtemp())
 os.environ["JOBMARMOT_HOME"] = str(HOME / "settings")
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from jobmarmot import (browsers, config, firefox, gui, i18n, posts, settings, sources, theme,  # noqa: E402
+from jobmarmot import (browsers, config, firefox, gui, i18n, letterwindow, posts, settings, sources, theme,  # noqa: E402
                        update, workbook)
 from jobmarmot.i18n import tr  # noqa: E402
 from jobmarmot.models import Application, change_status  # noqa: E402
@@ -59,6 +59,15 @@ DEMO = {
            "• Degree in information studies\n• Good knowledge of German\n\n"
            "We offer\n• A position of 80 % in Bern\n• Further training\n\nContact\n"
            "Ms Example answers your questions."),
+}
+#: Beginning of an invented letter.
+LETTER = {
+    "fr": "Ce poste m'intéresse, car il correspond à ma formation et à mon expérience.\n\nMeilleures salutations",
+    "de": "Diese Stelle interessiert mich, weil sie zu meiner Ausbildung und Erfahrung passt.\n\n"
+          "Freundliche Grüsse",
+    "it": "Questo posto mi interessa, perché corrisponde alla mia formazione e alla mia esperienza.\n\n"
+          "Cordiali saluti",
+    "en": "This position interests me because it matches my training and experience.\n\nBest regards,",
 }
 WORDS, PLACES, EMPLOYERS, TITLES, TEXT = DEMO[LANGUAGE]
 NAME = "Anna Exemple"
@@ -278,7 +287,27 @@ def main_window(app, book):
         wait(app)
         snap(window, name)
         window.destroy()
+    letter(app)
     app.xlsx.set(str(book))
+
+
+def letter(app):
+    """The window of a cover letter, for a post in preparation."""
+    app.remember(letters={"sender": {"name": NAME, "street": "Bahnhofstrasse 4", "town": "1700 Fribourg",
+                                     "email": "anna@example.org", "phone": "+41 26 000 00 00"}})
+    post = posts.Post("x:9", "jobs.admin.ch", {LANGUAGE: posts.Version(
+        TITLES[2], EMPLOYERS[2], "Marktgasse 1, 3011 Bern", "https://example.org/9", TEXT, TEXT)},
+        ref="2027-15", low=80, high=80,
+        contact={"fr": "Mme Claire Exemple", "de": "Frau Claire Muster", "it": "Sig.ra Chiara Esempio",
+                 "en": "Ms Claire Sample"}[LANGUAGE])
+    app.write_letter(post, posts.as_application(post, post.version(LANGUAGE)), post.key, LANGUAGE)
+    window = next(w for w in app.winfo_children() if isinstance(w, letterwindow.LetterWindow))
+    window.geometry("+0+0")
+    window.text.delete("1.0", "end")
+    window.text.insert("1.0", LETTER[LANGUAGE])
+    wait(app)
+    snap(window, "letter")
+    window.destroy()
 
 
 def main():

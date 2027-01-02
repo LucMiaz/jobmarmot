@@ -50,6 +50,8 @@ Schliessen Sie die Excel-Datei, bevor Sie dieses Menü benutzen, denn JobMarmot 
 - **Datenspeicher…**: wo Ihre Daten bleiben, in einer Datenbank (SQLite, MariaDB oder PostgreSQL) oder in CSV-Dateien. Sie
   können jederzeit wechseln. JobMarmot kopiert dann alle Daten und löscht den alten Speicher nicht. Siehe
   [Wo sind meine Daten](storage.md).
+- **Bewerbungsschreiben…**: Ihr Name und Ihre Adresse, was JobMarmot in ein Schreiben einfügt, die Dateien, die es
+  erstellt, und die Vorlagen. Siehe [JobMarmot benutzen](use.md).
 - **Ausfüllen von Job-Room…**: was die Erweiterung auf job-room.ch schreibt, wenn das Inserat es nicht klar sagt, das
   heisst das Pensum und die Kontaktperson, und ob fehlende Adressen in Zefix und OpenStreetMap gesucht werden. Siehe [JobMarmot benutzen](use.md).
 - **Browser und Erweiterung…**: installiert die Erweiterung und verbindet den Browser.
@@ -72,4 +74,4 @@ Schliessen Sie die Excel-Datei, bevor Sie dieses Menü benutzen, denn JobMarmot 
 - **Über JobMarmot**: zeigt die Version und die Lizenz.
 
 Ein **Rechtsklick auf eine Zeile** der Tabelle bietet an, die Bewerbung zu bearbeiten, das Inserat zu öffnen oder den
-Status zu ändern. **Bewerbungstexte…** zeigt Ihre Schreiben. **Zurück zu den behaltenen** ist für ein Inserat, auf das Sie sich doch noch nicht beworben haben. **Meine Formulare** fügt eigene PDF-Formulare und das PDF des RAV hinzu, ändert oder entfernt sie.
+Status zu ändern. **Bewerbungstexte…** zeigt Ihre Schreiben, und **Schreiben verfassen…** bereitet ein neues vor. **Zurück zu den behaltenen** ist für ein Inserat, auf das Sie sich doch noch nicht beworben haben. **Meine Formulare** fügt eigene PDF-Formulare und das PDF des RAV hinzu, ändert oder entfernt sie.
