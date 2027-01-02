@@ -3,6 +3,12 @@
 All notable changes to JobMarmot are listed here, newest first. Versions
 follow [semantic versioning](https://semver.org/).
 
+## 1.19 (unreleased)
+
+### Fixed
+- A cover letter in the folder of the letters no longer turns a post that was only saved into an application of that date. It may be a
+  draft. The post stays among those kept until you say that you have applied.
+
 ## 1.18 (2027-01-01)
 
 ### Added
@@ -28,8 +34,6 @@ follow [semantic versioning](https://semver.org/).
 
 ### Fixed
 - A post whose date of application was erased in the extension or in Excel did not come back among the posts kept.
-- A cover letter in the folder of the letters no longer turns a post that was only saved into an application of that date. It may be a
-  draft. The post stays among those kept until you say that you have applied.
 
 ## 1.17 (2027-01-01)
 
