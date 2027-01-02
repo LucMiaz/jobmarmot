@@ -3,7 +3,7 @@
 All notable changes to JobMarmot are listed here, newest first. Versions
 follow [semantic versioning](https://semver.org/).
 
-## 1.19 (unreleased)
+## 1.20 (unreleased)
 
 ### Added
 - **Write the letter…** prepares the cover letter for a post kept or in preparation, or for an application. JobMarmot fills in the
@@ -19,6 +19,10 @@ follow [semantic versioning](https://semver.org/).
 
 ### Fixed
 - The closing "je vous adresse, Madame, mes salutations…" was not recognised, so that the signature stayed in the text that is kept.
+
+## 1.19 (2027-01-02)
+
+### Fixed
 - A cover letter in the folder of the letters no longer turns a post that was only saved into an application of that date. It may be a
   draft. The post stays among those kept until you say that you have applied.
 
