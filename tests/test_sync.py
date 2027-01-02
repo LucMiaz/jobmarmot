@@ -6,9 +6,10 @@ import json
 import pytest
 from openpyxl import load_workbook
 
-from jobmarmot import form, jobroom, workbook
+from jobmarmot import config, form, jobroom, workbook
+from jobmarmot.__main__ import main
 from jobmarmot.models import SHEET_APPS, Application, change_status, status_of
-from jobmarmot.storage import StoreError
+from jobmarmot.storage import StoreError, open_store
 from jobmarmot.storage.sql import SQLiteStore
 from jobmarmot.storage.tables import JOBROOM, SETTINGS
 from jobmarmot.sync import SHEET_STATE, STORE_LINE, merge_records, sync_store
@@ -232,15 +233,39 @@ def test_row_made_from_a_letter_is_recognised(store, xlsx, record):
     assert app.date == dt.date(2026, 12, 3)  # the letter's date was there first
 
 
-def test_letter_dates_a_post_and_the_date_stays(store, xlsx, record, tmp_path):
+def test_draft_letter_does_not_date_a_post(xlsx, record, tmp_path):
+    """Only the user knows whether the letter was sent; the post stays among those kept."""
     folder = tmp_path / "Postulations"
     folder.mkdir()
     write_letter(folder / "20261210_Exemple_JRQ540-12345.docx")
-    store.upsert({**record, "status": "saved", "date_applied": ""})
-    assert sync_store(xlsx, store, folder).added == 1
-    sync_store(xlsx, store, folder)
-    app = rows(xlsx)[0]
-    assert (app.date, app.letter) == (dt.date(2026, 12, 10), "20261210_Exemple_JRQ540-12345.docx")
+    config.save_config({"xlsx": str(xlsx), "letters_dir": str(folder)})
+    with open_store() as saved:
+        saved.upsert({**record, "status": "saved", "date_applied": ""})
+    for _ in range(2):  # the second synchronisation sends the rows of the first
+        assert main(["sync"]) == 0
+    with open_store() as saved:
+        found, = saved.list()
+    assert (found["status"], found["date_applied"]) == ("saved", "")
+    assert not rows(xlsx)
+
+
+def test_post_without_row_gets_one_once_applied_to(store, xlsx, record):
+    """Its row was removed while it was undated; a row removed with its date stays away."""
+    uid = store.upsert(record)["uid"]
+    sync_store(xlsx, store)
+    store.upsert({"uid": uid, "status": "saved", "date_applied": ""})
+    sync_store(xlsx, store)
+    wb = load_workbook(xlsx)
+    wb[SHEET_APPS].delete_rows(2)
+    wb.save(xlsx)
+    assert sync_store(xlsx, store).added == 0
+    store.upsert({"uid": uid, "status": "applied", "date_applied": "2026-12-20"})
+    assert sync_store(xlsx, store).added == 1
+    assert rows(xlsx)[0].date == dt.date(2026, 12, 20)
+    wb = load_workbook(xlsx)
+    wb[SHEET_APPS].delete_rows(2)
+    wb.save(xlsx)
+    assert sync_store(xlsx, store).added == 0
 
 
 def test_formula_in_a_title_stays_text(store, xlsx, record):

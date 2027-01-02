@@ -253,7 +253,6 @@
  ". Avec un compte administrateur: {hint}": ". Mit einem Administratorkonto: {hint}",
  "{added} ajoutée(s) et {updated} mise(s) à jour dans Excel, {sent} envoyée(s) à l'extension": "{added} hinzugefügt und {updated} aktualisiert in Excel, {sent} an die Erweiterung gesendet",
  ", {waiting} annonce(s) enregistrée(s) sans date de postulation (non reportée(s))": ", {waiting} gespeicherte Stelle(n) ohne Bewerbungsdatum (nicht übertragen)",
- "{n} annonce(s) datée(s) d'après la lettre de motivation.": "{n} Stelle(n) nach dem Bewerbungsschreiben datiert.",
  "Ligne {row} ({company}), {column}: « {here} » gardé, l'extension indique « {there} ».": "Zeile {row} ({company}), {column}: «{here}» behalten, die Erweiterung hat «{there}».",
  "Ligne {row} ({company}) non envoyée: {error}": "Zeile {row} ({company}) nicht gesendet: {error}",
  "Envoi à l'extension interrompu. {error}": "Senden an die Erweiterung abgebrochen. {error}",

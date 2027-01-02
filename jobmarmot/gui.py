@@ -1371,12 +1371,12 @@ class App(tk.Tk):
             False when a change in the browser is the reason. No window then interrupts the user
             if Excel holds the file; the next change or return to the window tries again.
         """
-        path, folder = self.path(), self._letters_folder()
+        path = self.path()
 
         def work():
             try:
                 with open_store() as store:
-                    report = sync.sync_store(path, store, folder)
+                    report = sync.sync_store(path, store)
                     records = store.list()
             except StoreError as exc:
                 self.say(tr("Base de données inaccessible. {error}").format(error=exc))
@@ -1419,7 +1419,7 @@ class App(tk.Tk):
             if importers.is_records_file(Path(f)):
                 # Written by the extension: full records, with every date.
                 from .storage.csvfile import CSVStore
-                report = sync.sync_store(path, CSVStore(Path(f)), folder, push=False)
+                report = sync.sync_store(path, CSVStore(Path(f)), push=False)
                 for line in report.messages:
                     self.say(line)
                 self.say(tr("CSV de l'extension: {summary}.").format(summary=report.summary()))
@@ -1495,17 +1495,17 @@ class App(tk.Tk):
 
     def complete_records(self):
         """Complete what is saved from the employers' own sites, see :mod:`jobmarmot.completion`."""
-        path, folder = self.path(), self._letters_folder()
+        path = self.path()
         lookup = self.jobroom_options()["lookup"]
 
         def work():
             try:
                 with open_store() as store:
                     # First, so that the rows of the workbook are in the storage as well.
-                    sync.sync_store(path, store, folder)
+                    sync.sync_store(path, store)
                     changed, waiting = completion.complete(store, self.say, lookup)
                     if changed:
-                        sync.sync_store(path, store, folder)
+                        sync.sync_store(path, store)
             except StoreError as exc:
                 self.say(tr("Base de données inaccessible. {error}").format(error=exc))
                 return

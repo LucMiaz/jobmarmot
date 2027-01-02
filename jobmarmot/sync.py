@@ -23,7 +23,8 @@ created again on the other.
 The *seen* values are kept in a hidden sheet of the workbook
 (:data:`SHEET_STATE`), so they follow the file when it is moved. Posts saved
 without an application date are not reported on the ORP form and therefore do
-not enter the workbook, unless a cover letter gives a date.
+not enter the workbook. A cover letter does not date them: it may be a draft, and only
+the user knows whether it was sent.
 """
 
 from __future__ import annotations
@@ -146,23 +147,6 @@ def _write_state(wb, state: dict[str, dict[str, str]]) -> None:
     ws.sheet_state = "hidden"
     for uid, values in state.items():
         ws.append([uid, json.dumps(values, ensure_ascii=False)])
-
-
-def _date_from_letters(pending: list[Application], known: list[Application],
-                       folder: Path | None) -> int:
-    """Date the undated posts that have a cover letter; returns how many."""
-    if folder is None or not pending:
-        return 0
-    # A letter already linked to a row belongs to that application.
-    used = {a.letter for a in known if a.letter}
-    free = [l for l in letters.scan_folder(folder) if l.path.name not in used]
-    dated = 0
-    for match in letters.match_letters(free, pending):
-        if match.row_index is not None:
-            app = pending[match.row_index]
-            letters.fill_from_letter(app, match.letter)
-            app.at_status, dated = "postulée", dated + 1
-    return dated
 
 
 def _same_job(app: Application, rows: list[Application]) -> Application | None:
@@ -470,8 +454,7 @@ def _drop_merged(ws, existing: list[Application], cols: dict[str, int], merged: 
     return changed
 
 
-def sync_store(path: Path, store: Store, letters_dir: Path | None = None,
-               push: bool = True) -> SyncReport:
+def sync_store(path: Path, store: Store, push: bool = True) -> SyncReport:
     """Bring the workbook and the store to the same state.
 
     Parameters
@@ -480,8 +463,6 @@ def sync_store(path: Path, store: Store, letters_dir: Path | None = None,
         The workbook, created if it does not exist and there are records.
     store : Store
         The records of the extension.
-    letters_dir : pathlib.Path, optional
-        Folder of cover letters, used to date posts without application date.
     push : bool, default True
         Also send the workbook's rows and edits to the store. False for a file
         that is only read, such as an exported CSV.
@@ -563,23 +544,15 @@ def sync_store(path: Path, store: Store, letters_dir: Path | None = None,
             by_key.setdefault(row.key(), row)
 
     apps = [record_to_application(r) for r in records.values()]
-    # Taken before the letters complete the records: what a letter adds is
-    # the workbook's own data, which an empty field of the store must not
-    # erase at the next synchronisation.
     stored = {a.uid: {k: _fingerprint(_text(getattr(a, k))) for k in SYNC_KEYS} for a in apps}
-    pending = [a for a in apps if a.date is None and a.uid not in by_key]
-    n_dated = _date_from_letters(pending, existing, letters_dir)
-    if n_dated:
-        report.messages.append(tr("{n} annonce(s) datée(s) d'après la lettre de "
-                                  "motivation.").format(
-            n=n_dated))
 
     next_row = max([a.row for a in existing if a.row] + [1]) + 1
     renamed = False
     for app in sorted(apps, key=lambda a: a.date or dt.date.max):
         old, seen = by_key.get(app.uid), state.get(app.uid)
-        if old is None and seen is not None:
+        if old is None and seen is not None and (seen.get("date") or app.date is None):
             continue  # the user deleted the row on purpose
+        # Without a date at that time, it was only a saved post. Now it was applied to.
         if old is None and app.date is None:
             report.waiting += 1
             continue

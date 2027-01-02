@@ -49,9 +49,8 @@ def _status() -> int:
 def _sync(args: argparse.Namespace) -> int:
     """Run one synchronisation and print its report."""
     from . import sync  # imports openpyxl
-    letters_dir = config.load_config().get("letters_dir")
     with open_store() as store:
-        report = sync.sync_store(_workbook(args), store, Path(letters_dir) if letters_dir else None)
+        report = sync.sync_store(_workbook(args), store)
     print(*report.messages, report.summary(), sep="\n")
     return 0
 
